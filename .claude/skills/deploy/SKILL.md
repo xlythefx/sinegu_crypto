@@ -211,6 +211,8 @@ python .claude/deploy_sinegualcrypto.py verify-tls        # listeners, origin pr
                                                          #   ufw active
 npm run build                                            # ALWAYS before deploying frontend
 python .claude/deploy_sinegualcrypto.py deploy-dash      # frontend only
+python .claude/deploy_sinegualcrypto.py deploy-dash-changed  # frontend, ONLY the changed dist
+                                                         #   files (small change, slow link)
 python .claude/deploy_sinegualcrypto.py deploy-api       # backend only
 python .claude/deploy_sinegualcrypto.py deploy-engine    # bot engine (tests-gated; venv +
                                                          #   .env + systemd + nginx route;
@@ -337,6 +339,23 @@ Default is `prod` — there is only one target today.
 - **`backup`** — tars live `dashboard/` and `api/` into `_backups/<timestamp>/`
   (excluding `vendor`, `node_modules`, `storage/logs`), copies `api/.env` alongside as
   `api.env`, prunes to the newest 10.
+- **Every upload is resumable (2026-11-27)** — `_upload` appends in 256 KB pieces
+  under a 60 s socket timeout, resumes from what already arrived after a drop
+  (reconnecting), and checks size AND sha256 at the end; a mismatch deletes the
+  file and stops. Built the day the direct path to the box lost ~50% of its
+  packets: SFTP ran at ~7–9 KB/s and the old one-shot `sftp.put` (no timeout,
+  restart from zero) sat 15 min at 64 KB. Progress prints per MB. Pixel Pay's
+  script uses the same `_upload`. If an upload crawls, check the path first:
+  `ping -n 20 2.24.139.176` (loss) — the site itself is fine for visitors,
+  they come through Cloudflare.
+- **`deploy-dash-changed`** — for a small frontend change on a slow link:
+  sha256s every live file in `dashboard/`, uploads only the dist files that
+  differ (Vite names chunks by content, so a close build changes a handful —
+  7 of 33 files / 917 KB instead of 10.8 MB), rsyncs them in, puts
+  `index.html` in LAST (temp name + `mv -f`, so the page never references a
+  chunk not yet on disk), then the same verify as deploy-dash. Deletes
+  nothing: old chunks linger until the next full `deploy-dash`. Run `backup`
+  first, as always.
 - **`deploy-dash`** — packs local `dist/` → gzip tar → SFTP upload with size verification
   → extract to a clean staging dir → `rm -rf dashboard/assets` (so stale hashed chunks
   don't linger) → rsync staging into `dashboard/` → chown www-data → verify.

@@ -29,6 +29,9 @@ Subcommands:
                   server, then pull it to .claude/_db_backups/ locally.
                   Pass --no-download to leave it on the server only.
   deploy-dash   - local dist/ -> remote dashboard/   (run `npm run build` first)
+  deploy-dash-changed - like deploy-dash, but uploads only the dist files whose
+                  sha256 differs from the live ones (index.html last). For a small
+                  change on a slow link; old chunks linger until the next deploy-dash.
   deploy-api    - local sinegutrade-api -> remote api/ (preserves .env/storage/vendor)
   deploy-engine - local trading-flask/ (binance_abcd) -> remote engine/ + venv +
                   server-side .env + systemd unit (runs as `pixelalpha`, root-owned
@@ -52,6 +55,7 @@ Credentials are NOT stored in this file. They load from .claude/deploy.creds.jso
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import re
@@ -424,27 +428,75 @@ def _remote_size(sftp, path: str) -> int:
         return -1
 
 
-def _upload(ssh, local_path: str, remote_path: str, attempts: int = 5) -> None:
-    """SFTP upload with size verification; reconnect + retry on drop."""
+def _sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+# Resumable upload (2026-11-27). The direct path to the box lost ~50% of its
+# packets that day: SFTP crawled at ~7-9 KB/s and the old upload — one
+# `sftp.put` with no timeout that restarted from zero on a drop — sat 15 min
+# at 64 KB of an 11 MB dist. Now: 256 KB appends under a socket timeout,
+# resume from the remote size after a drop, and a sha256 check at the end.
+_UPLOAD_CHUNK = 256 * 1024
+_UPLOAD_TIMEOUT_S = 60
+
+
+def _upload(ssh, local_path: str, remote_path: str, attempts: int = 400) -> None:
+    """SFTP upload that survives a bad link: appends in chunks, resumes from
+    what already arrived after a drop (reconnecting), then checks size AND
+    sha256. A mismatch removes the file and raises — nothing half-uploaded is
+    ever extracted. Progress is logged per MB."""
     expected = os.path.getsize(local_path)
+    started = time.time()
+    last_log = 0
     for attempt in range(1, attempts + 1):
         try:
-            with _current(ssh).open_sftp() as sftp:
-                sftp.put(local_path, remote_path)
+            sftp = _current(ssh).open_sftp()
+            sftp.get_channel().settimeout(_UPLOAD_TIMEOUT_S)
+            try:
+                done = max(0, _remote_size(sftp, remote_path))
+                if done > expected:
+                    sftp.remove(remote_path)
+                    done = 0
+                with open(local_path, "rb") as src, sftp.open(remote_path, "ab") as dst:
+                    src.seek(done)
+                    while done < expected:
+                        data = src.read(_UPLOAD_CHUNK)
+                        dst.write(data)
+                        done += len(data)
+                        if done - last_log >= 1024 * 1024 and done < expected:
+                            last_log = done
+                            rate = done / max(1.0, time.time() - started) / 1024
+                            log(f"  upload {done / 1048576:.1f}/{expected / 1048576:.1f} MB (~{rate:.0f} KB/s)")
                 got = _remote_size(sftp, remote_path)
+            finally:
+                sftp.close()
             if got == expected:
-                log(f"  uploaded {expected / 1024 / 1024:.2f} MB (verified)")
-                return
-            log(f"  size mismatch ({got} != {expected}); retry {attempt}/{attempts}")
+                break
+            log(f"  size {got} != {expected} after attempt {attempt}; resuming")
         except Exception as e:
-            log(f"  upload dropped ({type(e).__name__}); retry {attempt}/{attempts}")
-        if attempt == attempts:
-            raise RuntimeError(f"upload of {remote_path} failed after {attempts} attempts")
-        time.sleep(3 * attempt)
-        try:
-            _reconnect()
-        except Exception:
-            pass
+            log(f"  upload dropped ({type(e).__name__}) at attempt {attempt}; resuming")
+            if attempt == attempts:
+                raise RuntimeError(f"upload of {remote_path} failed after {attempts} attempts") from e
+            time.sleep(5)
+            try:
+                _reconnect()
+            except Exception:
+                pass
+    else:
+        raise RuntimeError(f"upload of {remote_path} failed after {attempts} attempts")
+
+    want = _sha256_file(local_path)
+    _, out, _ = run(ssh, f"sha256sum '{remote_path}'", check=False, timeout=120)
+    if not out.startswith(want):
+        run(ssh, f"rm -f '{remote_path}'", check=False)
+        raise RuntimeError(f"upload of {remote_path}: checksum mismatch - removed, nothing deployed")
+    size = f"{expected / 1048576:.2f} MB" if expected >= 1048576 else f"{expected / 1024:.0f} KB"
+    log(f"  uploaded {size} (size + sha256 verified) in {time.time() - started:.0f}s")
 
 
 def _deploy_via_tgz(ssh, local_root: str, remote_dest: str, mode: str, name: str,
@@ -1489,6 +1541,61 @@ def do_deploy_dash(ssh):
     )
     do_verify_dash(ssh)
     log("=== DEPLOY dashboard DONE ===\n")
+    return ssh
+
+
+def do_deploy_dash_changed(ssh):
+    """deploy-dash for a small change on a slow link (2026-11-27): upload only
+    the dist files whose sha256 differs from the live dashboard's. Vite names
+    assets by content, so between two close builds a handful of files differ
+    (7 of 33, 917 KB instead of 10.8 MB, the day it was written).
+
+    index.html goes LAST, to a temp name then `mv -f`, so the live page never
+    references a chunk that is not on disk yet. Unlike deploy-dash nothing is
+    deleted: old chunks linger until the next full deploy-dash (harmless —
+    nothing references them). Then the same verify as deploy-dash."""
+    if not os.path.isfile(os.path.join(LOCAL_DIST, "index.html")):
+        sys.exit(f"[abort] {LOCAL_DIST}\\index.html missing - run `npm run build` first")
+    log(f"=== DEPLOY dashboard (changed files only) -> {REMOTE_DASH} ===")
+    _, out, _ = sh(ssh, f"cd {REMOTE_DASH} && find . -type f -print0 | xargs -0 -r sha256sum", timeout=300)
+    live: dict[str, str] = {}
+    for line in out.splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            live[parts[1].strip().removeprefix("./")] = parts[0]
+
+    files = _collect(LOCAL_DIST, mode="dash")
+    changed = [(p, rel) for p, rel in files if live.get(rel) != _sha256_file(p)]
+    index = [(p, rel) for p, rel in changed if rel == "index.html"]
+    rest = [(p, rel) for p, rel in changed if rel != "index.html"]
+    log(f"  {len(files)} files, {len(changed)} changed" + (": " + ", ".join(r for _, r in changed[:12]) if changed else ""))
+    if not changed:
+        log("  nothing to upload - the live dashboard already matches dist/")
+
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    if rest:
+        local_tgz = os.path.join(os.environ.get("TEMP", "."), "sinegu_dash_changed.tar.gz")
+        _pack_tgz(rest, local_tgz)
+        remote_tgz = f"{REMOTE_TMP}/sinegu_dash_changed_{ts}.tar.gz"
+        stage = f"{REMOTE_TMP}/stage_dash_changed"
+        sh(ssh, f"mkdir -p {REMOTE_TMP} && rm -rf {stage} && mkdir -p {stage}")
+        log(f"  packed {os.path.getsize(local_tgz) / 1024:.0f} KB; uploading...")
+        _upload(ssh, local_tgz, remote_tgz)
+        sh(ssh, f"tar -xzf {remote_tgz} -C {stage} && rsync -a {stage}/ {REMOTE_DASH}/ "
+                f"&& chown -R www-data:www-data {REMOTE_DASH}")
+        sh(ssh, f"rm -rf {stage} {remote_tgz}", check=False)
+        try:
+            os.remove(local_tgz)
+        except OSError:
+            pass
+    for local_index, _ in index:
+        tmp = f"{REMOTE_DASH}/.index.html.{ts}"
+        _upload(ssh, local_index, tmp)
+        sh(ssh, f"chown www-data:www-data {tmp} && chmod 644 {tmp} && mv -f {tmp} {REMOTE_DASH}/index.html")
+
+    ssh = _current(ssh)
+    do_verify_dash(ssh)
+    log("=== DEPLOY dashboard (changed files only) DONE ===\n")
     return ssh
 
 
@@ -2556,6 +2663,7 @@ def main() -> int:
             "backup": do_backup,
             "backup-db": do_backup_db,
             "deploy-dash": do_deploy_dash,
+            "deploy-dash-changed": do_deploy_dash_changed,
             "deploy-api": do_deploy_api,
             "deploy-engine": do_deploy_engine,
             "deploy-telegram": do_deploy_telegram,
