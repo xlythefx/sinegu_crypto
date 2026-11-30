@@ -272,14 +272,25 @@ def test_an_entry_remembers_the_step_that_sized_it(fake_accounts, ltc):
     assert "strategy" not in tags["live-key-3"]   # no label on this signal: the API keeps the old one
 
 
-def test_a_coin_without_a_ladder_writes_no_label_less_tag(fake_accounts, ltc):
+def test_every_entry_tags_the_balance_it_was_sized_on(fake_accounts, ltc):
+    """Since 2026-11-30 every filled entry writes its tag — even on a coin
+    without a ladder and with no strategy label — because the tag carries the
+    balance the entry was sized on to the closed trade. No streak fields there."""
     ltc["streak_sizes"] = {}
     record: dict = {}
     _run(fake_accounts, ltc, runs={}, record=record)
-    assert _tags_posted(record) == {}
+    tags = _tags_posted(record)
+    assert tags, "an entry with no label and no ladder still tags its balance"
+    for api_key, t in tags.items():
+        account = next(a for a in fake_accounts if a["api_key"] == api_key)
+        assert t["entry_balance"] == account["balance"]
+        assert t["entry_qty"] > 0
+        assert t["entry_first"] is True                       # nothing was open before
+        assert not set(webhook.STREAK_TAG_FIELDS) & set(t)    # no ladder, no step
+        assert "strategy" not in t
 
     _run(fake_accounts, ltc, runs={}, strategy="ABCD-v1", record=record)
-    assert all(set(t) == {"api_key", "symbol", "position_side", "strategy"} for t in _tags_posted(record).values())
+    assert all(t["strategy"] == "ABCD-v1" for t in _tags_posted(record).values())
 
 
 def test_the_close_carries_the_entrys_step(fake_accounts, ltc):
@@ -292,16 +303,56 @@ def test_the_close_carries_the_entrys_step(fake_accounts, ltc):
 
     (submit,) = record["bookkeeping"].submit.call_args_list
     assert submit.args[7] == "ABCD-v1"                      # the signal's own label still wins
-    assert submit.args[-1] == {k: tag[k] for k in webhook.STREAK_TAG_FIELDS}
+    assert submit.args[-2] == {k: tag[k] for k in webhook.STREAK_TAG_FIELDS}
+    assert submit.args[-1] is None                          # this tag carries no balance
 
 
-def test_an_exit_on_a_coin_without_a_ladder_makes_no_extra_read(fake_accounts, ltc):
+def test_every_exit_reads_the_tag_for_the_balance_it_was_sized_on(fake_accounts, ltc):
+    """Every exit reads its tag since 2026-11-30 (after the order): the close
+    carries the balance the position was sized on, even on a coin without a
+    ladder."""
     ltc["streak_sizes"] = {}
+    tag = {"api_key": "live-key-1", "symbol": "LTCUSDT", "position_side": "LONG", "strategy": "ABCD-v1",
+           "entry_balance": "1012.50000000"}
     record: dict = {}
-    _, _, _, asked = _run(fake_accounts[:1], ltc, runs={}, action="EXIT_LONG", strategy="ABCD-v1", record=record)
-    assert not [p for p, _ in asked if p == "open-strategies"]
+    _, _, _, asked = _run(fake_accounts[:1], ltc, runs={}, action="EXIT_LONG", tags=[tag],
+                          strategy="ABCD-v1", record=record)
+    assert [p for p, _ in asked if p == "open-strategies"]
     (submit,) = record["bookkeeping"].submit.call_args_list
-    assert submit.args[-1] is None
+    assert submit.args[-2] is None                          # no ladder, no step
+    assert submit.args[-1] == 1012.5
+
+
+def test_the_close_row_posts_the_entry_balance():
+    account = {"api_key": "k", "uni_id": "u1", "name": "A", "balance": 1000.0, "exchange": "binance"}
+    with (
+        patch.object(webhook, "get_order_fill_summary", return_value=(12.5, 101.0)),
+        patch.object(webhook, "_consume_strategy"),
+        patch.object(webhook.notify, "report_exit_fill"),
+        patch.object(webhook.engine_client, "post_json", return_value={"success": True}) as post,
+    ):
+        webhook._deferred_close_bookkeeping(
+            account, MagicMock(), "LTCUSDT", "LONG", 120.0, 60.0, "s", {"orderId": 9}, entry_balance=1012.5,
+        )
+        webhook._deferred_close_bookkeeping(
+            account, MagicMock(), "LTCUSDT", "LONG", 120.0, 60.0, "s", {"orderId": 10},
+        )
+    rows = [c.args[1]["rows"][0] for c in post.call_args_list if c.args[0] == "past-positions/sync"]
+    assert rows[0]["entry_balance"] == 1012.5
+    assert "entry_balance" not in rows[1]                   # unknown: omitted, the API keeps its NULL
+
+
+def test_the_tag_payload_carries_the_balance_only_when_it_is_known():
+    account = {"api_key": "k", "exchange": "binance"}
+    with patch.object(webhook.engine_client, "post_json") as post:
+        webhook._store_open_strategy(account, "LTCUSDT", "LONG", "s", None, entry_balance=1000.0,
+                                     entry_qty=0.6, entry_first=False)
+        webhook._store_open_strategy(account, "LTCUSDT", "LONG", "s", None, entry_balance=0.0, entry_qty=0.6)
+    first, second = (c.args[1] for c in post.call_args_list)
+    assert (first["entry_balance"], first["entry_qty"], first["entry_first"]) == (1000.0, 0.6, False)
+    assert "entry_balance" not in second
+    assert webhook._entry_balance_of_tag({"entry_balance": None}) is None
+    assert webhook._entry_balance_of_tag({"entry_balance": "2005.25"}) == 2005.25
 
 
 def test_the_close_row_posts_the_streak_fields():

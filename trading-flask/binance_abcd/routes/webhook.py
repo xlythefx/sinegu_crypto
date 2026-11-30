@@ -483,17 +483,39 @@ def _entry_streak(q: dict) -> Optional[dict]:
 
 
 def _store_open_strategy(
-    account: dict, symbol: str, position_side: str, strategy: Optional[str], streak: Optional[dict] = None
+    account: dict,
+    symbol: str,
+    position_side: str,
+    strategy: Optional[str],
+    streak: Optional[dict] = None,
+    entry_balance: Optional[float] = None,
+    entry_qty: Optional[float] = None,
+    entry_first: bool = False,
 ) -> None:
-    """Remember an entry's tag: its strategy label and, on a coin with a
-    streak ladder, the step that sized it. A label-less entry keeps the label
-    an earlier entry of the stack left (the API's rule)."""
+    """Remember an entry's tag: its strategy label, on a coin with a streak
+    ladder the step that sized it, and (2026-11-30) the balance this entry
+    was sized on with its quantity. A label-less entry keeps the label an
+    earlier entry of the stack left; the API keeps the balance as a
+    size-weighted average over the stack, and `entry_first` (nothing was open
+    on this coin and side before) starts that average over."""
     payload: dict = {"api_key": account["api_key"], "symbol": symbol, "position_side": position_side}
     if strategy:
         payload["strategy"] = strategy
     if streak:
         payload |= streak
+    if entry_balance and entry_balance > 0 and entry_qty and entry_qty > 0:
+        payload |= {"entry_balance": round(float(entry_balance), 8), "entry_qty": float(entry_qty),
+                    "entry_first": bool(entry_first)}
     engine_client.post_json("open-strategies", payload, exchange=exchange_of(account))
+
+
+def _entry_balance_of_tag(tag: Optional[dict]) -> Optional[float]:
+    """The balance a recovered tag says the position was sized on, or None."""
+    try:
+        value = float((tag or {}).get("entry_balance") or 0)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
 
 
 def _recover_entry_tag(account: dict, symbol: str, position_side: str) -> Optional[dict]:
@@ -590,6 +612,7 @@ def _deferred_close_bookkeeping(
     increments_closed: Optional[int] = None,
     max_increments: Optional[int] = None,
     streak: Optional[dict] = None,
+    entry_balance: Optional[float] = None,
 ) -> None:
     """After a close: fill summary from the venue -> past-position row + strategy consume.
     Runs on the bookkeeping pool, off the close path; the poller safety-net catches misses.
@@ -632,6 +655,9 @@ def _deferred_close_bookkeeping(
                         # took off, read back from the entry's tag. Omitted
                         # at normal size; the API's null-fill keeps it either way.
                         **(streak or {}),
+                        # The balance those entries were sized on (size-weighted,
+                        # from the tag): the trade's % is its P&L over it.
+                        **({"entry_balance": entry_balance} if entry_balance else {}),
                     }
                 ]
             },
@@ -1090,11 +1116,16 @@ def _run_account(
             fill_price = _avg_fill_price(result.get("result"))
             new_amount = (open_amounts or {}).get(account["api_key"], 0.0) + quantity
             _upsert_position_api(account, symbol, position_side, new_amount, fill_price or price)
-            # A coin with a streak ladder always writes the tag, so the close can
-            # say whether a step sized it (and a normal-size entry clears a
-            # stale one left by a position closed outside the bot).
-            if strategy or _has_streak_ladder(asset):
-                _store_open_strategy(account, symbol, position_side, strategy, _entry_streak(q))
+            # Every filled entry writes the tag (2026-11-30): it carries the
+            # balance this entry was sized on to the closed trade, whose % is
+            # its P&L over that balance. On a coin with a streak ladder it also
+            # says whether a step sized it (and a normal-size entry clears a
+            # stale step left by a position closed outside the bot). After the
+            # order, so it never delays one.
+            _store_open_strategy(
+                account, symbol, position_side, strategy, _entry_streak(q),
+                entry_balance=balance, entry_qty=quantity, entry_first=current == 0,
+            )
             _bump("accounts_traded")
             return base | {
                 "status": "filled",
@@ -1140,14 +1171,11 @@ def _run_account(
 
         closed_qty = float(result.get("closed_quantity") or 0)
         entry_price = result.get("entry_price")
-        # Read the entry's tag NOW, before a later entry can overwrite it —
-        # only when it can tell us something: a missing label, or a coin with
-        # a streak ladder (every other exit keeps making no extra call).
-        entry_tag = (
-            _recover_entry_tag(account, symbol, position_side)
-            if not strategy or _has_streak_ladder(asset)
-            else None
-        )
+        # Read the entry's tag NOW, before a later entry can overwrite it. Every
+        # exit reads it since 2026-11-30: it carries the balance the position
+        # was sized on (besides a missing label and a streak step). A local
+        # call, after the order — it never delays a close.
+        entry_tag = _recover_entry_tag(account, symbol, position_side)
         tag = strategy or (entry_tag or {}).get("strategy")
         increments_closed, max_increments = _closed_increments(account, asset, symbol, closed_qty, streak_runs)
         _upsert_position_api(account, symbol, position_side, 0.0, None)
@@ -1156,6 +1184,7 @@ def _run_account(
             account, api, symbol, position_side, closed_qty, entry_price, tag,
             result.get("result"), exit_batch_id,
             increments_closed, max_increments, _streak_of_tag(entry_tag),
+            _entry_balance_of_tag(entry_tag),
         )
         _bump("accounts_traded")
         return base | {

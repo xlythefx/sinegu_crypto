@@ -36,6 +36,15 @@ describe('Total Return: each day on the balance it started with, added up', () =
     expect(r.added).toBe(0.5) // 85 / 17,000, not the saved day's 1.00%
   })
 
+  it("uses the API's per-trade figure for the selected trades when it sends one", () => {
+    // 85 closed on 17,000 it was sized on, after a withdrawal left 9,170: the
+    // API says 0.5%; the day-capital fallback would say 0.93%.
+    const view = { '2026-11-21': { pct: 0.5, pct_gross: 0.6 } }
+    const r = periodReturnOfDays({ '2026-11-21': 100 }, { '2026-11-21': 85 }, returns, capital, true, view)
+    expect(r.added).toBe(0.5)
+    expect(r.addedGross).toBe(0.6)
+  })
+
   it('reads nothing as zero rather than inventing a figure', () => {
     const r = periodReturnOfDays({}, {}, returns, capital, false)
     expect(r.added).toBeNull()

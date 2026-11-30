@@ -201,6 +201,12 @@ export interface Analytics {
    * still deployed.
    */
   daily_returns?: Record<string, DailyReturn>
+  /**
+   * Only with a ticker / strategy chip on (2026-11-30): the SELECTED trades'
+   * daily %, worked out by the API on the same bases as `daily_returns` —
+   * each trade over the balance it was sized on, else the day's start.
+   */
+  daily_pct_filtered?: Record<string, { pct: number | null; pct_gross: number | null }>
   /** Capital held before any recorded transfer — the walk's seed. NOT in `baseline`. */
   initial_deposit?: number
   day_of_week: Record<Weekday, DayOfWeekStat>

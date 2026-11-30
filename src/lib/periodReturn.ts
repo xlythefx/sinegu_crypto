@@ -50,8 +50,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100
  * @param saved     the saved daily rows; ignored when `filtered`
  * @param capital   balance each day started with — the fallback denominator
  * @param filtered  a ticker/strategy chip is active: a saved day holds EVERY
- *                  trade, so the filtered trades are measured on the same
- *                  capital with the same formula instead
+ *                  trade, so the filtered trades' own daily % is used — the
+ *                  API's (`filteredPct`, each trade over the balance it was
+ *                  sized on), else the same formula on the day's capital
  */
 export function periodReturn(
   entries: [date: string, pnl: number, pnlNet: number][],
@@ -60,6 +61,7 @@ export function periodReturn(
   saved: Record<string, DailyReturn> | undefined,
   capital: Record<string, number>,
   filtered: boolean,
+  filteredPct?: Record<string, { pct: number | null; pct_gross: number | null }>,
 ): PeriodReturn {
   const days: PeriodDay[] = []
   let added = 0
@@ -73,12 +75,16 @@ export function periodReturn(
     if (date < from || date > to) continue
 
     const row = filtered ? undefined : saved?.[date]
+    const view = filtered ? filteredPct?.[date] : undefined
     const base = row ? row.start_balance : (capital[date] ?? null)
     let pct: number | null
     let pctGross: number | null
     if (row) {
       pct = row.pct
       pctGross = row.pct_gross
+    } else if (view) {
+      pct = view.pct
+      pctGross = view.pct_gross
     } else {
       // Same formula and rounding the API saves with, so a filtered view and
       // an older API read exactly like the calendar would.
@@ -139,11 +145,12 @@ export function periodReturnOfDays(
   saved: Record<string, DailyReturn> | undefined,
   capital: Record<string, number>,
   filtered: boolean,
+  filteredPct?: Record<string, { pct: number | null; pct_gross: number | null }>,
 ): PeriodReturn {
   const entries = Object.entries(dailyPnl)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, gross]): [string, number, number] => [date, gross, dailyPnlNet[date] ?? gross])
-  return periodReturn(entries, '0000-01-01', '9999-12-31', saved, capital, filtered)
+  return periodReturn(entries, '0000-01-01', '9999-12-31', saved, capital, filtered, filteredPct)
 }
 
 /**

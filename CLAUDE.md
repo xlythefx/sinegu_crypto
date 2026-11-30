@@ -3114,8 +3114,19 @@ withdrawal shrinks: the master's November read +5.0% (an $8,000 withdrawal
 on 20 Nov) for a +1.70% month, and a customer who withdrew everything read
 +594%. The API still sends `total_return_pct`; nothing shows it. Accepted
 cost: over all time, a customer who cycles large sums can read a positive %
-with negative dollars (wins on small balances, losses on big ones). The rule
-per surface:
+with negative dollars (wins on small balances, losses on big ones).
+**A trade's % is its P&L over the balance it was SIZED on (Dima,
+2026-11-30)** — `{x}_pastpositions.entry_balance`, carried from the entry's
+`open_strategies` tag (size-weighted over a stack; `entry_first` restarts
+it; every entry tags and every exit reads it, after the order). A day's % =
+its trades' %s added (`UserStatsService::dayPercents` / `tradeBase`); a day
+with no entry balance keeps the old day-start formula to the cent. Only when
+ONE account's money is in view (`singleCapital`): pooled views (master
+across venues, Platform) keep the pooled day start, because one account's
+balance is not the pool's. `MasterComparison` shares use the same base;
+chip-filtered analytics get `daily_pct_filtered` from the API. Old closes
+were filled from the Signal Log (`positions:backfill-entry-balance`; NULL =
+no logged entry). The rule per surface:
 - **ADMIN strategy pages lead AFTER fees (the user, 2026-11-19: "always show
   after fees first, before fees on hover" — then "only purely admin")** —
   admin strategy list + detail, the Strategies leaderboard / By exchange. On

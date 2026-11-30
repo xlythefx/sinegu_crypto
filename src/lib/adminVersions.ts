@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'trade-percent-on-entry-balance',
+    date: '2026-11-30',
+    kind: 'improved',
+    area: 'Performance Analytics',
+    title: 'Each trade\'s % is measured on the balance the account had when it opened',
+    summary:
+      'Until now a day\'s % was that day\'s profit over the balance the day started with. Dima asked for the balance at the moment each trade opened instead, because that is the money the bot sized the trade on. The bot now saves that balance with every trade, and the % of a trade is its profit over it. Most days nothing changes, because the two balances are almost the same; a day where money was moved while a trade was open now reads correctly.',
+    howItWorks: [
+      'Example: a trade opened on $17,000 makes $85, and $8,000 is withdrawn before it closes. It now counts as +0.50% (85 ÷ 17,000), not +0.93% (85 ÷ the $9,170 left that morning).',
+      'A position built from 2 or 3 entries uses the average of their balances, weighted by size.',
+      'Older trades got their opening balance from the signal log. Trades with no record keep the balance the day started with.',
+      'It applies where one account\'s money is in view: a customer, or the master on one exchange. Views that pool several accounts (all exchanges together, the whole platform) keep the pooled balance.',
+      'The P&L calendar, Total Return, Period Return, Customer profit and Customers vs Master all use it. Invoices and the public track record are not affected.',
+    ],
+    technical: [
+      'Engine: every filled entry posts entry_balance / entry_qty / entry_first on its open-strategies tag (size-weighted average kept by the API; entry_first restarts it); every exit reads the tag and posts entry_balance with the close. API: {x}_pastpositions.entry_balance + open_strategies.entry_balance/entry_qty (migration 2026_11_30_000001); UserStatsService::dayPercents / tradeBase / singleCapital; MasterComparison shares on the same base; analytics daily_pct_filtered for chip views; positions:backfill-entry-balance from trade_logs sizing.balance.',
+    ],
+    links: [{ label: 'Performance Analytics', href: '/dashboard/analytics' }],
+  },
+  {
     id: 'orders-leave-together',
     date: '2026-11-30',
     kind: 'improved',

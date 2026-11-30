@@ -207,6 +207,7 @@ export default function AnalyticsView({
         data.daily_returns,
         data.daily_capital,
         data.filters.filtered,
+        data.daily_pct_filtered,
       )
     : null
   const totalReturnPct = totalReturn?.addedGross ?? null
@@ -336,6 +337,7 @@ export default function AnalyticsView({
                   dailyUnrecordedFees={data.daily_unrecorded_fees}
                   initialDeposit={data.initial_deposit}
                   dailyReturns={data.daily_returns}
+                  dailyPctFiltered={data.daily_pct_filtered}
                   filtered={data.filters.filtered}
                   refreshing={refreshing}
                   baseline={data.baseline}

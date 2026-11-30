@@ -141,6 +141,9 @@ interface PerformanceChartCardProps {
   /** The SAVED per-day % (the calendar's figure) the Period Return adds up;
    *  absent on an older API, which then falls back to the same formula. */
   dailyReturns?: Record<string, DailyReturn>
+  /** With a chip on: the selected trades' daily % from the API (each trade
+   *  over the balance it was sized on). */
+  dailyPctFiltered?: Record<string, { pct: number | null; pct_gross: number | null }>
   /** A ticker/strategy chip is active — saved days hold every trade, so the
    *  filtered trades are measured instead. */
   filtered?: boolean
@@ -164,6 +167,7 @@ export default function PerformanceChartCard({
   dailyUnrecordedFees,
   initialDeposit,
   dailyReturns,
+  dailyPctFiltered,
   filtered = false,
   refreshing = false,
   baseline,
@@ -412,6 +416,7 @@ export default function PerformanceChartCard({
       dailyReturns,
       dailyCapital,
       filtered,
+      dailyPctFiltered,
     )
     // Transfers that landed inside the window, and every one after it.
     let flowsInRange = 0
@@ -463,6 +468,7 @@ export default function PerformanceChartCard({
     baseline,
     dailyCapital,
     dailyReturns,
+    dailyPctFiltered,
     filtered,
     dailyFlows,
     dailyBalance,
