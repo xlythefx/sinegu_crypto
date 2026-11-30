@@ -412,11 +412,22 @@ payment is told exactly once. Rules:
   within 900 s (one to one), and only counts against a customer who had an
   account on that exchange then. Customers only, real money only.
   `gap_parts` (same / missed / extra / before) split the gap: a close's share
-  is its P&L after fees over its day's start balance — the daily %'s own
-  division — so the parts add up to the gap. The page leads with a P&L
+  is its P&L after fees over the same base as its day's % (`tradeBase`: the
+  balance it was sized on, else the day's start) — so the parts add up to
+  the gap. The page leads with a P&L
   leaderboard, master pinned on top. Weekly: `insights:vs-master-weekly`
   (Mondays 09:13 Manila) → engine `POST /admin/team-report` (`_send_private`,
   a neutral 📊 — never the risk alert's 🚨) — names who is > 1 pp behind.
+- **Admin → Monthly earnings** (`/admin/monthly-earnings`, full admins only,
+  2026-11-30, Dima: "earnings from the start, divided by month and user";
+  `GET /admin/insights/monthly-earnings?exchange=`,
+  `App\Services\Admin\MonthlyEarnings`): one row per owner (master,
+  sub-master, customers — the `AdminInsights` account lists, real money,
+  disconnected included), one column per UTC month, each cell $ after / before
+  fees, fees, trades and the month's % = `dailyReturns` added up (so it equals
+  the calendar). `customers_total` is dollars ONLY — a % pooled across
+  separate customers measures nobody. A cell whose $ and % disagree in sign is
+  tinted and explained (money moved in or out that month), never "fixed".
 - **The strategy card's Active / Paused switch PAUSES ENTRIES (2026-11-27 —
   until then it was stored and shown but nothing read it).** `strategies.enabled
   = 0` → `GET /engine/{x}/assets` `paused_strategies` → the engine refuses any

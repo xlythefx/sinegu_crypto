@@ -24,6 +24,7 @@ import {
   Bot,
   Clapperboard,
   Swords,
+  CalendarRange,
   BellRing,
   Users,
   TrendingUp,
@@ -88,6 +89,8 @@ const ADMIN_NAV: AdminNavEntry[] = [
       { label: 'User Management', url: '/admin/users', icon: UserCog, collaborator: true },
       // Customers' names, P&L and balances: full admins only, like the API.
       { label: 'Customers vs Master', url: '/admin/vs-master', icon: Swords },
+      // Every user's earnings per month since the start (Dima, 2026-11-30): full admins.
+      { label: 'Monthly earnings', url: '/admin/monthly-earnings', icon: CalendarRange },
       { label: 'API Keys', url: '/admin/api-keys', icon: KeyRound },
       // Every user's own actions, sign-ins and admin actions in one list — full admins (Dima, 2026-11-23).
       { label: 'Activity', url: '/admin/activity', icon: History },

@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'monthly-earnings-page',
+    date: '2026-11-30',
+    kind: 'new',
+    area: 'Customers',
+    title: 'Monthly earnings: every user, every month since the start',
+    summary:
+      'A new page, Admin → Customers → Monthly earnings, shows what every user made each month since they started trading: the master, the sub-master and every customer, one row each, with the newest month first. Each cell shows the month\'s profit in dollars, the month\'s return % and the number of trades. A total column adds the months up, and a last row adds up all customers\' dollars.',
+    howItWorks: [
+      'The "Profit shown" switch at the top flips every cell between after fees (the default) and before fees; hovering a dollar figure shows both and the fees.',
+      'The % is the same figure as each user\'s P&L calendar: every trade\'s profit over the balance the account had when it opened, added up over the month. Deposits and withdrawals never count as profit or loss.',
+      'A tinted cell is a month where the dollars and the % point different ways, because a lot of money was added or withdrawn that month. Example: a month that lost $124 can still read +0.95%, when the wins came on a smaller balance than the losses.',
+      'Filter by exchange, show only customers or only the master and sub-master, or search a name. Clicking a name opens that user\'s analytics.',
+      'Real-money accounts only; disconnected accounts are kept, since their history is still theirs. Only full admins can open it.',
+    ],
+    technical: [
+      'GET /admin/insights/monthly-earnings?exchange= (admin group, cached 60 s) → App\\Services\\Admin\\MonthlyEarnings: per owner (master, submaster, customers; AdminInsights account lists) UserStatsService::dailyReturns grouped by UTC month; customers_total is dollars only. Page /admin/monthly-earnings (pages/admin/AdminMonthlyEarnings.tsx, components/admin/monthly-earnings/EarningsTable.tsx, lib/monthlyEarnings.ts). Test: AdminMonthlyEarningsTest.',
+    ],
+    links: [{ label: 'Monthly earnings', href: '/admin/monthly-earnings' }],
+  },
+  {
     id: 'trade-percent-on-entry-balance',
     date: '2026-11-30',
     kind: 'improved',

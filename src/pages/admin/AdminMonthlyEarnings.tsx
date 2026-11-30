@@ -1,0 +1,130 @@
+import { useMemo, useRef } from 'react'
+import { Navigate } from 'react-router-dom'
+import { Info, Users, Crown } from 'lucide-react'
+import AdminLayout from '../../components/admin/AdminLayout'
+import DataState from '../../components/dashboard/DataState'
+import EarningsTable from '../../components/admin/monthly-earnings/EarningsTable'
+import FeeBasisSwitch from '../../components/ui/FeeBasisSwitch'
+import { STAGGER_REVEAL } from '../../components/admin/strategy-detail/stagger'
+import {
+  ActiveFilters,
+  FilterGroup,
+  FilterPanel,
+  SearchField,
+  Segmented,
+  type ActiveFilterItem,
+  type SegmentedOption,
+} from '../../components/ui/filters'
+import { EXCHANGE_META } from '../../components/exchanges/meta'
+import { useApiData } from '../../hooks/useApiData'
+import { useUrlFilters } from '../../hooks/useUrlFilters'
+import { getMonthlyEarnings } from '../../services/admin'
+import { ApiError } from '../../services/api'
+import { showRow, type EarningsShow } from '../../lib/monthlyEarnings'
+
+const ROW = 'flex w-full flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-3.5'
+const DEFAULTS = { exchange: 'all', show: 'all', q: '' }
+const EXCHANGES: SegmentedOption[] = [
+  { value: 'all', label: 'All', tone: 'neutral' },
+  ...(['binance', 'mexc', 'bybit'] as const).map((k) => ({ value: k, label: EXCHANGE_META[k].label })),
+]
+const SHOW: SegmentedOption<EarningsShow>[] = [
+  { value: 'all', label: 'Everyone', tone: 'neutral' },
+  { value: 'customers', label: 'Customers', icon: Users },
+  { value: 'house', label: 'Master & sub-master', icon: Crown },
+]
+
+/**
+ * Admin → Monthly earnings (2026-11-30, Dima: "a table with earnings from the
+ * start, divided by month and user"). The API measures (MonthlyEarnings); this
+ * page only filters and draws. Full admins only — names and dollars, like
+ * Customers vs master.
+ */
+export default function AdminMonthlyEarnings() {
+  const f = useUrlFilters(DEFAULTS, {
+    allowed: { exchange: EXCHANGES.map((o) => o.value), show: SHOW.map((o) => o.value) },
+  })
+  const v = f.filters
+  const { data, loading, error, reload } = useApiData(() => getMonthlyEarnings(v.exchange), [v.exchange])
+
+  const rows = useMemo(
+    () => (data?.rows ?? []).filter((r) => showRow(r, v.show as EarningsShow, v.q)),
+    [data, v.show, v.q],
+  )
+  const signature = [v.exchange, v.show, v.q].join('|')
+  const first = useRef(signature)
+  const changed = signature !== first.current
+
+  if (error instanceof ApiError && error.status === 401) {
+    return <Navigate to="/auth" replace />
+  }
+
+  const chips: ActiveFilterItem[] = []
+  if (v.exchange !== 'all') {
+    chips.push({ key: 'exchange', label: EXCHANGES.find((o) => o.value === v.exchange)?.label ?? v.exchange, onRemove: () => f.reset('exchange') })
+  }
+  if (v.show !== 'all') {
+    chips.push({ key: 'show', label: SHOW.find((o) => o.value === v.show)?.label ?? v.show, onRemove: () => f.reset('show') })
+  }
+  if (v.q) chips.push({ key: 'q', label: `“${v.q}”`, onRemove: () => f.reset('q') })
+
+  return (
+    <AdminLayout
+      title="Monthly earnings"
+      subtitle="What every user made each month since they started trading."
+    >
+      <div className="mb-4 flex flex-col gap-3" data-aos="fade-up">
+        <FeeBasisSwitch />
+        <FilterPanel
+          activeCount={chips.length}
+          onClearAll={f.clear}
+          summary={data ? `${rows.length} of ${data.rows.length} users · ${data.months.length} months` : undefined}
+        >
+          <div className={ROW}>
+            <FilterGroup label="Exchange">
+              <Segmented size="sm" value={v.exchange} onChange={(x) => f.set('exchange', x)} options={EXCHANGES} ariaLabel="Exchange" />
+            </FilterGroup>
+            <FilterGroup label="Show">
+              <Segmented<EarningsShow> size="sm" value={v.show as EarningsShow} onChange={(x) => f.set('show', x)} options={SHOW} ariaLabel="Which users" />
+            </FilterGroup>
+            <FilterGroup label="User">
+              <SearchField value={v.q} onChange={(x) => f.set('q', x)} placeholder="Search a name…" ariaLabel="Search a user" />
+            </FilterGroup>
+          </div>
+        </FilterPanel>
+        {chips.length > 0 && <ActiveFilters items={chips} onClearAll={f.clear} />}
+      </div>
+
+      {!data ? (
+        <DataState loading={loading} error={error} onRetry={reload} label="monthly earnings" />
+      ) : (
+        <div
+          key={signature}
+          className={`${changed ? STAGGER_REVEAL : ''} transition-opacity duration-200 ${loading ? 'opacity-60' : ''}`}
+          aria-busy={loading}
+        >
+          <EarningsTable
+            rows={rows}
+            months={data.months}
+            customersTotal={data.customers_total}
+            showCustomersTotal={v.show !== 'house' && !v.q && rows.some((r) => r.role === 'customer')}
+          />
+          <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
+            <Info size={14} className="mt-0.5 flex-none text-faint" />
+            <span>
+              Each cell is the profit from trades closed that month, and the month’s return: each trade’s
+              profit over the balance the account had when it opened, the days added up — the same figure as
+              the P&amp;L calendar, so deposits and withdrawals never count as profit or loss. A tinted cell
+              is a month whose dollars and % point different ways: a lot of money was added or withdrawn, so a
+              win made on a small balance counts more in % than a loss made on a big one (both are right; one
+              is per dollar, the other is the money made). Total adds the months up (the % is added, not
+              compounded). Trades closed before 11 Sep 2026 have no exchange fee on record, so before and
+              after fees are the same for them. Months are UTC calendar months; real-money accounts only,
+              disconnected accounts included. Click a name for that user’s analytics.
+            </span>
+          </p>
+        </div>
+      )}
+    </AdminLayout>
+  )
+}

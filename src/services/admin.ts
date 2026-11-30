@@ -71,6 +71,7 @@ import type {
 } from '../types/admin'
 import type { AdminSignupInfo } from '../types/signupInfo'
 import type { VsHeadToHead, VsMasterData } from '../types/vsMaster'
+import type { MonthlyEarningsData } from '../types/monthlyEarnings'
 import type { ActivityPage, ActivitySource, TeamNotice } from '../types/activity'
 
 export async function getMasterStats(): Promise<MasterStats> {
@@ -1462,6 +1463,24 @@ export async function getVsMaster(params: {
     { auth: true },
   )
   return { from: res.from, to: res.to, exchange: res.exchange, master: res.master, customers: res.customers }
+}
+
+/**
+ * GET /admin/insights/monthly-earnings — every owner's P&L and % per month
+ * since their first trade (full admins only).
+ */
+export async function getMonthlyEarnings(exchange: string): Promise<MonthlyEarningsData> {
+  const q = exchange && exchange !== 'all' ? `?exchange=${encodeURIComponent(exchange)}` : ''
+  const res = await apiFetch<{ success: boolean } & MonthlyEarningsData>(
+    `/admin/insights/monthly-earnings${q}`,
+    { auth: true },
+  )
+  return {
+    exchange: res.exchange,
+    months: res.months,
+    rows: res.rows,
+    customers_total: res.customers_total,
+  }
 }
 
 /** GET /admin/insights/vs-master/{uniId} — one customer's daily % beside the master's. */

@@ -1121,6 +1121,48 @@ const ASSET_PERFORMANCE = (() => {
   }
 })()
 
+// Admin → Monthly earnings (invented): the house accounts and three sample customers.
+const MONTHLY_EARNINGS = (() => {
+  const cell = (pnl, fees, pct, trades) => ({
+    pnl, pnl_gross: r2(pnl + fees), fees, pct, pct_gross: r2(pct + fees / 40), trades, unmeasured_days: 0,
+  })
+  const total = (months) => {
+    const cells = Object.values(months)
+    const sum = (k) => r2(cells.reduce((a, c) => a + c[k], 0))
+    return { pnl: sum('pnl'), pnl_gross: sum('pnl_gross'), fees: sum('fees'), pct: sum('pct'), pct_gross: sum('pct_gross'), trades: cells.reduce((a, c) => a + c.trades, 0) }
+  }
+  const row = (uni_id, name, role, months, connected = true) => ({
+    uni_id, name, role, exchanges: ['binance'], connected, months, total: total(months),
+  })
+  const rows = [
+    row('m1', 'Sample Master', 'master', {
+      '2026-08': cell(-410.2, 38.1, -4.12, 44), '2026-09': cell(1520.4, 61.3, 14.8, 52),
+      '2026-10': cell(-96.5, 70.2, 0.84, 58), '2026-11': cell(268.3, 88.6, 1.71, 37),
+    }),
+    row('s1', 'Sample Sub-master', 'submaster', { '2026-11': cell(9.1, 6.8, 0.86, 13) }),
+    row('c1', 'Lena Fischer', 'customer', {
+      '2026-09': cell(88.4, 11.2, 1.62, 30), '2026-10': cell(-21.7, 14.9, -0.22, 33), '2026-11': cell(24.1, 12.0, 0.45, 37),
+    }),
+    row('c2', 'Marco Rossi', 'customer', {
+      '2026-09': cell(160.2, 22.4, 3.9, 30), '2026-10': cell(-240.6, 31.8, 0.12, 33), '2026-11': cell(58.9, 21.6, 0.82, 36),
+    }),
+    row('c3', 'Priya Nair', 'customer', { '2026-10': cell(12.3, 5.1, 1.1, 20), '2026-11': cell(3.9, 4.4, 0.4, 37) }, false),
+  ]
+  const months = ['2026-08', '2026-09', '2026-10', '2026-11']
+  const money = (cells) => ({
+    pnl: r2(cells.reduce((a, c) => a + c.pnl, 0)), pnl_gross: r2(cells.reduce((a, c) => a + c.pnl_gross, 0)),
+    fees: r2(cells.reduce((a, c) => a + c.fees, 0)), trades: cells.reduce((a, c) => a + c.trades, 0),
+  })
+  const customers = rows.filter((r) => r.role === 'customer')
+  return {
+    success: true, exchange: null, months, rows,
+    customers_total: {
+      months: Object.fromEntries(months.map((m) => [m, money(customers.map((r) => r.months[m]).filter(Boolean))])),
+      total: money(customers.map((r) => r.total)),
+    },
+  }
+})()
+
 // The trader dashboard's summary, built from the same sample days.
 const DASHBOARD_SUMMARY = (() => {
   const days = Object.entries(DASHBOARD_DAILY_PNL).sort(([a], [b]) => a.localeCompare(b))
@@ -1323,6 +1365,7 @@ const GET = {
   '/admin/users': USERS_BODY,
   '/admin/strategies': STRATEGIES_BODY,
   '/admin/insights/vs-master': VS_MASTER_BODY,
+  '/admin/insights/monthly-earnings': MONTHLY_EARNINGS,
   // One customer beside the master, day by day (invented daily %).
   '/admin/insights/vs-master/': {
     success: true, uni_id: 's-6', name: 'Tom Becker', from: '2026-11-01', to: '2026-11-23',
