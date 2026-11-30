@@ -20,10 +20,10 @@ interface AnalyticsKpisProps {
   worstDay: DayExtreme | null
   fees: FeeSummary
   /**
-   * The admin's read of one user (owner, 2026-11-10: "priority after fees"):
-   * every money figure leads AFTER exchange fees, with before fees in the
-   * hover. Best / Worst Day are then the best and worst days after fees,
-   * which the caller passes as `bestDay` / `worstDay`.
+   * The "Profit shown" switch is on After fees (the default since
+   * 2026-11-30): every money figure leads AFTER exchange fees, with before
+   * fees in the hover. Best / Worst Day are then the best and worst days
+   * after fees, which the caller passes as `bestDay` / `worstDay`.
    */
   afterFees?: boolean
   /** Total Return / Return on Deposit percentages after fees (afterFees only). */
@@ -38,8 +38,8 @@ const VALUE = 'font-mono text-[27px] font-extrabold tracking-[-0.6px]'
 const SUB = 'text-[11.5px] font-semibold text-muted'
 
 /** The analytics KPI cards: the flippable Total Return / Return on Deposit
- *  card, Avg Daily P&L, Best Day, Worst Day — BEFORE exchange fees on the
- *  trader's page and AFTER them on the admin's read (`afterFees`), each money
+ *  card, Avg Daily P&L, Best Day, Worst Day — on the basis the "Profit
+ *  shown" switch picks (`afterFees`, the default), each money
  *  figure showing the other basis on hover — and Exchange Fees, the cost of
  *  running the strategy as a number of its own. */
 export default function AnalyticsKpis({

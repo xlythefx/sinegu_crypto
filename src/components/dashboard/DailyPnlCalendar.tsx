@@ -6,6 +6,7 @@ import type { ExchangeFilter } from '../../context/ExchangeFilterContext'
 import { deleteAdminPastTrade, updateAdminPastTrade } from '../../services/admin'
 import { getApiErrorMessage } from '../../services/api'
 import { useCalendarUnit } from '../../hooks/useCalendarUnit'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 import { canSeeAdmin } from '../../lib/roles'
 import { getUser } from '../../lib/session'
 import { displaySymbol } from '../../lib/chart'
@@ -132,6 +133,9 @@ export default function DailyPnlCalendar({
   )
   const [selected, setSelected] = useState<string | null>(null)
   const { showPct, setShowPct, pctDp } = useCalendarUnit()
+  // The "Profit shown" switch: a cell is what LANDED that day (after fees)
+  // by default, or the strategy's result before them.
+  const { afterFees } = useFeeBasis()
 
   const daysMap = days ?? {}
 
@@ -143,10 +147,14 @@ export default function DailyPnlCalendar({
     month: 'long',
     year: 'numeric',
   })
-  const total = (c: Cell) => c.data?.total ?? 0
+  const total = (c: Cell) => (afterFees ? c.data?.total : c.data?.total_gross) ?? 0
+  const pctOf = (c: Cell) => (afterFees ? c.data?.pct : c.data?.pct_gross) ?? null
   const winDays = cells.filter((c) => c.day && total(c) > 0).length
   const lossDays = cells.filter((c) => c.day && total(c) < 0).length
-  const tints = cellTints(cells.map((c) => c.data), showPct)
+  const tints = cellTints(
+    cells.map((c) => (c.data ? { total: total(c), pct: pctOf(c) } : null)),
+    showPct,
+  )
   const canGoNext =
     view.getFullYear() < now.getFullYear() ||
     (view.getFullYear() === now.getFullYear() &&
@@ -272,7 +280,7 @@ export default function DailyPnlCalendar({
             )
           const pnl = total(c)
           const strong = tints[i] >= STRONG_TINT
-          const { lead, second } = cellFigures(pnl, c.data?.pct ?? null, showPct, pctDp)
+          const { lead, second } = cellFigures(pnl, pctOf(c), showPct, pctDp)
           const toneClass =
             pnl > 0
               ? ' border-[rgba(47,214,122,0.55)]'
@@ -297,8 +305,8 @@ export default function DailyPnlCalendar({
               >
                 {c.day}
               </span>
-              {/* A cell is what LANDED that day (after fees); hovering it shows
-                  what the strategy made before fees. hoverOnly: the tap is
+              {/* A cell follows the "Profit shown" switch (after fees by
+                  default); hovering it shows both. hoverOnly: the tap is
                   already the popup's, and the popup's header repeats this. */}
               {c.data ? (
                 <PnlBreakdown

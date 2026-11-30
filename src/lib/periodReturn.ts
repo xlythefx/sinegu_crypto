@@ -13,6 +13,7 @@
  */
 
 import type { DailyReturn } from '../types/analytics'
+import type { FeeBasis } from './feeBasis'
 
 export interface PeriodDay {
   date: string
@@ -23,8 +24,10 @@ export interface PeriodDay {
   /** The day's % (after / before fees); null = no capital on record. */
   pct: number | null
   pctGross: number | null
-  /** Sum of the measured days' pct up to and including this one. */
+  /** Sum of the measured days' pct up to and including this one… */
   running: number
+  /** …and of their before-fees pct. */
+  runningGross: number
 }
 
 export interface PeriodReturn {
@@ -103,6 +106,7 @@ export function periodReturn(
       pct,
       pctGross,
       running: round2(added),
+      runningGross: round2(addedGross),
     })
   }
 
@@ -115,5 +119,32 @@ export function periodReturn(
     compoundedGross: any ? (growthGross - 1) * 100 : null,
     measured,
     unmeasured,
+  }
+}
+
+/**
+ * The same result read on one basis: after fees (`'net'`, the result as
+ * computed) or before them, with every lead figure swapped for its twin. The
+ * `*Gross` fields then hold the OTHER basis, which is what the breakdown
+ * prints as its second line.
+ */
+export function periodReturnOnBasis(r: PeriodReturn, basis: FeeBasis): PeriodReturn {
+  if (basis === 'net') return r
+  return {
+    days: r.days.map((d) => ({
+      ...d,
+      pnl: d.pnlGross,
+      pnlGross: d.pnl,
+      pct: d.pctGross,
+      pctGross: d.pct,
+      running: d.runningGross,
+      runningGross: d.running,
+    })),
+    added: r.addedGross,
+    addedGross: r.added,
+    compounded: r.compoundedGross,
+    compoundedGross: r.compounded,
+    measured: r.measured,
+    unmeasured: r.unmeasured,
   }
 }

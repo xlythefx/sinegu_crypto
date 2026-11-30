@@ -19,6 +19,8 @@ import StrategyAnalysisCard from './StrategyAnalysisCard'
 import AnalyticsSkeleton from './AnalyticsSkeleton'
 import Dimmable from './Dimmable'
 import Capturable from '../ui/Capturable'
+import FeeBasisSwitch from '../ui/FeeBasisSwitch'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 import { useApiData } from '../../hooks/useApiData'
 import type { AnalyticsFilters as AnalyticsQuery } from '../../services/analytics'
 import { ApiError } from '../../services/api'
@@ -54,13 +56,13 @@ interface AnalyticsViewProps {
    */
   capture?: { name: string }
   /**
-   * The admin's read of one user (2026-11-10; owner: "priority after fees"):
-   * a "Profit after exchange fees" card on top, and every money KPI, the
-   * monthly / weekday bars and each coin's P&L lead AFTER exchange fees, with
-   * before fees in the hover. Adds the month-by-month table. The trader's own
-   * page keeps before fees as the headline.
+   * The admin's read of one user (2026-11-10): a "Profit after exchange fees"
+   * card on top and the month-by-month table with each month's invoice.
+   * Which basis every figure LEADS with is no longer this prop but the page's
+   * "Profit shown" switch (`useFeeBasis`), after fees by default for everyone
+   * since 2026-11-30.
    */
-  showAfterFees?: boolean
+  adminView?: boolean
   /**
    * The user's invoices (every exchange). The monthly table then shows each
    * month's bill beside its profit; narrowed here to the exchange in view.
@@ -95,7 +97,7 @@ export default function AnalyticsView({
   sourceKey = '',
   showStrategyCard = true,
   capture,
-  showAfterFees = false,
+  adminView = false,
   invoices,
   onOpenInvoice,
 }: AnalyticsViewProps) {
@@ -108,6 +110,8 @@ export default function AnalyticsView({
     ) : (
       card
     )
+
+  const { afterFees } = useFeeBasis()
 
   const [filters, setFilters] = useState<AnalyticsFilters>({
     exchange: 'all',
@@ -189,13 +193,17 @@ export default function AnalyticsView({
   // use the API's own denominators (Total Return: net money put in; Return
   // on Deposit: money deposited), so they differ from the before-fees ones
   // only by the fees.
-  const extremes = showAfterFees && data ? netExtremes(data.daily_pnl, data.daily_pnl_net) : null
+  const extremes = afterFees && data ? netExtremes(data.daily_pnl, data.daily_pnl_net) : null
   const totalReturnPctNet =
     data && data.baseline > 0 ? pct2((data.total_return_abs_net / data.baseline) * 100) : null
   const returnOnDepositPctNet =
     data && data.return_on_deposit.deposits > 0
       ? pct2((data.return_on_deposit.realized_net / data.return_on_deposit.deposits) * 100)
       : null
+  // Win / loss figures and risk ratios on the basis in view (an older API
+  // sends before fees only).
+  const quality = data ? (afterFees ? (data.quality_net ?? data.quality) : data.quality) : null
+  const risk = data ? (afterFees ? (data.risk_net ?? data.risk) : data.risk) : null
   const invoicesInView =
     invoices === undefined
       ? undefined
@@ -205,6 +213,8 @@ export default function AnalyticsView({
 
   return (
     <div className="flex flex-col gap-stack">
+      {/* After fees by default; every card below follows it. */}
+      <FeeBasisSwitch className="-mb-1" />
       <AnalyticsFilterPanel
         filters={filters}
         onExchange={(exchange) => setFilters((f) => ({ ...f, exchange }))}
@@ -255,7 +265,7 @@ export default function AnalyticsView({
               </p>
             )
           )}
-          {showAfterFees && (
+          {adminView && (
             <Dimmable dim={noTrades}>
               {cap(
                 'Profit after exchange fees',
@@ -287,7 +297,7 @@ export default function AnalyticsView({
                 bestDay={extremes ? extremes.best : data.best_day}
                 worstDay={extremes ? extremes.worst : data.worst_day}
                 fees={data.fees}
-                afterFees={showAfterFees}
+                afterFees={afterFees}
                 totalReturnPctNet={totalReturnPctNet}
                 returnOnDepositPctNet={returnOnDepositPctNet}
               />,
@@ -319,7 +329,7 @@ export default function AnalyticsView({
             <Dimmable dim={noTrades}>
               {cap(
                 'Position Distribution by Asset',
-                <PositionDistributionCard bySymbol={data.by_symbol} afterFees={showAfterFees} />,
+                <PositionDistributionCard bySymbol={data.by_symbol} afterFees={afterFees} />,
               )}
             </Dimmable>
           </div>
@@ -328,18 +338,23 @@ export default function AnalyticsView({
             {cap(
               'Portfolio Performance Metrics',
               <PortfolioMetricsCard
-                quality={data.quality}
-                risk={data.risk}
+                quality={quality ?? data.quality}
+                risk={risk ?? data.risk}
                 totalReturnAbs={data.total_return_abs}
                 totalReturnAbsNet={data.total_return_abs_net}
                 totalReturnPct={data.total_return_pct}
+                totalReturnPctNet={totalReturnPctNet}
                 feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
+                afterFees={afterFees}
               />,
             )}
-            {cap('Trade Quality Metrics', <TradeQualityCard quality={data.quality} />)}
+            {cap('Trade Quality Metrics', <TradeQualityCard quality={quality ?? data.quality} />)}
             {cap(
               'Risk-Adjusted Performance',
-              <RiskMetricsCard risk={data.risk} totalReturnAbs={data.total_return_abs} />,
+              <RiskMetricsCard
+                risk={risk ?? data.risk}
+                totalReturnAbs={afterFees ? data.total_return_abs_net : data.total_return_abs}
+              />,
             )}
           </Dimmable>
           {/* Open positions, not closed trades — dims only with no account. */}
@@ -355,7 +370,7 @@ export default function AnalyticsView({
           <Dimmable dim={noTrades}>
             {cap(
               'Performance by Day of Week',
-              <DayOfWeekCard dayOfWeek={data.day_of_week} afterFees={showAfterFees} />,
+              <DayOfWeekCard dayOfWeek={data.day_of_week} afterFees={afterFees} />,
             )}
           </Dimmable>
 
@@ -365,8 +380,8 @@ export default function AnalyticsView({
                 'Monthly Performance Breakdown',
                 <MonthlyBreakdownCard
                   monthly={data.monthly}
-                  afterFees={showAfterFees}
-                  showTable={showAfterFees}
+                  afterFees={afterFees}
+                  showTable={adminView}
                   invoices={invoicesInView}
                   onOpenInvoice={onOpenInvoice}
                 />,

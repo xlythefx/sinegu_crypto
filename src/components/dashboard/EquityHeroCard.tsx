@@ -11,6 +11,8 @@ import {
 } from '../../lib/format'
 import type { EquityPoint, FeeSummary } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import { useFeeBasis } from '../../context/FeeBasisContext'
+import { otherBasisTitle } from '../../lib/feeBasis'
 
 const VB_W = 1200
 const VB_H = 190
@@ -49,16 +51,22 @@ interface Mark {
   xFrac: number
   yFrac: number
   date: string
-  /** Before fees — what the line is drawn from. */
+  /** On the basis in view — what the line is drawn from. */
   equity: number
-  /** After fees — what the exchange would report at that point. */
-  equityNet: number
+  /** The same point on the other basis (the hover's second line). */
+  equityAlt: number
   delta: number
 }
 
 /** The before-fees level of a point; an older single-point response has none. */
 function grossOf(point: EquityPoint): number {
   return point.equity_gross ?? point.equity
+}
+
+/** A point's level on the basis in view: `equity` is the after-fees walk,
+ *  which ends on the balance the exchange reports. */
+function levelOf(point: EquityPoint, afterFees: boolean): number {
+  return afterFees ? point.equity : grossOf(point)
 }
 
 /** Event time for a curve point: the API's ISO timestamp when it sends one,
@@ -119,7 +127,7 @@ interface EquityHeroCardProps {
   equity: number
   /** After fees. */
   realizedPnl: number
-  /** Before fees — the headline. */
+  /** Before fees. */
   realizedPnlGross: number
   unrealizedPnl: number
   totalPnl: number
@@ -144,9 +152,10 @@ interface EquityHeroCardProps {
  *  silver (with a DEMO ACCOUNT pill) when every account in view trades test
  *  funds — and a band of light sweeps across it every 5 seconds.
  *
- *  The split and the line are BEFORE exchange fees — the strategy's result;
- *  hovering a figure or a point shows what landed after fees. The big balance
- *  is the exchange's own number and stays as it is. */
+ *  The split and the line follow the "Profit shown" switch — after exchange
+ *  fees by default, what landed in the account; hovering a figure or a point
+ *  shows the other basis. The big balance is the exchange's own number and
+ *  stays as it is. */
 export default function EquityHeroCard({
   equity,
   realizedPnl,
@@ -166,6 +175,9 @@ export default function EquityHeroCard({
   // sharing an id would both paint the FIRST card's metal.
   const fillId = `dheroFill${useId().replace(/:/g, '')}`
   const feesSince = fees.trades_without_fee > 0 ? fees.since : null
+  const { afterFees, label: basis, basis: basisKey } = useFeeBasis()
+  const realizedShown = afterFees ? realizedPnl : realizedPnlGross
+  const totalShown = afterFees ? totalPnl : totalPnlGross
   const [range, setRange] = useState<RangeKey>('All')
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const plotRef = useRef<HTMLDivElement>(null)
@@ -185,7 +197,7 @@ export default function EquityHeroCard({
       const before = curve.filter((p) => p.date < iso)
       if (before.length > 0) points = [before[before.length - 1], ...points]
     }
-    const values = points.map(grossOf)
+    const values = points.map((p) => levelOf(p, afterFees))
     if (values.length === 0)
       return { path: '', axisLabels: [] as string[], marks: [] as Mark[] }
 
@@ -232,11 +244,11 @@ export default function EquityHeroCard({
       xFrac: p.x / VB_W,
       yFrac: p.y / VB_H,
       date: points[p.index].date,
-      equity: grossOf(points[p.index]),
-      equityNet: points[p.index].equity,
+      equity: values[p.index],
+      equityAlt: levelOf(points[p.index], !afterFees),
       /** Change since the start of the visible range — what the range tabs are
        *  for; the absolute equity alone answers a different question. */
-      delta: grossOf(points[p.index]) - values[0],
+      delta: values[p.index] - values[0],
     }))
 
     return {
@@ -244,7 +256,7 @@ export default function EquityHeroCard({
       axisLabels: labels,
       marks,
     }
-  }, [curve, range])
+  }, [curve, range, afterFees])
 
   const hovered = hoverIdx !== null ? (marks[hoverIdx] ?? null) : null
 
@@ -317,10 +329,10 @@ export default function EquityHeroCard({
           {connected && (
             <div className="flex gap-[26px] mt-stack flex-wrap">
               <PnlStat
-                label="Realized P&L · before fees"
-                value={fmtSigned(realizedPnlGross)}
-                pct={fmtPctOf(realizedPnlGross, pctBase)}
-                negative={realizedPnlGross < 0}
+                label={`Realized P&L · ${basis}`}
+                value={fmtSigned(realizedShown)}
+                pct={fmtPctOf(realizedShown, pctBase)}
+                negative={realizedShown < 0}
                 breakdown={{ gross: realizedPnlGross, net: realizedPnl, feesSince }}
               />
               <PnlStat
@@ -330,10 +342,10 @@ export default function EquityHeroCard({
                 negative={unrealizedPnl < 0}
               />
               <PnlStat
-                label="Total P&L · before fees"
-                value={fmtSigned(totalPnlGross)}
-                pct={fmtPctOf(totalPnlGross, pctBase)}
-                negative={totalPnlGross < 0}
+                label={`Total P&L · ${basis}`}
+                value={fmtSigned(totalShown)}
+                pct={fmtPctOf(totalShown, pctBase)}
+                negative={totalShown < 0}
                 breakdown={{ gross: totalPnlGross, net: totalPnl, feesSince }}
               />
             </div>
@@ -458,7 +470,7 @@ export default function EquityHeroCard({
                 }}
               >
                 <div className="font-mono text-[10.5px] tracking-[0.4px] text-faint whitespace-nowrap">
-                  {fmtMediumDate(hovered.date)} · before fees
+                  {fmtMediumDate(hovered.date)} · {basis}
                 </div>
                 <div className="font-mono text-[15px] font-extrabold whitespace-nowrap">
                   ${fmtNum(hovered.equity)}
@@ -470,13 +482,15 @@ export default function EquityHeroCard({
                 >
                   {fmtSigned(hovered.delta)} since {range === 'All' ? 'start' : range}
                 </div>
-                {/* What the exchange would show at that point: the same walk
-                    with the fees to date taken out. Equal lines mean no fee
-                    on record up to that day. */}
+                {/* The same point on the other basis: the walk with the fees to
+                    date taken out (after) or added back (before). Equal lines
+                    mean no fee on record up to that day. */}
                 <div className="mt-1.5 border-t border-hair pt-1.5 font-mono text-[10.5px] text-faint whitespace-nowrap">
-                  <span>After fees ${fmtNum(hovered.equityNet)}</span>
-                  {hovered.equity !== hovered.equityNet && (
-                    <span> · fees to date −${fmtNum(hovered.equity - hovered.equityNet)}</span>
+                  <span>
+                    {otherBasisTitle(basisKey)} ${fmtNum(hovered.equityAlt)}
+                  </span>
+                  {hovered.equity !== hovered.equityAlt && (
+                    <span> · fees to date −${fmtNum(Math.abs(hovered.equity - hovered.equityAlt))}</span>
                   )}
                 </div>
               </div>

@@ -12,22 +12,30 @@ import {
 import { fmtSignedMoney } from '../../lib/format'
 import { linePath } from '../../lib/chart'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import { useFeeBasis } from '../../context/FeeBasisContext'
+import { basisLabel } from '../../lib/feeBasis'
 
 const NO_EXCLUDE = new Set<string>()
 
+/** The strategy's total on the basis in view. */
+const leadTotal = (s: StrategyStats, afterFees: boolean) => (afterFees ? s.totalPnl : s.totalPnlGross)
+
 /** Small cumulative-P&L sparkline for a strategy's equity series. */
-function Sparkline({ stats }: { stats: StrategyStats }) {
+function Sparkline({ stats, afterFees }: { stats: StrategyStats; afterFees: boolean }) {
   const W = 132
   const H = 40
   const values = useMemo(
-    () => [0, ...stats.equitySeries.map((p) => p.cumulativeGross)],
-    [stats.equitySeries],
+    () => [
+      0,
+      ...stats.equitySeries.map((p) => (afterFees ? p.cumulative : p.cumulativeGross)),
+    ],
+    [stats.equitySeries, afterFees],
   )
   if (values.length < 2)
     return (
       <div className="w-[132px] h-10 flex-none max-[560px]:hidden bg-[repeating-linear-gradient(90deg,var(--hair),var(--hair)_2px,transparent_2px,transparent_6px)] opacity-40 rounded-[4px]" />
     )
-  const up = stats.totalPnlGross >= 0
+  const up = leadTotal(stats, afterFees) >= 0
   const stroke = up ? 'var(--green)' : 'var(--red)'
   const d = linePath(values, W, H, 4)
   return (
@@ -52,19 +60,22 @@ function Sparkline({ stats }: { stats: StrategyStats }) {
 /**
  * "Strategy Analysis" section for the Performance Analytics page. Self-fetches
  * the user's closed trades, groups them by the strategy tag, and lists each
- * strategy's headline stats with a link to its in-depth detail page.
+ * strategy's headline stats with a link to its in-depth detail page — on the
+ * basis the "Profit shown" switch picks (after fees by default), win rate and
+ * profit factor included.
  */
 export default function StrategyAnalysisCard() {
   const { data, loading, error } = useApiData(getPastPositions)
   const [filter, setFilter] = useState<string>('all')
+  const { basis, afterFees, label } = useFeeBasis()
 
   const strategies = useMemo(() => {
     const trades = pastPositionsToStrategyTrades(data ?? [])
     const grouped = groupTradesByStrategy(trades)
     return Array.from(grouped.entries())
-      .map(([key, list]) => computeStrategyStats(key, list, NO_EXCLUDE, 'gross'))
-      .sort((a, b) => b.totalPnlGross - a.totalPnlGross)
-  }, [data])
+      .map(([key, list]) => computeStrategyStats(key, list, NO_EXCLUDE, basis))
+      .sort((a, b) => leadTotal(b, afterFees) - leadTotal(a, afterFees))
+  }, [data, basis, afterFees])
 
   const visible =
     filter === 'all' ? strategies : strategies.filter((s) => s.key === filter)
@@ -83,7 +94,7 @@ export default function StrategyAnalysisCard() {
             Strategy Analysis
           </div>
           <div className="text-[12px] text-muted mt-px">
-            How each of your trading strategies is performing · before fees
+            How each of your trading strategies is performing · {label}
           </div>
         </div>
       </div>
@@ -141,20 +152,20 @@ export default function StrategyAnalysisCard() {
                     {s.profitFactor === null ? '∞' : s.profitFactor.toFixed(2)}
                   </div>
                 </div>
-                <Sparkline stats={s} />
+                <Sparkline stats={s} afterFees={afterFees} />
                 <div className="flex flex-col items-end gap-1 flex-none">
                   {/* The row is a link, so the hover is mouse-only; the
-                      after-fees line beneath is what a phone reads. */}
+                      other-basis line beneath is what a phone reads. */}
                   <PnlBreakdown hoverOnly gross={s.totalPnlGross} net={s.totalPnl} heading={s.key}>
                     <span
-                      className={`font-mono text-[15px] font-extrabold ${s.totalPnlGross < 0 ? 'text-red' : 'text-green'}`}
+                      className={`font-mono text-[15px] font-extrabold ${leadTotal(s, afterFees) < 0 ? 'text-red' : 'text-green'}`}
                     >
-                      {fmtSignedMoney(s.totalPnlGross)}
+                      {fmtSignedMoney(leadTotal(s, afterFees))}
                     </span>
                   </PnlBreakdown>
                   {s.fees !== 0 && (
                     <span className="font-mono text-[10.5px] text-faint whitespace-nowrap">
-                      {fmtSignedMoney(s.totalPnl)} after fees
+                      {fmtSignedMoney(leadTotal(s, !afterFees))} {basisLabel(afterFees ? 'gross' : 'net')}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-accent">

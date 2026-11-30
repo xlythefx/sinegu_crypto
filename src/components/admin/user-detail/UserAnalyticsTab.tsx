@@ -46,7 +46,7 @@ export default function UserAnalyticsTab({
       sourceKey={uniId}
       showStrategyCard={false}
       capture={{ name: user.name || uniId }}
-      showAfterFees
+      adminView
       // Undefined until loaded, so the column never flashes "No invoice".
       invoices={invoices ?? undefined}
       onOpenInvoice={

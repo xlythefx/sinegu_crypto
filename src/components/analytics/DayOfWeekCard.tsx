@@ -16,12 +16,12 @@ const BAR_W = 46
 
 interface DayOfWeekCardProps {
   dayOfWeek: Record<Weekday, DayOfWeekStat>
-  /** Bars after exchange fees (the admin's read of a user); before in the hover. */
+  /** Bars after exchange fees (the "Profit shown" switch); the other basis in the hover. */
   afterFees?: boolean
 }
 
 /** "Performance by Day of Week" — signed bar chart, best/worst summary.
- *  Bars are BEFORE exchange fees (AFTER on the admin's read); hover one for
+ *  Bars follow the "Profit shown" switch (after fees by default); hover one for
  *  all three figures. */
 export default function DayOfWeekCard({ dayOfWeek, afterFees = false }: DayOfWeekCardProps) {
   const [hover, setHover] = useState<number | null>(null)

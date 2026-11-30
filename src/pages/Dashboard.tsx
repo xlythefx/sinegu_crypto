@@ -11,6 +11,7 @@ import PnlBreakdownCard from '../components/dashboard/PnlBreakdownCard'
 import AssetStrip from '../components/dashboard/AssetStrip'
 import KeyBlockedGate from '../components/dashboard/KeyBlockedGate'
 import ContactsGate from '../components/dashboard/ContactsGate'
+import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
 import { useApiData } from '../hooks/useApiData'
 import { useSessionUser } from '../hooks/useSessionUser'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
@@ -61,8 +62,12 @@ export default function Dashboard() {
       {/* No Telegram / WhatsApp yet: no new exchange (existing ones keep trading). */}
       <ContactsGate />
       {data ? (
-        // Re-keyed on the scope so a filter change replays the reveal rather
-        // than hard-cutting the numbers (AOS re-inits the remounted cards).
+        <>
+        {/* After fees by default; every figure below follows it. Outside the
+            re-keyed block, so flipping it never replays the reveal. */}
+        {connected && <FeeBasisSwitch className="mb-3" />}
+        {/* Re-keyed on the scope so a filter change replays the reveal rather
+            than hard-cutting the numbers (AOS re-inits the remounted cards). */}
         <div
           key={exchange}
           className={`animate-[fadeup_0.35s_ease-out] transition-opacity ${
@@ -112,6 +117,7 @@ export default function Dashboard() {
 
           <AssetStrip assets={data.by_asset} />
         </div>
+        </>
       ) : (
         <DataState
           loading={loading}

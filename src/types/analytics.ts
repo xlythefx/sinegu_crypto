@@ -203,6 +203,10 @@ export interface Analytics {
   by_symbol: SymbolStat[]
   by_exchange: ExchangeStat[]
   flows: CapitalFlows
+  /** Win / loss figures and risk ratios before fees… */
   quality: TradeQuality
   risk: RiskStats
+  /** …and after (2026-11-30). Optional while an older API is still deployed. */
+  quality_net?: TradeQuality
+  risk_net?: RiskStats
 }

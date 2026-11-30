@@ -16,7 +16,7 @@ interface ReturnFlipCardProps {
   filtered: boolean
   /** Set when some trades in the totals carry no fee on record. */
   feesSince: string | null
-  /** Lead with the after-fees figures (the admin's read of a user). */
+  /** Lead with the after-fees figures (the "Profit shown" switch's default). */
   afterFees?: boolean
   /** Both faces' percentages after fees — read only when `afterFees`. */
   totalReturnPctNet?: number | null

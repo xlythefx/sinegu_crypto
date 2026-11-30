@@ -2,6 +2,7 @@ import { Activity } from 'lucide-react'
 import { fmtPctOf, fmtSignedMoney } from '../../lib/format'
 import type { PnlBreakdown as PnlPeriods } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 
 interface PnlBreakdownCardProps {
   /** Before fees. */
@@ -11,24 +12,26 @@ interface PnlBreakdownCardProps {
   pctBase: number
 }
 
-/** Sits beside the calendar: Daily / Weekly / Monthly realized P&L before
- *  exchange fees, each as amount + percentage; hover a figure for what
- *  landed after fees. These are recent windows, all inside the fee ledger's
- *  era, so no "fees recorded from…" caveat is needed here. */
+/** Sits beside the calendar: Daily / Weekly / Monthly realized P&L on the
+ *  basis the "Profit shown" switch picks (after fees by default), each as
+ *  amount + percentage; hover a figure for the other basis. These are recent
+ *  windows, all inside the fee ledger's era, so no "fees recorded from…"
+ *  caveat is needed here. */
 export default function PnlBreakdownCard({
   breakdown,
   net,
   pctBase,
 }: PnlBreakdownCardProps) {
+  const { afterFees, label } = useFeeBasis()
   const monthLabel = new Date().toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
   })
   const rows = [
-    { label: 'Daily', value: breakdown.daily, net: net.daily },
-    { label: 'Weekly', value: breakdown.weekly, net: net.weekly },
-    { label: 'Monthly', value: breakdown.monthly, net: net.monthly },
-  ]
+    { label: 'Daily', gross: breakdown.daily, net: net.daily },
+    { label: 'Weekly', gross: breakdown.weekly, net: net.weekly },
+    { label: 'Monthly', gross: breakdown.monthly, net: net.monthly },
+  ].map((r) => ({ ...r, value: afterFees ? r.net : r.gross }))
   return (
     <section
       className="rounded-card p-card border border-border bg-surface flex-1"
@@ -44,7 +47,7 @@ export default function PnlBreakdownCard({
             P&L Breakdown
           </div>
           <div className="text-[12px] text-muted mt-px">
-            Realized · before fees · {monthLabel}
+            Realized · {label} · {monthLabel}
           </div>
         </div>
       </div>
@@ -58,7 +61,7 @@ export default function PnlBreakdownCard({
               {r.label} P&L
             </span>
             <div className="flex flex-col items-end gap-0.5">
-              <PnlBreakdown gross={r.value} net={r.net} heading={`${r.label} · realized`}>
+              <PnlBreakdown gross={r.gross} net={r.net} heading={`${r.label} · realized`}>
                 <span
                   className={`font-mono text-[15px] font-extrabold ${r.value < 0 ? 'text-red' : 'text-green'}`}
                 >

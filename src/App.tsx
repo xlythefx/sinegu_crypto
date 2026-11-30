@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from './theme'
 import { PortalSwitchProvider } from './components/ui/PortalSwitchOverlay'
 import { ExchangeFilterProvider } from './context/ExchangeFilterContext'
+import { FeeBasisProvider } from './context/FeeBasisContext'
 import ProdApiBadge from './components/ui/ProdApiBadge'
 import CookieConsent from './components/ui/CookieConsent'
 import VisitTracker from './components/visits/VisitTracker'
@@ -82,6 +83,8 @@ function App() {
               the layout sat BELOW its readers — they got the default 'all'
               while the pills changed a value nobody read. */}
           <ExchangeFilterProvider>
+            {/* The After fees / Before fees switch: same reason, same place. */}
+            <FeeBasisProvider>
             <Routes>
               <Route path="/" element={<Landing />} />
               {/* The home page before the 2026-11-27 redesign (noindex). */}
@@ -156,6 +159,7 @@ function App() {
               <Route path="/admin/*" element={<AdminDashboard />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
+            </FeeBasisProvider>
           </ExchangeFilterProvider>
           <ProdApiBadge />
           <CookieConsent />

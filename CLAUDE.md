@@ -3071,32 +3071,47 @@ admin-only (Admin → Trading Positions has a Fee column).
   `git revert` + `migrate:rollback --step=2` (re-estimates `actual` rows, drops
   the receipts table and `fee_source`), then frontend.
 
-**The trading dashboard and Performance Analytics lead with P&L BEFORE
-exchange fees (2026-09-15)** — "how did the strategy do" — and every money
-figure carries its after-fees twin so the UI can show the three-line hover
-*Before fees / Exchange fees / After fees* (`components/ui/PnlBreakdown.tsx`,
-portaled to `<body>` because the rail clips overflow and every AOS card is a
-transform; `hoverOnly` for figures inside a button or link, whose tap has its
-own job). The rule per surface:
+**Every customer P&L page leads AFTER exchange fees, with a "Profit shown:
+After fees / Before fees" switch (the user, 2026-11-30: "after fees on
+everything by default, still has flip for before fees").** Until then the
+dashboard and Analytics led BEFORE fees (2026-09-15, "how did the strategy
+do"), and Dima read the master's November as +5.0%. The switch
+(`components/ui/FeeBasisSwitch`) sits at the top of the Dashboard,
+Performance Analytics, Asset Performance and the trader's strategy page;
+`context/FeeBasisContext` (provider in App above the routes, like the
+exchange filter) holds ONE choice per device (`pixel-alpha.fee-basis`,
+default `net`; `lib/feeBasis`). EVERY figure follows it, ratios included
+(win rate, PF, expectancy, drawdown, Sharpe, per-coin stats, the calendar
+cells, the Date Range tiles and the Period Return breakdown), because a fee
+can turn a small win into a loss. The API therefore sends every ratio both
+ways (`UserStatsService::tradeRatios`, `metrics.*_net`, series
+`win_rate_net` / `profit_factor_net`, Analytics `quality_net` / `risk_net`,
+asset-performance `net`); a new customer figure needs its twin too. The
+other basis is always the three-line hover *Before fees / Exchange fees /
+After fees* (`components/ui/PnlBreakdown.tsx`, portaled to `<body>` because
+the rail clips overflow and every AOS card is a transform; `hoverOnly` for
+figures inside a button or link, whose tap has its own job). **Total Return %
+is NOT fixed by this:** it divides by `baseline` (net transfers all-time,
+after withdrawals), so a month whose withdrawals came late reads high (the
+master's November: 3.7% after fees against a 1.7% Period Return). Changing
+that denominator is a separate decision. The rule per surface:
 - **ADMIN strategy pages lead AFTER fees (the user, 2026-11-19: "always show
   after fees first, before fees on hover" — then "only purely admin")** —
   admin strategy list + detail, the Strategies leaderboard / By exchange. On
   18 Nov a SANTOS list read all green before fees while Binance showed red
   (+$0.18 on price, −$2.07 after a $2.25 fee). Every figure there, the ratios
   included, is `realized_pnl`; before fees is the hover (`PnlBreakdown`) and a
-  sub line. **The trader's strategy pages and the Analytics "Strategy
-  Analysis" card stay BEFORE fees** like the rest of the customer side: they
-  pass `basis: 'gross'` (`PnlBasis` in `lib/strategyStats.ts`, default net;
-  `EquityCurveCard basis`). A new customer surface never leads after fees
-  without the user saying so.
-- **Dashboard + Analytics: before fees is the big number**,
-  the equity curves are drawn before fees (`equity_gross` = the anchored
-  curve plus cumulative fees, so it ends at balance + fees), and the ratio
-  stats (win rate, PF, expectancy, drawdown, Sharpe) are computed on that
-  basis too — one basis per page, or the drawdown would not match the curve
-  above it. Analytics has an **Exchange Fees** KPI card of its own.
-- **The calendar keeps AFTER fees on the cell** — a day is what landed — with
-  before fees on hover and in the day popup's header. Every cell also shows
+  sub line. The trader's strategy pages and the Analytics "Strategy
+  Analysis" card pass the switch's basis (`useFeeBasis`) as `PnlBasis`
+  (`lib/strategyStats.ts`; `EquityCurveCard basis`).
+- **Dashboard + Analytics: one basis per page**, the switch's: the equity
+  curve is `equity` after fees (ends on the exchange's balance) or
+  `equity_gross` (the anchored curve plus cumulative fees, ends at balance +
+  fees), and the ratio stats are on the same basis, or the drawdown would not
+  match the curve above it. Analytics has an **Exchange Fees** KPI card of
+  its own.
+- **The calendar cell follows the switch** (after fees by default — a day is
+  what landed), with both bases on hover and in the day popup's header. Every cell also shows
   its **percentage of the balance that day STARTED with** (2026-09-28,
   `start_balance` / `pct` / `pct_gross` per day from `dailyPnlDays`, via the
   same `UserStatsService::capitalWalk` Analytics uses for `daily_capital`) —
@@ -3112,14 +3127,12 @@ own job). The rule per surface:
   `text-text`, never green-on-green / red-on-red.
 - **Positions page and admin user detail keep `realized_pnl` / `total_pnl`
   (after fees)**: a total beside a list of net trades must sum to them.
-- **Exception: the ADMIN's read of one user leads AFTER fees** (owner,
-  2026-11-10, "priority after fees", after Dima read a customer's October as
-  +$190 and the bill was 20% of +$120.18). `AnalyticsView showAfterFees`
-  (set only by `UserAnalyticsTab` on admin user detail) flips the KPIs,
-  Total Return %, monthly / weekday bars and per-coin P&L to `*_net`, before
-  fees in the hover; the monthly table carries each month's invoice (fee +
-  status, click → the invoice's page `/admin/invoices/:id`). The equity curve and the ratio
-  cards stay before fees and say so. The trader's own page is unchanged.
+- **The ADMIN's read of one user** (owner, 2026-11-10, "priority after
+  fees", after Dima read a customer's October as +$190 and the bill was 20%
+  of +$120.18) has the same switch, plus `AnalyticsView adminView` (set only
+  by `UserAnalyticsTab`): the "Profit after exchange fees" card and the
+  monthly table carrying each month's invoice (fee + status, click → the
+  invoice's page `/admin/invoices/:id`).
 - **Invoices store the month's closes before fees too** (`realized_pnl_gross`,
   `exchange_fees` = gross − `realized_pnl`, so a row always reconciles;
   NULL = not recorded). `components/billing/InvoiceWorkings.tsx` ("How this

@@ -1,6 +1,8 @@
 import { fmtSignedMoney } from '../../lib/format'
 import type { DashboardMetrics, FeeSummary } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import { useFeeBasis } from '../../context/FeeBasisContext'
+import { onBasis } from '../../lib/feeBasis'
 
 interface MetricsRailProps {
   metrics: DashboardMetrics
@@ -8,41 +10,49 @@ interface MetricsRailProps {
 }
 
 /** The 6-cell metrics rail: P&L · Win Rate · Profit Factor · Expectancy ·
- *  Max Drawdown · Sharpe, with hairline dividers. Every figure is the
- *  strategy's result BEFORE exchange fees; the P&L cell shows the after-fees
- *  figure on hover. */
+ *  Max Drawdown · Sharpe, with hairline dividers. Every figure is on the
+ *  basis the "Profit shown" switch picks (after fees by default) — a trade
+ *  that won on price and lost through its fee counts as a loss after fees;
+ *  the P&L cell shows the other basis on hover. */
 export default function MetricsRail({ metrics, fees }: MetricsRailProps) {
   const feesSince = fees && fees.trades_without_fee > 0 ? fees.since : null
+  const { basis, label } = useFeeBasis()
+  const pnl = basis === 'net' ? metrics.net_pnl : metrics.gross_pnl
+  const winRate = onBasis(basis, metrics.win_rate, metrics.win_rate_net)
+  const profitFactor = onBasis(basis, metrics.profit_factor, metrics.profit_factor_net)
+  const expectancy = onBasis(basis, metrics.expectancy, metrics.expectancy_net)
+  const maxDrawdown = onBasis(basis, metrics.max_drawdown, metrics.max_drawdown_net)
+  const sharpe = onBasis(basis, metrics.sharpe, metrics.sharpe_net)
   const cells = [
     {
-      label: 'P&L before fees',
-      value: fmtSignedMoney(metrics.gross_pnl, 0),
-      tone: metrics.gross_pnl >= 0 ? 'pos' : 'neg',
+      label: `P&L ${label}`,
+      value: fmtSignedMoney(pnl, 0),
+      tone: pnl >= 0 ? 'pos' : 'neg',
       breakdown: { gross: metrics.gross_pnl, net: metrics.net_pnl },
     },
     {
       label: 'Win Rate',
-      value: metrics.win_rate !== null ? `${metrics.win_rate.toFixed(1)}%` : '—',
+      value: winRate !== null ? `${winRate.toFixed(1)}%` : '—',
       tone: '',
     },
     {
       label: 'Profit Factor',
-      value: metrics.profit_factor !== null ? metrics.profit_factor.toFixed(2) : '—',
-      tone: metrics.profit_factor !== null && metrics.profit_factor >= 1 ? 'pos' : '',
+      value: profitFactor !== null ? profitFactor.toFixed(2) : '—',
+      tone: profitFactor !== null && profitFactor >= 1 ? 'pos' : '',
     },
     {
       label: 'Expectancy',
-      value: metrics.expectancy !== null ? fmtSignedMoney(metrics.expectancy) : '—',
-      tone: metrics.expectancy !== null && metrics.expectancy >= 0 ? 'pos' : 'neg',
+      value: expectancy !== null ? fmtSignedMoney(expectancy) : '—',
+      tone: expectancy !== null && expectancy >= 0 ? 'pos' : 'neg',
     },
     {
       label: 'Max Drawdown',
-      value: `−${Math.abs(metrics.max_drawdown).toFixed(2)}%`,
+      value: `−${Math.abs(maxDrawdown).toFixed(2)}%`,
       tone: 'neg',
     },
     {
       label: 'Sharpe',
-      value: metrics.sharpe !== null ? metrics.sharpe.toFixed(2) : '—',
+      value: sharpe !== null ? sharpe.toFixed(2) : '—',
       tone: '',
     },
   ]

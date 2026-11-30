@@ -361,6 +361,20 @@ function buildProfile() {
       largest_win: byGross[0].gross, largest_loss: byGross.at(-1).gross, expectancy: r2(gross / trades),
     },
     risk: { max_drawdown_abs: 84.2, max_drawdown_pct: -3.1, best_streak: 5, worst_streak: 3, sharpe: 1.42, sortino: 2.05, volatility: 14.8, risk_score: 64 },
+    // The same figures after exchange fees (a fee can turn a small win into a loss).
+    quality_net: (() => {
+      const w = days.filter((x) => x.net > 0)
+      const l = days.filter((x) => x.net <= 0)
+      const byNet = [...days].sort((a, b) => b.net - a.net)
+      return {
+        wins: w.reduce((s, x) => s + x.trades, 0), losses: l.reduce((s, x) => s + x.trades, 0),
+        win_rate: r2((w.reduce((s, x) => s + x.trades, 0) / trades) * 100),
+        profit_factor: r2(sum(w, 'net') / Math.abs(sum(l, 'net'))),
+        avg_win: r2(sum(w, 'net') / w.length), avg_loss: r2(sum(l, 'net') / l.length),
+        largest_win: byNet[0].net, largest_loss: byNet.at(-1).net, expectancy: r2(net / trades),
+      }
+    })(),
+    risk_net: { max_drawdown_abs: 91.6, max_drawdown_pct: -3.4, best_streak: 4, worst_streak: 3, sharpe: 1.21, sortino: 1.74, volatility: 14.9, risk_score: 58 },
   }
 
   // One invoice per month, worked out the way InvoiceService does it.
@@ -1071,6 +1085,42 @@ const DASHBOARD_DAILY_PNL = (() => {
   return days
 })()
 
+// Asset Performance (invented): before-fees figures, `net` after them.
+const ASSET_PERFORMANCE = (() => {
+  const curve = (steps, fee) => {
+    let cum = 0
+    let cumNet = 0
+    return steps.map((v, i) => {
+      cum = r2(cum + v); cumNet = r2(cumNet + v - fee)
+      return { date: `2026-10-${String(i * 3 + 1).padStart(2, '0')} 08:00:00`, cumulative: cum, cumulative_net: cumNet }
+    })
+  }
+  const row = (ticker, steps, fee, gross, net) => {
+    const series = curve(steps, fee)
+    return {
+      ticker, total_trades: steps.length, ...gross,
+      total_pnl: series.at(-1).cumulative, total_pnl_net: series.at(-1).cumulative_net,
+      fees: r2(fee * steps.length),
+      net: { ...net, total_pnl: series.at(-1).cumulative_net },
+      equity_series: series,
+    }
+  }
+  return {
+    success: true, exchange: 'all', balance: 3200,
+    assets: [
+      row('LTCUSDT', [18, -9, 24, 0.6, 31, -12, 0.4, 22, 15, -8], 1.1,
+        { wins: 7, losses: 3, winrate: 70, profit_factor: 3.97, max_drawdown: 12, avg_win: 15.9, avg_loss: 9.7, largest_win: 31, largest_loss: 12, max_win_streak: 3 },
+        { wins: 5, losses: 5, winrate: 50, profit_factor: 2.77, max_drawdown: 13.1, avg_win: 20.9, avg_loss: 7.6, largest_win: 29.9, largest_loss: 13.1, max_win_streak: 2 }),
+      row('RENDERUSDT', [12, -18, 9, 21, -6, 0.5, 14], 0.9,
+        { wins: 5, losses: 2, winrate: 71.4, profit_factor: 2.36, max_drawdown: 18, avg_win: 11.3, avg_loss: 12, largest_win: 21, largest_loss: 18, max_win_streak: 2 },
+        { wins: 4, losses: 3, winrate: 57.1, profit_factor: 1.97, max_drawdown: 18.9, avg_win: 13.1, avg_loss: 8.8, largest_win: 20.1, largest_loss: 18.9, max_win_streak: 2 }),
+      row('SANTOSUSDT', [4, 0.3, -7, 6, 0.2, -3], 0.6,
+        { wins: 4, losses: 2, winrate: 66.7, profit_factor: 1.05, max_drawdown: 10, avg_win: 2.6, avg_loss: 5, largest_win: 6, largest_loss: 7, max_win_streak: 2 },
+        { wins: 2, losses: 4, winrate: 33.3, profit_factor: 0.71, max_drawdown: 12.4, avg_win: 4.4, avg_loss: 3.1, largest_win: 5.4, largest_loss: 7.6, max_win_streak: 1 }),
+    ],
+  }
+})()
+
 // The trader dashboard's summary, built from the same sample days.
 const DASHBOARD_SUMMARY = (() => {
   const days = Object.entries(DASHBOARD_DAILY_PNL).sort(([a], [b]) => a.localeCompare(b))
@@ -1085,8 +1135,11 @@ const DASHBOARD_SUMMARY = (() => {
     cum = r2(cum + d.total_gross); cumNet = r2(cumNet + d.total)
     return { date, cum, cum_net: cumNet }
   })
-  const wins = days.filter(([, d]) => d.total > 0).length
-  const series = (id) => ({ id, total: gross, total_net: net, fees, trades: days.length, win_rate: r2((wins / days.length) * 100), profit_factor: 2.1, curve })
+  const wins = days.filter(([, d]) => d.total_gross > 0).length
+  const winsNet = days.filter(([, d]) => d.total > 0).length
+  const winRate = r2((wins / days.length) * 100)
+  const winRateNet = r2((winsNet / days.length) * 100)
+  const series = (id) => ({ id, total: gross, total_net: net, fees, trades: days.length, win_rate: winRate, win_rate_net: winRateNet, profit_factor: 2.1, profit_factor_net: 1.8, curve })
   const pnl = { daily: last?.total_gross ?? 0, weekly: r2(gross / 3), monthly: gross }
   const pnlNet = { daily: last?.total ?? 0, weekly: r2(net / 3), monthly: net }
   return {
@@ -1096,7 +1149,14 @@ const DASHBOARD_SUMMARY = (() => {
     fees: { total: fees, trades_with_fee: days.length, trades_without_fee: 0, since: '2026-09-11' },
     net_deposits: 1800, pct_base: 1800,
     equity_curve: days.map(([date, d]) => ({ date, equity: r2(d.start_balance + d.total), equity_gross: r2(d.start_balance + d.total_gross) })),
-    metrics: { net_pnl: net, gross_pnl: gross, fees, win_rate: r2((wins / days.length) * 100), profit_factor: 2.1, expectancy: r2(net / days.length), avg_rr: 1.6, max_drawdown: -3.4, sharpe: 1.8, trades: days.length },
+    metrics: {
+      net_pnl: net, gross_pnl: gross, fees,
+      win_rate: winRate, win_rate_net: winRateNet,
+      profit_factor: 2.1, profit_factor_net: 1.8,
+      expectancy: r2(gross / days.length), expectancy_net: r2(net / days.length),
+      avg_rr: 1.6, avg_rr_net: 1.4, max_drawdown: -3.4, max_drawdown_net: -3.9,
+      sharpe: 1.8, sharpe_net: 1.5, trades: days.length,
+    },
     daily_pnl: Object.fromEntries(days.map(([k, d]) => [k, d.total])),
     daily_pnl_gross: Object.fromEntries(days.map(([k, d]) => [k, d.total_gross])),
     by_asset: [series('LTCUSDT')], by_strategy: [series('ABCD-v1')],
@@ -1253,6 +1313,9 @@ const GET = {
   '/admin/activity': () => activityPage(),
   '/admin/notifications': NOTIFICATIONS_BODY,
   '/dashboard/daily-pnl': { success: true, days: DASHBOARD_DAILY_PNL },
+  // The trader's own Performance Analytics: the same invented profile.
+  '/analytics': { success: true, analytics: PROFILE.analytics },
+  '/dashboard/asset-performance': ASSET_PERFORMANCE,
   '/dashboard/summary': { success: true, summary: DASHBOARD_SUMMARY },
   '/admin/users/': (_user, path) => userProfile(path),
   '/admin/invoices/': (_user, path) => invoiceView(path),

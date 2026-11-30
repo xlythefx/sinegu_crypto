@@ -5,8 +5,9 @@
  *  stored, what actually landed on the account (the user's rule, 2026-11-19:
  *  "only purely admin to do after fees"). Until then they led before fees, and
  *  a SANTOS week of +$0.30 wins read "all green" while the same trades were
- *  red in Binance. The CUSTOMER's strategy pages stay BEFORE fees (the
- *  dashboard / analytics rule) and pass `basis: 'gross'`.
+ *  red in Binance. The CUSTOMER's strategy pages follow the "Profit shown"
+ *  switch (`useFeeBasis`): after fees by default since 2026-11-30, before
+ *  fees when the customer flips it.
  *
  *  The basis decides every ratio and aggregate (wins/losses, win rate, profit
  *  factor, drawdown, Sharpe, averages, best/worst, per-asset, day/month).
@@ -44,7 +45,7 @@ export function isMasterTrade(t: StrategyTrade): boolean {
   return t.owner_role === 'master'
 }
 
-/** 'net' = after fees (admin pages), 'gross' = before fees (customer pages). */
+/** 'net' = after exchange fees (what landed), 'gross' = before them. */
 export type PnlBasis = 'net' | 'gross'
 
 /** The trade's P&L after fees — what landed. */

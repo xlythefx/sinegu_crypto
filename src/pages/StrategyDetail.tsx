@@ -12,6 +12,9 @@ import {
   Zap,
 } from 'lucide-react'
 import DashboardLayout from '../components/dashboard/DashboardLayout'
+import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
+import { useFeeBasis } from '../context/FeeBasisContext'
+import { basisLabel } from '../lib/feeBasis'
 import DataState from '../components/dashboard/DataState'
 import { useApiData } from '../hooks/useApiData'
 import { getPastPositions } from '../services/dashboard'
@@ -142,16 +145,20 @@ export default function StrategyDetail() {
     [strategyRows, dateFrom, dateTo],
   )
 
+  // Every figure on the "Profit shown" switch's basis (after fees by default).
+  const { basis, afterFees, label } = useFeeBasis()
   const detail = useMemo(
     () =>
       computeStrategyDetail(
         decodedKey,
         pastPositionsToStrategyTrades(scopedRows),
         excluded,
-        'gross',
+        basis,
       ),
-    [decodedKey, scopedRows, excluded],
+    [decodedKey, scopedRows, excluded, basis],
   )
+  const totalLead = afterFees ? detail.totalPnl : detail.totalPnlGross
+  const totalOther = afterFees ? detail.totalPnlGross : detail.totalPnl
 
   // Table rows: date-scoped, ticker-excluded, searched, sorted.
   const tableRows = useMemo(() => {
@@ -219,6 +226,7 @@ export default function StrategyDetail() {
   return (
     <DashboardLayout title="Strategy Analysis">
       <div className="flex flex-col gap-stack">
+        <FeeBasisSwitch className="-mb-1" />
         {/* header */}
         <div className="flex items-center justify-between gap-stack flex-wrap" data-aos="fade-up">
           <div className="flex items-center gap-[13px] min-w-0">
@@ -242,17 +250,17 @@ export default function StrategyDetail() {
           <div className="flex gap-2.5 flex-wrap">
             <span
               className={`flex flex-col gap-0.5 py-[9px] px-[15px] rounded-row border ${
-                detail.totalPnlGross < 0
+                totalLead < 0
                   ? 'border-[rgba(255,90,90,0.3)] bg-[rgba(255,90,90,0.06)]'
                   : 'border-[rgba(47,214,122,0.3)] bg-[rgba(47,214,122,0.06)]'
               }`}
             >
               <span className="text-[9.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
-                Total P&L · before fees
+                Total P&L · {label}
               </span>
               <PnlBreakdown gross={detail.totalPnlGross} net={detail.totalPnl} heading={detail.key}>
                 <span className="text-[16px] font-extrabold font-mono">
-                  {fmtSignedMoney(detail.totalPnlGross)}
+                  {fmtSignedMoney(totalLead)}
                 </span>
               </PnlBreakdown>
             </span>
@@ -366,12 +374,12 @@ export default function StrategyDetail() {
             >
               <MetricTile
                 icon={<TrendingUp size={13} />}
-                label="Total P&L · before fees"
-                value={fmtSignedMoney(detail.totalPnlGross)}
-                tone={detail.totalPnlGross >= 0 ? 'pos' : 'neg'}
+                label={`Total P&L · ${label}`}
+                value={fmtSignedMoney(totalLead)}
+                tone={totalLead >= 0 ? 'pos' : 'neg'}
                 sub={
                   detail.fees !== 0
-                    ? `${fmtSignedMoney(detail.totalPnl)} after fees`
+                    ? `${fmtSignedMoney(totalOther)} ${basisLabel(afterFees ? 'gross' : 'net')}`
                     : `Gross win +${fmtMoney(detail.grossWin).slice(1)}`
                 }
               />
@@ -433,7 +441,7 @@ export default function StrategyDetail() {
               {/* Before fees, with the after-fees figure on hover — the same
                   card the admin strategy detail draws (which leads after). */}
               {detail.equitySeries.length > 0 ? (
-                <EquityCurveCard equitySeries={detail.equitySeries} basis="gross" />
+                <EquityCurveCard equitySeries={detail.equitySeries} basis={basis} />
               ) : (
                 <section className={CARD}>
                   <div className={TITLE_ROW}>

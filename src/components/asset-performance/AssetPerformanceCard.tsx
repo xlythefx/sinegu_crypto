@@ -2,6 +2,7 @@ import { displaySymbol } from '../../lib/chart'
 import { fmtMoney, fmtPctOf, fmtSignedMoney } from '../../lib/format'
 import type { AssetPerformanceRow } from '../../types/dashboard'
 import AssetEquityChart from './AssetEquityChart'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 
 interface AssetPerformanceCardProps {
   asset: AssetPerformanceRow
@@ -56,7 +57,9 @@ function MetricTile({
   )
 }
 
-/** One asset's performance card: medal rank, metric tiles, equity curve. */
+/** One asset's performance card: medal rank, metric tiles, equity curve —
+ *  on the basis the "Profit shown" switch picks (the page passes `asset`
+ *  already read on it). */
 export default function AssetPerformanceCard({
   asset,
   rank,
@@ -64,6 +67,7 @@ export default function AssetPerformanceCard({
 }: AssetPerformanceCardProps) {
   const medal = MEDAL[rank]
   const pf = asset.profit_factor
+  const { label } = useFeeBasis()
 
   return (
     <section
@@ -121,7 +125,7 @@ export default function AssetPerformanceCard({
           tone="neg"
         />
         <MetricTile
-          label="Total P&L"
+          label={`Total P&L · ${label}`}
           value={fmtSignedMoney(asset.total_pnl)}
           sub={balance > 0 ? fmtPctOf(asset.total_pnl, balance, 2) : undefined}
           tone={asset.total_pnl >= 0 ? 'pos' : 'neg'}

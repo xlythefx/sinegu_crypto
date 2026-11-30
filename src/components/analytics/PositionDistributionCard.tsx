@@ -9,7 +9,7 @@ const CIRCUMFERENCE = 2 * Math.PI * R
 
 interface PositionDistributionCardProps {
   bySymbol: SymbolStat[]
-  /** Each coin's P&L after exchange fees (the admin's read of a user). */
+  /** Each coin's P&L after exchange fees (the "Profit shown" switch's default). */
   afterFees?: boolean
 }
 

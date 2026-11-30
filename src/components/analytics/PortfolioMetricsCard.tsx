@@ -10,20 +10,29 @@ interface PortfolioMetricsCardProps {
   totalReturnAbs: number
   totalReturnAbsNet: number
   totalReturnPct: number | null
+  /** Total Return % after fees (same denominator). */
+  totalReturnPctNet?: number | null
   feesSince: string | null
+  /** The basis `quality` / `risk` were picked on; leads the P&L tile too. */
+  afterFees?: boolean
 }
 
-/** "Portfolio Performance Metrics" — overall trading statistics tiles, all
- *  before exchange fees; the P&L tile shows the after-fees figure on hover. */
+/** "Portfolio Performance Metrics" — overall trading statistics tiles on the
+ *  basis the "Profit shown" switch picks (the caller passes `quality` / `risk`
+ *  on it); the P&L tile shows the other basis on hover. */
 export default function PortfolioMetricsCard({
   quality,
   risk,
   totalReturnAbs,
   totalReturnAbsNet,
   totalReturnPct,
+  totalReturnPctNet = null,
   feesSince,
+  afterFees = false,
 }: PortfolioMetricsCardProps) {
   const totalTrades = quality.wins + quality.losses
+  const pnlShown = afterFees ? totalReturnAbsNet : totalReturnAbs
+  const pctShown = afterFees ? totalReturnPctNet : totalReturnPct
 
   return (
     <section
@@ -68,11 +77,11 @@ export default function PortfolioMetricsCard({
           }
         />
         <MetricTile
-          label="Total P&L · before fees"
-          value={fmtSignedMoney(totalReturnAbs)}
-          tone={totalReturnAbs < 0 ? 'neg' : 'pos'}
-          sub={totalReturnPct === null ? undefined : fmtSignedPct(totalReturnPct)}
-          subTone={totalReturnPct !== null && totalReturnPct < 0 ? 'neg' : 'pos'}
+          label={`Total P&L · ${afterFees ? 'after fees' : 'before fees'}`}
+          value={fmtSignedMoney(pnlShown)}
+          tone={pnlShown < 0 ? 'neg' : 'pos'}
+          sub={pctShown === null ? undefined : fmtSignedPct(pctShown)}
+          subTone={pctShown !== null && pctShown < 0 ? 'neg' : 'pos'}
           breakdown={{ gross: totalReturnAbs, net: totalReturnAbsNet, feesSince }}
         />
         <MetricTile

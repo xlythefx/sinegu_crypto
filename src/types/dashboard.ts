@@ -1,10 +1,11 @@
 import type { ExchangeKind } from './exchanges'
 
 /**
- * BASIS. The trading dashboard and Performance Analytics lead with P&L
- * BEFORE exchange fees — the strategy's result — and every money figure
- * carries its after-fees twin (`*_net`, `equity` beside `equity_gross`,
- * `cum_net` beside `cum`) for the three-line hover breakdown
+ * BASIS. Every money figure and ratio comes both ways: before exchange fees
+ * under the plain key, after them as the `*_net` twin (`equity` is the
+ * after-fees curve beside `equity_gross`, `cum_net` beside `cum`). Which one
+ * a page LEADS with is the "Profit shown" switch (`lib/feeBasis`, after fees
+ * by default since 2026-11-30); the other is in the hover breakdown
  * (`components/ui/PnlBreakdown`). Trades before the net-of-fees cutoff have
  * no fee on record, so for them before == after; `FeeSummary` says how many.
  */
@@ -49,6 +50,9 @@ export interface GroupSeries {
   trades: number
   win_rate: number | null
   profit_factor: number | null
+  /** After fees. Optional: an older API sends before fees only. */
+  win_rate_net?: number | null
+  profit_factor_net?: number | null
   curve: CumPoint[]
 }
 
@@ -64,6 +68,13 @@ export interface DashboardMetrics {
   avg_rr: number | null
   max_drawdown: number
   sharpe: number | null
+  /** The same ratios after fees. Optional: an older API sends before fees only. */
+  win_rate_net?: number | null
+  profit_factor_net?: number | null
+  expectancy_net?: number | null
+  avg_rr_net?: number | null
+  max_drawdown_net?: number
+  sharpe_net?: number | null
   trades: number
 }
 
@@ -126,17 +137,12 @@ export interface AssetEquityPoint {
   cumulative_net: number
 }
 
-/** Per-asset metrics row from /dashboard/asset-performance. */
-export interface AssetPerformanceRow {
-  ticker: string
-  total_trades: number
+/** One asset's trade figures on one basis (before or after exchange fees). */
+export interface AssetPerformanceStats {
   wins: number
   losses: number
   winrate: number
-  /** Before fees. */
   total_pnl: number
-  total_pnl_net: number
-  fees: number
   /** null = no losing trades yet ("Perfect"). */
   profit_factor: number | null
   max_drawdown: number
@@ -145,6 +151,17 @@ export interface AssetPerformanceRow {
   largest_win: number
   largest_loss: number
   max_win_streak: number
+}
+
+/** Per-asset metrics row from /dashboard/asset-performance: the plain keys
+ *  are before fees, `net` the same figures after them. */
+export interface AssetPerformanceRow extends AssetPerformanceStats {
+  ticker: string
+  total_trades: number
+  total_pnl_net: number
+  fees: number
+  /** Optional: an older API sends before fees only. */
+  net?: AssetPerformanceStats
   equity_series: AssetEquityPoint[]
 }
 

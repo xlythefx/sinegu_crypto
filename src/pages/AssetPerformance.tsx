@@ -7,12 +7,33 @@ import AssetPerformanceCard from '../components/asset-performance/AssetPerforman
 import TradableAssetsShowcase from '../components/asset-performance/TradableAssetsShowcase'
 import { useApiData } from '../hooks/useApiData'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
+import { useFeeBasis } from '../context/FeeBasisContext'
+import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
+import type { AssetPerformanceRow } from '../types/dashboard'
 import { getAssetPerformance } from '../services/dashboard'
 import { getTradableAssets } from '../services/assets'
 import { ApiError } from '../services/api'
 import { displaySymbol } from '../lib/chart'
 
 const PAGE_SIZE = 9
+
+/**
+ * One asset read on the basis in view: after fees swaps in the API's `net`
+ * figures (win rate, P&L, drawdown… where a fee can turn a win into a loss)
+ * and draws the after-fees curve. An older API without `net` stays as sent.
+ */
+function onBasis(asset: AssetPerformanceRow, afterFees: boolean): AssetPerformanceRow {
+  if (!afterFees || !asset.net) return asset
+  return {
+    ...asset,
+    ...asset.net,
+    equity_series: asset.equity_series.map((p) => ({
+      ...p,
+      cumulative: p.cumulative_net,
+      cumulative_net: p.cumulative,
+    })),
+  }
+}
 
 const PAG_BTN =
   'inline-flex items-center gap-[5px] border border-border bg-surface2 text-text rounded-pill py-2 px-4 text-[12.5px] font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed enabled:hover:border-accent'
@@ -24,13 +45,22 @@ export default function AssetPerformance() {
     () => getAssetPerformance(exchange),
     [exchange],
   )
+  const { afterFees, label } = useFeeBasis()
   const catalog = useApiData(getTradableAssets)
 
   const [search, setSearch] = useState('')
   const [assetFilter, setAssetFilter] = useState('all')
   const [page, setPage] = useState(1)
 
-  const assets = useMemo(() => data?.assets ?? [], [data])
+  // Ranked by P&L on the basis in view: after fees can reorder two coins
+  // whose fees differ.
+  const assets = useMemo(
+    () =>
+      (data?.assets ?? [])
+        .map((a) => onBasis(a, afterFees))
+        .sort((a, b) => b.total_pnl - a.total_pnl),
+    [data, afterFees],
+  )
 
   /** Tickers with closed trades — marks the showcase tiles already traded. */
   const tradedTickers = useMemo(
@@ -97,13 +127,16 @@ export default function AssetPerformance() {
         tradedTickers={tradedTickers}
       />
 
-      <div className="mb-3.5" data-aos="fade-up">
-        <h2 className="font-display text-[20px] font-extrabold tracking-[-0.01em]">
-          Your performance by asset
-        </h2>
-        <p className="mt-1 max-w-[520px] text-[13px] text-muted">
-          Built from your closed trades, ranked by total P&L.
-        </p>
+      <div className="mb-3.5 flex flex-wrap items-end justify-between gap-3" data-aos="fade-up">
+        <div>
+          <h2 className="font-display text-[20px] font-extrabold tracking-[-0.01em]">
+            Your performance by asset
+          </h2>
+          <p className="mt-1 max-w-[520px] text-[13px] text-muted">
+            Built from your closed trades, ranked by total P&L {label}.
+          </p>
+        </div>
+        <FeeBasisSwitch />
       </div>
 
       {!data ? (
@@ -166,7 +199,7 @@ export default function AssetPerformance() {
             /* key on the filter/search/page signature re-mounts the grid so it
                replays the fade-slide reveal every time the results change. */
             <div
-              key={`${assetFilter}-${search}-${safePage}`}
+              key={`${assetFilter}-${search}-${safePage}-${afterFees ? 'net' : 'gross'}`}
               className="grid grid-cols-3 gap-[18px] max-[1200px]:grid-cols-2 max-[760px]:grid-cols-1 animate-[fadeup_0.35s_ease-out]"
             >
               {pageRows.map((asset) => (

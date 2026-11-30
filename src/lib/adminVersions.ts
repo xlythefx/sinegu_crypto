@@ -14,6 +14,30 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'customer-pages-after-fees-first',
+    date: '2026-11-30',
+    kind: 'improved',
+    area: 'Dashboard',
+    title: 'Customers see their profit after exchange fees first, with a switch for before fees',
+    summary:
+      'The trading dashboard, Performance Analytics, Asset Performance and the strategy pages now lead with profit AFTER the exchange\'s fees: the money that actually landed in the account. A "Profit shown: After fees / Before fees" switch at the top of each page flips every figure to before fees and back, and the choice is remembered on that phone or computer. Win rate, profit factor, drawdown and Sharpe follow the switch too. A trade that made $0.30 on price and paid $0.50 in fees is now a loss after fees, as it is in the Binance app.',
+    howItWorks: [
+      'Example, the master account in November on Binance: $376.51 before fees, $93.75 of exchange fees, $282.76 after fees. The page now opens on $282.76.',
+      'Hovering any money figure still shows all three lines: before fees, exchange fees, after fees.',
+      'The Daily P&L calendar follows the same switch. It already showed after fees, so it looks the same until someone flips the switch.',
+      'Admin pages already led after fees and are unchanged. The admin\'s view of a customer\'s analytics now has the same switch.',
+    ],
+    technical: [
+      'context/FeeBasisContext (FeeBasisProvider in App above the routes, localStorage pixel-alpha.fee-basis, default net) + components/ui/FeeBasisSwitch + lib/feeBasis. AnalyticsView showAfterFees → adminView (AfterFeesCard + monthly invoice table only); the basis comes from useFeeBasis.',
+      'API: UserStatsService::tradeRatios(field) → dashboard metrics *_net (win_rate, profit_factor, expectancy, avg_rr, max_drawdown, sharpe) and by_asset / by_strategy win_rate_net / profit_factor_net; AnalyticsController quality_net / risk_net; /dashboard/asset-performance `net` block. FeeBasisTest covers a fee turning a win into a loss.',
+      'lib/periodReturn: runningGross + periodReturnOnBasis for the Date Range tiles and the Period Return breakdown.',
+    ],
+    links: [
+      { label: 'Trading dashboard', href: '/dashboard' },
+      { label: 'Performance Analytics', href: '/dashboard/analytics' },
+    ],
+  },
+  {
     id: 'home-steps-phone-pinned-highlight',
     date: '2026-11-27',
     kind: 'improved',

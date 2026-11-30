@@ -30,8 +30,9 @@ interface MonthlyBreakdownCardProps {
   monthly: MonthlyStat[]
   /**
    * Bars (and the table's emphasis) AFTER exchange fees, before fees in the
-   * hover — the admin's read of one user (owner, 2026-11-10: "priority after
-   * fees"). The trader's own page keeps before fees.
+   * hover — the "Profit shown" switch, after fees by default for everyone
+   * since 2026-11-30 (the admin's read of a user led after fees first, on
+   * 2026-11-10).
    */
   afterFees?: boolean
   /**

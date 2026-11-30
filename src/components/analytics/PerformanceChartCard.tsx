@@ -19,7 +19,9 @@ import {
   transferSegments,
   type RangePreset,
 } from '../../lib/rangePresets'
-import { periodReturn } from '../../lib/periodReturn'
+import { periodReturn, periodReturnOnBasis } from '../../lib/periodReturn'
+import { basisLabel, otherBasisTitle } from '../../lib/feeBasis'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 import type { DailyReturn } from '../../types/analytics'
 
 type Tab = 'cumulative' | 'daily' | 'capital' | 'range'
@@ -150,8 +152,9 @@ interface PerformanceChartCardProps {
 }
 
 /** "Performance Analytics" — cumulative / daily P&L charts plus a date-range
- *  summary, with a time-period filter menu. Drawn BEFORE exchange fees;
- *  hovering a point reads out the after-fees figure beside it. */
+ *  summary, with a time-period filter menu. Drawn on the basis the "Profit
+ *  shown" switch picks (after fees by default); hovering a point reads out
+ *  the other basis beside it. */
 export default function PerformanceChartCard({
   dailyPnl,
   dailyPnlNet,
@@ -171,13 +174,25 @@ export default function PerformanceChartCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const plotRef = useRef<HTMLDivElement>(null)
+  const { basis, afterFees, label } = useFeeBasis()
+  const otherLabel = basisLabel(afterFees ? 'gross' : 'net')
 
+  // [date, before fees, after fees] — the range figures read both.
   const entries = useMemo(
     () =>
       Object.entries(dailyPnl)
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([date, pnl]): Entry => [date, pnl, dailyPnlNet[date] ?? pnl]),
     [dailyPnl, dailyPnlNet],
+  )
+  // The charts' copy: [date, basis in view, the other basis]. Everything the
+  // charts call `pnl` is then the figure drawn, `pnlNet` the hover's twin.
+  const chartEntries = useMemo(
+    () =>
+      afterFees
+        ? entries.map(([date, gross, net]): Entry => [date, net, gross])
+        : entries,
+    [entries, afterFees],
   )
 
   // The range the tab opens on (the 30 days up to the last trade), kept so
@@ -192,7 +207,7 @@ export default function PerformanceChartCard({
   const [toDate, setToDate] = useState(defaultRange.to)
 
   const view = useMemo(() => {
-    const all = bucketize(entries, period)
+    const all = bucketize(chartEntries, period)
     const windowed = all.slice(
       Math.max(0, all.length - PERIOD_LIMIT[period]),
     )
@@ -205,7 +220,7 @@ export default function PerformanceChartCard({
       seedNet += all[i].pnlNet
     }
 
-    // ----- cumulative series (before fees drawn; after fees carried) -----
+    // ----- cumulative series (basis in view drawn; the other carried) -----
     let acc = seed
     let accNet = seedNet
     const series = [seed, ...windowed.map((b) => (acc += b.pnl))]
@@ -292,7 +307,7 @@ export default function PerformanceChartCard({
       dailyMarks,
       labels: axisLabels(windowed, period),
     }
-  }, [entries, period, baseline])
+  }, [chartEntries, period, baseline])
 
   /**
    * Money in and out: one BAR per transfer day, deposits up in green,
@@ -457,8 +472,11 @@ export default function PerformanceChartCard({
 
   // Display-only glides: a new range makes each figure travel to its value.
   const endBalanceShown = useTween(range.endBalance)
-  const realizedShown = useTween(range.realizedNet)
-  const returnShown = useTween(range.period.added ?? 0)
+  // The two tiles lead on the switch's basis; the other is in their hover.
+  const realizedLead = afterFees ? range.realizedNet : range.realized
+  const periodShown = periodReturnOnBasis(range.period, basis)
+  const realizedShown = useTween(realizedLead)
+  const returnShown = useTween(periodShown.added ?? 0)
   const [returnOpen, setReturnOpen] = useState(false)
   // Re-keys the tiles' light sweep, so it replays on every range change.
   const sheenKey = `${fromDate}|${toDate}|${filtered ? 1 : 0}`
@@ -564,10 +582,10 @@ export default function PerformanceChartCard({
           <>
             <div className="font-mono text-[15px] font-extrabold whitespace-nowrap">
               ${fmtNum(hovered.cum)}
-              <span className="ml-1.5 text-[10.5px] font-semibold text-faint">before fees</span>
+              <span className="ml-1.5 text-[10.5px] font-semibold text-faint">{label}</span>
             </div>
             <div className="font-mono text-[11px] text-muted whitespace-nowrap">
-              ${fmtNum(hovered.cumNet)} after fees
+              ${fmtNum(hovered.cumNet)} {otherLabel}
             </div>
           </>
         ) : (
@@ -578,17 +596,18 @@ export default function PerformanceChartCard({
               }`}
             >
               {fmtSignedMoney(hovered.pnl ?? 0)}
-              <span className="ml-1.5 text-[10.5px] font-semibold text-faint">before fees</span>
+              <span className="ml-1.5 text-[10.5px] font-semibold text-faint">{label}</span>
             </div>
             <div className="font-mono text-[11px] text-muted whitespace-nowrap">
-              {fmtSignedMoney(hovered.pnlNet ?? 0)} after fees
+              {fmtSignedMoney(hovered.pnlNet ?? 0)} {otherLabel}
             </div>
           </>
         )}
         {hovered.pnl !== null && hovered.pnlNet !== null && tab === 'cumulative' && (
           <div className="mt-1 border-t border-hair pt-1 font-mono text-[10.5px] text-faint whitespace-nowrap">
             {period === 'Daily' ? 'Day' : period === 'Weekly' ? 'Week' : 'Month'}:{' '}
-            {fmtSignedMoney(hovered.pnl)} before · {fmtSignedMoney(hovered.pnlNet)} after
+            {fmtSignedMoney(hovered.pnl)} {afterFees ? 'after' : 'before'} ·{' '}
+            {fmtSignedMoney(hovered.pnlNet)} {afterFees ? 'before' : 'after'}
           </div>
         )}
       </div>
@@ -611,7 +630,7 @@ export default function PerformanceChartCard({
               Performance Analytics
             </div>
             <div className="text-[12px] text-muted mt-px">
-              Profit and loss tracking · before fees · {period}
+              Profit and loss tracking · {label} · {period}
             </div>
           </div>
         </div>
@@ -993,7 +1012,7 @@ export default function PerformanceChartCard({
           <div className="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1">
             <div
               className={`relative overflow-hidden rounded-rail py-4 px-[18px] border animate-[fadeup_0.4s_ease-out_0.08s_both] ${
-                range.realizedNet < 0
+                realizedLead < 0
                   ? 'border-[rgba(240,80,80,0.3)] bg-[rgba(240,80,80,0.06)]'
                   : 'border-[rgba(47,214,122,0.3)] bg-[rgba(47,214,122,0.06)]'
               }`}
@@ -1004,12 +1023,13 @@ export default function PerformanceChartCard({
                 Total Realized Gains
               </span>
               <div
-                className={`font-mono text-[24px] font-extrabold tracking-[-0.6px] mt-1.5 tabular-nums ${range.realizedNet < 0 ? 'text-red' : 'text-green'}`}
+                className={`font-mono text-[24px] font-extrabold tracking-[-0.6px] mt-1.5 tabular-nums ${realizedLead < 0 ? 'text-red' : 'text-green'}`}
               >
-                {/* AFTER fees (2026-09-28): the figure has to tie out to the
-                    P&L calendar, whose cells are after fees — before fees it
-                    read 376.87 against the calendar's 336.87 for the same
-                    days. Before fees is still one hover away.
+                {/* On the switch's basis, like the P&L calendar it has to tie
+                    out to (2026-09-28: before fees it read 376.87 against the
+                    calendar's 336.87 for the same days, when the page led
+                    before fees and the calendar after). The other basis is
+                    one hover away.
                     hoverOnly: the breakdown opens on hover, without the dotted
                     underline, so the card reads as clean numbers. */}
                 <PnlBreakdown
@@ -1046,19 +1066,19 @@ export default function PerformanceChartCard({
                 </span>
               </span>
               <span
-                className={`block font-mono text-[24px] font-extrabold tracking-[-0.6px] mt-1.5 mb-1 tabular-nums ${(range.period.added ?? 0) < 0 ? 'text-red' : 'text-accent'}`}
+                className={`block font-mono text-[24px] font-extrabold tracking-[-0.6px] mt-1.5 mb-1 tabular-nums ${(periodShown.added ?? 0) < 0 ? 'text-red' : 'text-accent'}`}
                 title={
-                  range.period.addedGross === null
+                  periodShown.addedGross === null
                     ? undefined
-                    : `Before exchange fees: ${fmtSignedPct(range.period.addedGross, 2)}`
+                    : `${otherBasisTitle(basis)}: ${fmtSignedPct(periodShown.addedGross, 2)}`
                 }
               >
-                {/* After fees, like the gains tile beside it — one basis per
+                {/* Same basis as the gains tile beside it — one basis per
                     pair, or the two read as disagreeing. */}
-                {range.period.added === null ? '—' : fmtSignedPct(returnShown, 2)}
+                {periodShown.added === null ? '—' : fmtSignedPct(returnShown, 2)}
               </span>
               <span className="block text-[11px] text-muted font-semibold">
-                {range.period.unmeasured > 0
+                {periodShown.unmeasured > 0
                   ? `${range.period.measured} of ${range.period.measured + range.period.unmeasured} trading days measured`
                   : range.period.measured > 0
                     ? `Sum of ${range.period.measured} daily return${range.period.measured === 1 ? '' : 's'}${filtered ? ' · filtered' : ''}`
@@ -1072,8 +1092,9 @@ export default function PerformanceChartCard({
             onClose={() => setReturnOpen(false)}
             from={fromDate}
             to={toDate}
-            result={range.period}
+            result={periodShown}
             filtered={filtered}
+            basis={basis}
           />
         </div>
       )}

@@ -2,9 +2,10 @@
  *  with the richer metrics the strategy DETAIL page needs (streaks, best/worst,
  *  expectancy, per-asset, and seasonality breakdowns).
  *
- *  The trader's pages call this with `basis: 'gross'` — BEFORE fees, like the
- *  dashboard and analytics (only the admin strategy pages lead after fees,
- *  2026-11-19). Every figure here follows the basis. */
+ *  The admin strategy pages call this with `basis: 'net'` (after fees, since
+ *  2026-11-19); the trader's pages pass the "Profit shown" switch's basis
+ *  (`useFeeBasis`, after fees by default since 2026-11-30). Every figure
+ *  here follows the basis. */
 
 import type { PastPosition } from '../types/dashboard'
 import {

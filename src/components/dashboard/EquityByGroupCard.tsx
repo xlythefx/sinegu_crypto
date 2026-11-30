@@ -4,6 +4,8 @@ import { displaySymbol, linePath, linePoints, seriesColor } from '../../lib/char
 import { fmtMediumDate, fmtSigned } from '../../lib/format'
 import type { GroupSeries } from '../../types/dashboard'
 import AutoCarousel from '../ui/AutoCarousel'
+import { useFeeBasis } from '../../context/FeeBasisContext'
+import { onBasis, otherBasisTitle } from '../../lib/feeBasis'
 
 type GroupKey = 'asset' | 'strategy'
 
@@ -57,7 +59,10 @@ const dayTime = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00`).getT
  *  every visible series' figure for it. Hovering a line brings it forward;
  *  clicking one pins it and opens its stats. Both only ever DIM the rest —
  *  the legend checkboxes are what removes a curve, and a chart that hid its
- *  other series on click would read as having lost them. */
+ *  other series on click would read as having lost them.
+ *
+ *  Curves, totals, win rate and profit factor follow the "Profit shown"
+ *  switch (after fees by default); the day readout adds the other basis. */
 export default function EquityByGroupCard({
   assets,
   strategies,
@@ -69,6 +74,7 @@ export default function EquityByGroupCard({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tip, setTip] = useState({ x: 0.5, y: 0.5 })
   const plotRef = useRef<HTMLDivElement>(null)
+  const { basis, afterFees, label } = useFeeBasis()
 
   const { dates, xFracs, series } = useMemo(() => {
     const source = group === 'asset' ? assets : strategies
@@ -100,7 +106,7 @@ export default function EquityByGroupCard({
       }
       let cum = 0
       let cumNet = 0
-      const values: number[] = []
+      const valuesGross: number[] = []
       const valuesNet: number[] = []
       for (const date of dates) {
         const close = closeOfDay.get(date)
@@ -108,26 +114,29 @@ export default function EquityByGroupCard({
           cum = close.cum
           cumNet = close.cumNet
         }
-        values.push(cum)
+        valuesGross.push(cum)
         valuesNet.push(cumNet)
       }
       return {
         id: s.id,
         name: group === 'asset' ? displaySymbol(s.id) : s.id,
         color: seriesColor(s.id, i),
-        total: s.total,
+        /** On the basis in view; `totalGross` / `totalNet` for the pinned card. */
+        total: afterFees ? s.total_net : s.total,
+        totalGross: s.total,
         totalNet: s.total_net,
         fees: s.fees,
         trades: s.trades,
-        winRate: s.win_rate,
-        profitFactor: s.profit_factor,
-        values,
-        valuesNet,
+        winRate: onBasis(basis, s.win_rate, s.win_rate_net),
+        profitFactor: onBasis(basis, s.profit_factor, s.profit_factor_net),
+        /** Drawn on the basis in view; `valuesAlt` is the other basis. */
+        values: afterFees ? valuesNet : valuesGross,
+        valuesAlt: afterFees ? valuesGross : valuesNet,
       }
     })
 
     return { dates, xFracs, series }
-  }, [group, assets, strategies])
+  }, [group, assets, strategies, basis, afterFees])
 
   const shown = useMemo(
     () => series.filter((s) => !hidden.has(s.id)),
@@ -223,7 +232,7 @@ export default function EquityByGroupCard({
   // already owns the plot, and two floating cards would fight for the space.
   const day = hoverDay !== null && !selectedId && paths.length > 0 ? hoverDay : null
   const dayTotal = day !== null ? paths.reduce((sum, s) => sum + s.values[day], 0) : 0
-  const dayTotalNet = day !== null ? paths.reduce((sum, s) => sum + s.valuesNet[day], 0) : 0
+  const dayTotalAlt = day !== null ? paths.reduce((sum, s) => sum + s.valuesAlt[day], 0) : 0
 
   return (
     <section
@@ -241,7 +250,7 @@ export default function EquityByGroupCard({
               Equity by {group === 'asset' ? 'Asset' : 'Strategy'}
             </div>
             <div className="text-[12px] text-muted mt-px">
-              Cumulative P&L contribution · before fees
+              Cumulative P&L contribution · {label}
             </div>
           </div>
         </div>
@@ -387,7 +396,7 @@ export default function EquityByGroupCard({
                 }}
               >
                 <div className="mb-1.5 font-mono text-[10.5px] tracking-[0.4px] text-faint whitespace-nowrap">
-                  {fmtMediumDate(dates[day])} · before fees
+                  {fmtMediumDate(dates[day])} · {label}
                 </div>
                 <div className="flex flex-col gap-[3px]">
                   {paths.map((s) => {
@@ -432,11 +441,11 @@ export default function EquityByGroupCard({
                     </span>
                   </div>
                 )}
-                {/* The after-fees twin every before-fees figure carries. Equal
-                    means no fee on record up to that day. */}
-                {dayTotalNet !== dayTotal && (
+                {/* The other basis every figure carries. Equal means no fee
+                    on record up to that day. */}
+                {dayTotalAlt !== dayTotal && (
                   <div className="mt-1 font-mono text-[10.5px] text-faint whitespace-nowrap">
-                    After fees {fmtSigned(dayTotalNet)}
+                    {otherBasisTitle(basis)} {fmtSigned(dayTotalAlt)}
                   </div>
                 )}
                 {hoverId && (
@@ -476,8 +485,8 @@ export default function EquityByGroupCard({
               <div className="flex flex-col gap-[7px]">
                 <TipRow
                   label="Before fees"
-                  value={fmtSigned(selected.total)}
-                  tone={selected.total < 0 ? 'text-red' : 'text-green'}
+                  value={fmtSigned(selected.totalGross)}
+                  tone={selected.totalGross < 0 ? 'text-red' : 'text-green'}
                 />
                 <TipRow
                   label="Exchange fees"

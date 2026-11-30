@@ -11,6 +11,7 @@ import {
 import { useTween } from '../../hooks/useTween'
 import Sheen from '../ui/Sheen'
 import type { PeriodReturn } from '../../lib/periodReturn'
+import { basisLabel, otherBasisTitle, type FeeBasis } from '../../lib/feeBasis'
 
 interface PeriodReturnModalProps {
   open: boolean
@@ -20,6 +21,8 @@ interface PeriodReturnModalProps {
   result: PeriodReturn
   /** A ticker/strategy chip is active — the days are the filtered trades. */
   filtered: boolean
+  /** The basis `result` is read on (`periodReturnOnBasis`); after fees by default. */
+  basis?: FeeBasis
 }
 
 /**
@@ -39,7 +42,7 @@ export default function PeriodReturnModal(props: PeriodReturnModalProps) {
   return createPortal(<Sheet {...props} />, document.body)
 }
 
-function Sheet({ onClose, from, to, result, filtered }: PeriodReturnModalProps) {
+function Sheet({ onClose, from, to, result, filtered, basis = 'net' }: PeriodReturnModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -102,6 +105,7 @@ function Sheet({ onClose, from, to, result, filtered }: PeriodReturnModalProps) 
               badge="Shown on card"
               value={result.added}
               gross={result.addedGross}
+              otherLabel={otherBasisTitle(basis)}
               formula={addedFormula(result)}
               accent
               delay={0}
@@ -111,6 +115,7 @@ function Sheet({ onClose, from, to, result, filtered }: PeriodReturnModalProps) 
               label="Compounded"
               value={result.compounded}
               gross={result.compoundedGross}
+              otherLabel={otherBasisTitle(basis)}
               formula={compoundedFormula(result)}
               delay={90}
             />
@@ -127,7 +132,7 @@ function Sheet({ onClose, from, to, result, filtered }: PeriodReturnModalProps) 
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-3">
               <span className="text-[10.5px] font-extrabold uppercase tracking-[0.5px] text-faint">
-                Day by day · after fees
+                Day by day · {basisLabel(basis)}
               </span>
               <span className="font-mono text-[11px] text-faint">
                 {result.measured} day{result.measured === 1 ? '' : 's'}
@@ -240,14 +245,16 @@ interface MethodTileProps {
   label: string
   badge?: string
   value: number | null
+  /** The same total on the other basis, and that basis's name. */
   gross: number | null
+  otherLabel: string
   formula: string
   accent?: boolean
   delay: number
 }
 
 /** One method's total, counting up from zero as the modal opens. */
-function MethodTile({ icon, label, badge, value, gross, formula, accent, delay }: MethodTileProps) {
+function MethodTile({ icon, label, badge, value, gross, otherLabel, formula, accent, delay }: MethodTileProps) {
   const shown = useTween(value ?? 0, 900, 0)
   const negative = (value ?? 0) < 0
   return (
@@ -283,7 +290,7 @@ function MethodTile({ icon, label, badge, value, gross, formula, accent, delay }
       </div>
       {gross !== null && (
         <div className="mt-1.5 border-t border-hair pt-1.5 font-mono text-[11px] text-faint">
-          Before fees: {fmtSignedPct(gross, 2)}
+          {otherLabel}: {fmtSignedPct(gross, 2)}
         </div>
       )}
     </div>
