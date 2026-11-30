@@ -6,11 +6,12 @@ import type { RiskStats, TradeQuality } from '../../types/analytics'
 interface PortfolioMetricsCardProps {
   quality: TradeQuality
   risk: RiskStats
-  /** Before fees. */
+  /** Closed-trade P&L in view, before fees. */
   totalReturnAbs: number
   totalReturnAbsNet: number
+  /** Total Return %: each day on its starting balance, added up (before fees)… */
   totalReturnPct: number | null
-  /** Total Return % after fees (same denominator). */
+  /** …and after fees. */
   totalReturnPctNet?: number | null
   feesSince: string | null
   /** The basis `quality` / `risk` were picked on; leads the P&L tile too. */

@@ -7,8 +7,9 @@ import PnlBreakdown from '../ui/PnlBreakdown'
 type Face = 'total' | 'deposit'
 
 interface ReturnFlipCardProps {
+  /** Each day's P&L over the balance it started with, added up (before fees). */
   totalReturnPct: number | null
-  /** Before fees. */
+  /** Closed-trade P&L in view, before fees. */
   totalReturnAbs: number
   totalReturnAbsNet: number
   returnOnDeposit: ReturnOnDeposit
@@ -127,8 +128,12 @@ function CardFace({
 /**
  * The lead KPI card, flippable between two different questions:
  *
- *  - **Total Return** — everything the account made (realized + unrealized)
- *    over the capital committed to it (deposits net of withdrawals).
+ *  - **Total Return** — each trading day's closed-trade P&L over the balance
+ *    that day started with, added up over the dates in view (2026-11-30; the
+ *    Date Range tile's Period Return). A deposit counts from its day, a
+ *    withdrawal after that day's trades, so neither moves it. It used to be
+ *    realized + unrealized over deposits − withdrawals ever, which a
+ *    withdrawal shrank: +5.0% for a month that was +1.70%.
  *  - **Return on Deposit** — closed-trade P&L over the money actually paid
  *    in, ignoring withdrawals and always all-time.
  *
@@ -171,7 +176,8 @@ export default function ReturnFlipCard({
           <CardFace
             active={face === 'total'}
             label={filtered ? 'Filtered Return' : 'Total Return'}
-            value={totalPct === null ? '—' : fmtSignedPct(totalPct)}
+            // Two decimals, like the Period Return tile it now equals.
+            value={totalPct === null ? '—' : fmtSignedPct(totalPct, 2)}
             negative={(totalPct ?? totalAbs) < 0}
             barPct={bar(totalPct)}
             hint={
@@ -179,14 +185,10 @@ export default function ReturnFlipCard({
                 <PnlBreakdown gross={totalReturnAbs} net={totalReturnAbsNet} feesSince={feesSince}>
                   {fmtSignedMoney(totalAbs)}
                 </PnlBreakdown>{' '}
-                {filtered ? 'on the selection' : 'absolute return'} · {basis}
+                {filtered ? 'on the selection' : 'closed trades'} · {basis}
               </>
             }
-            note={
-              filtered
-                ? 'Realized only · open positions excluded'
-                : 'Realized + unrealized on committed capital'
-            }
+            note={filtered ? 'Selected trades, daily %' : "Each day's %, added up"}
             icon={TrendingUp}
             onFlip={flip}
             flipTitle="Flip to return on deposit"

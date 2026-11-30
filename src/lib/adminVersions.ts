@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'total-return-daily-percent',
+    date: '2026-11-30',
+    kind: 'fixed',
+    area: 'Performance Analytics',
+    title: 'Total Return no longer jumps after a withdrawal',
+    summary:
+      'The "Total Return" card divided the period\'s profit by all money ever deposited minus all money ever withdrawn. After a withdrawal that number shrinks, so the percentage shot up: the master\'s November read +5.0% while the account grew about 1.7%, and a customer who took all his money out read +594%. The card now uses the same figure as the Date Range tile, the P&L calendar and Admin → Customers "Customer profit": each day\'s profit over the balance that day started with, added up.',
+    howItWorks: [
+      'Example, the master in November: started with $16,879, made $282.76 after fees, and $8,000 was withdrawn on 20 Nov. Days up to 20 Nov count on about $17,000, days after on about $9,200. The card now reads +1.70% after fees (+2.35% before), the same as "Customer profit".',
+      'Deposits and withdrawals are never profit or loss. A deposit counts from the day it arrives, before that day\'s trades. A withdrawal counts after that day\'s trades, because those trades were sized on the money still there.',
+      'The dollar figure under it is the profit from closed trades. Open trades have their own card, "Unrealized P&L by Exchange".',
+      'Over "all time", someone who moves large sums in and out can see the percentage and the dollars point different ways: per dollar the strategy made money, but more of his money was in during the losing days. The dollars under the percentage show it.',
+    ],
+    technical: [
+      'lib/periodReturn.periodReturnOfDays over the payload\'s daily_pnl / daily_pnl_net + daily_returns / daily_capital (chip-filtered days measured on daily_capital), in AnalyticsView; ReturnFlipCard and the Portfolio "Total P&L" tile now show total_realized(_net) beside it. The API\'s total_return_pct (P&L ÷ deposits − withdrawals ever) is still sent but no longer shown.',
+    ],
+    links: [{ label: 'Performance Analytics', href: '/dashboard/analytics' }],
+  },
+  {
     id: 'customer-strategy-page-venues',
     date: '2026-11-30',
     kind: 'fixed',

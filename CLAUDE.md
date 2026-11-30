@@ -3090,11 +3090,18 @@ asset-performance `net`); a new customer figure needs its twin too. The
 other basis is always the three-line hover *Before fees / Exchange fees /
 After fees* (`components/ui/PnlBreakdown.tsx`, portaled to `<body>` because
 the rail clips overflow and every AOS card is a transform; `hoverOnly` for
-figures inside a button or link, whose tap has its own job). **Total Return %
-is NOT fixed by this:** it divides by `baseline` (net transfers all-time,
-after withdrawals), so a month whose withdrawals came late reads high (the
-master's November: 3.7% after fees against a 1.7% Period Return). Changing
-that denominator is a separate decision. The rule per surface:
+figures inside a button or link, whose tap has its own job).
+**Total Return % = the daily % added up (the user, 2026-11-30)** —
+`lib/periodReturn.periodReturnOfDays` over the days in view, the Date Range
+tile's Period Return, so the card, that tile, the calendar and "Customer
+profit" show ONE number; the dollar line beside it is closed-trade P&L. It
+used to be P&L ÷ `baseline` (deposits − withdrawals EVER), which a
+withdrawal shrinks: the master's November read +5.0% (an $8,000 withdrawal
+on 20 Nov) for a +1.70% month, and a customer who withdrew everything read
++594%. The API still sends `total_return_pct`; nothing shows it. Accepted
+cost: over all time, a customer who cycles large sums can read a positive %
+with negative dollars (wins on small balances, losses on big ones). The rule
+per surface:
 - **ADMIN strategy pages lead AFTER fees (the user, 2026-11-19: "always show
   after fees first, before fees on hover" — then "only purely admin")** —
   admin strategy list + detail, the Strategies leaderboard / By exchange. On

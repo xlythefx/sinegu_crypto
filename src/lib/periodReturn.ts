@@ -123,6 +123,30 @@ export function periodReturn(
 }
 
 /**
+ * The Period Return of every trading day in an analytics payload — the days
+ * the API already narrowed to the page's dates and chips. The Total Return
+ * card shows this since 2026-11-30, so it can never disagree with the Date
+ * Range tile, the P&L calendar or Admin → Customers "Customer profit".
+ *
+ * Until then the card divided the range's P&L by deposits − withdrawals EVER,
+ * which a withdrawal shrinks: the master's November read +5.0% (an $8,000
+ * withdrawal on 20 Nov left $7,579 "committed") against +1.70% here, and a
+ * customer who took everything out read +594%.
+ */
+export function periodReturnOfDays(
+  dailyPnl: Record<string, number>,
+  dailyPnlNet: Record<string, number>,
+  saved: Record<string, DailyReturn> | undefined,
+  capital: Record<string, number>,
+  filtered: boolean,
+): PeriodReturn {
+  const entries = Object.entries(dailyPnl)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, gross]): [string, number, number] => [date, gross, dailyPnlNet[date] ?? gross])
+  return periodReturn(entries, '0000-01-01', '9999-12-31', saved, capital, filtered)
+}
+
+/**
  * The same result read on one basis: after fees (`'net'`, the result as
  * computed) or before them, with every lead figure swapped for its twin. The
  * `*Gross` fields then hold the OTHER basis, which is what the breakdown

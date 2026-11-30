@@ -150,6 +150,11 @@ export interface Analytics {
   fees: FeeSummary
   total_return_abs: number
   total_return_abs_net: number
+  /**
+   * P&L over deposits − withdrawals EVER. Not shown since 2026-11-30: a
+   * withdrawal shrinks the divisor (+5.0% for a +1.70% month). The Total
+   * Return card adds the daily % instead (`lib/periodReturn.periodReturnOfDays`).
+   */
   total_return_pct: number | null
   return_on_deposit: ReturnOnDeposit
   filters: AnalyticsFilterMeta

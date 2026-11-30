@@ -21,6 +21,7 @@ import Dimmable from './Dimmable'
 import Capturable from '../ui/Capturable'
 import FeeBasisSwitch from '../ui/FeeBasisSwitch'
 import { useFeeBasis } from '../../context/FeeBasisContext'
+import { periodReturnOfDays } from '../../lib/periodReturn'
 import { useApiData } from '../../hooks/useApiData'
 import type { AnalyticsFilters as AnalyticsQuery } from '../../services/analytics'
 import { ApiError } from '../../services/api'
@@ -189,13 +190,29 @@ export default function AnalyticsView({
   // arrive, faded, rather than blanking the page to a spinner.
   const refreshing = loading && !!data
 
-  // After-fees twins the payload does not carry ready-made. Both percentages
-  // use the API's own denominators (Total Return: net money put in; Return
-  // on Deposit: money deposited), so they differ from the before-fees ones
-  // only by the fees.
   const extremes = afterFees && data ? netExtremes(data.daily_pnl, data.daily_pnl_net) : null
-  const totalReturnPctNet =
-    data && data.baseline > 0 ? pct2((data.total_return_abs_net / data.baseline) * 100) : null
+  // Total Return (2026-11-30): each day's P&L over the balance that day
+  // started with, added up — the Date Range tile's Period Return over the
+  // days in view, so the card, the tile, the calendar and "Customer profit"
+  // show one number. Deposits land before a day's trades, withdrawals after;
+  // neither is profit. Closed trades only, so the dollar line beside it is
+  // realized P&L. The API's `total_return_pct` (P&L over deposits −
+  // withdrawals ever) is no longer shown: a withdrawal inflated it.
+  // Not memoised: this sits below the 401 early return (a hook may not), and
+  // it is one pass over the days in view.
+  const totalReturn = data
+    ? periodReturnOfDays(
+        data.daily_pnl,
+        data.daily_pnl_net,
+        data.daily_returns,
+        data.daily_capital,
+        data.filters.filtered,
+      )
+    : null
+  const totalReturnPct = totalReturn?.addedGross ?? null
+  const totalReturnPctNet = totalReturn?.added ?? null
+  // Return on Deposit's after-fees twin, on the API's own denominator (money
+  // deposited), so it differs from the before-fees one only by the fees.
   const returnOnDepositPctNet =
     data && data.return_on_deposit.deposits > 0
       ? pct2((data.return_on_deposit.realized_net / data.return_on_deposit.deposits) * 100)
@@ -286,9 +303,9 @@ export default function AnalyticsView({
             {cap(
               'Key Metrics',
               <AnalyticsKpis
-                totalReturnPct={data.total_return_pct}
-                totalReturnAbs={data.total_return_abs}
-                totalReturnAbsNet={data.total_return_abs_net}
+                totalReturnPct={totalReturnPct}
+                totalReturnAbs={data.total_realized}
+                totalReturnAbsNet={data.total_realized_net}
                 returnOnDeposit={data.return_on_deposit}
                 filtered={data.filters.filtered}
                 avgDailyPnl={data.avg_daily_pnl}
@@ -340,9 +357,9 @@ export default function AnalyticsView({
               <PortfolioMetricsCard
                 quality={quality ?? data.quality}
                 risk={risk ?? data.risk}
-                totalReturnAbs={data.total_return_abs}
-                totalReturnAbsNet={data.total_return_abs_net}
-                totalReturnPct={data.total_return_pct}
+                totalReturnAbs={data.total_realized}
+                totalReturnAbsNet={data.total_realized_net}
+                totalReturnPct={totalReturnPct}
                 totalReturnPctNet={totalReturnPctNet}
                 feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
                 afterFees={afterFees}
