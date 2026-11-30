@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'monthly-earnings-excel',
+    date: '2026-11-30',
+    kind: 'improved',
+    area: 'Customers',
+    title: 'Monthly earnings: download the table as an Excel file',
+    summary:
+      'A "Download Excel" button on Monthly earnings saves the table exactly as it is on screen — the same users, exchange and after / before fees choice — as an Excel file that opens in Excel, Google Sheets or Numbers.',
+    howItWorks: [
+      'Three sheets: Earnings (each user\'s profit and return % per month, oldest month first, then the total), Trades (trades per month) and Notes (how each figure is worked out).',
+      'Money and % cells are real numbers, green when up and red when down, so they can be added up or charted in Excel; the months where the dollars and the % point different ways are yellow, like on the page.',
+      'The file is made in the browser from what the page already shows; nothing extra is asked of the server.',
+    ],
+    technical: [
+      'lib/xlsx.ts: a dependency-free .xlsx writer (inline strings, fixed styles with coloured number formats, merges, frozen panes, column widths) in a STORED zip with CRC-32; lib/monthlyEarnings.earningsWorkbook builds the three sheets from the filtered rows on the current FeeBasis. Checked by loading the output with openpyxl (warnings as errors).',
+    ],
+    links: [{ label: 'Monthly earnings', href: '/admin/monthly-earnings' }],
+  },
+  {
     id: 'monthly-earnings-page',
     date: '2026-11-30',
     kind: 'new',

@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Info, Users, Crown } from 'lucide-react'
+import { Crown, Download, Info, Users } from 'lucide-react'
 import AdminLayout from '../../components/admin/AdminLayout'
 import DataState from '../../components/dashboard/DataState'
 import EarningsTable from '../../components/admin/monthly-earnings/EarningsTable'
@@ -20,7 +20,11 @@ import { useApiData } from '../../hooks/useApiData'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { getMonthlyEarnings } from '../../services/admin'
 import { ApiError } from '../../services/api'
-import { showRow, type EarningsShow } from '../../lib/monthlyEarnings'
+import { earningsWorkbook, showRow, type EarningsShow } from '../../lib/monthlyEarnings'
+import { downloadXlsx } from '../../lib/xlsx'
+import { localIsoDate } from '../../lib/capture'
+import { fmtMediumDate } from '../../lib/format'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 
 const ROW = 'flex w-full flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-3.5'
 const DEFAULTS = { exchange: 'all', show: 'all', q: '' }
@@ -51,6 +55,21 @@ export default function AdminMonthlyEarnings() {
     () => (data?.rows ?? []).filter((r) => showRow(r, v.show as EarningsShow, v.q)),
     [data, v.show, v.q],
   )
+  const { basis } = useFeeBasis()
+  const showCustomersTotal = v.show !== 'house' && !v.q && rows.some((r) => r.role === 'customer')
+  // The table on screen — filters and the "Profit shown" basis — as an Excel file.
+  const download = () => {
+    if (!data) return
+    const today = localIsoDate()
+    downloadXlsx(
+      `pixel-alpha-monthly-earnings-${today}.xlsx`,
+      earningsWorkbook(data, rows, basis, {
+        exchangeLabel: EXCHANGES.find((o) => o.value === v.exchange)?.label ?? 'All',
+        exportedOn: fmtMediumDate(today),
+        customersTotal: showCustomersTotal,
+      }),
+    )
+  }
   const signature = [v.exchange, v.show, v.q].join('|')
   const first = useRef(signature)
   const changed = signature !== first.current
@@ -74,7 +93,19 @@ export default function AdminMonthlyEarnings() {
       subtitle="What every user made each month since they started trading."
     >
       <div className="mb-4 flex flex-col gap-3" data-aos="fade-up">
-        <FeeBasisSwitch />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={download}
+            disabled={!data || rows.length === 0}
+            className="inline-flex min-h-[36px] items-center gap-2 rounded-btn border border-border bg-surface px-3.5 text-[12.5px] font-bold text-text transition-colors hover:border-accent-line hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+            title="Download the table below — with its filters and the fee basis — as an Excel file"
+          >
+            <Download size={15} />
+            Download Excel
+          </button>
+          <FeeBasisSwitch />
+        </div>
         <FilterPanel
           activeCount={chips.length}
           onClearAll={f.clear}
@@ -107,7 +138,7 @@ export default function AdminMonthlyEarnings() {
             rows={rows}
             months={data.months}
             customersTotal={data.customers_total}
-            showCustomersTotal={v.show !== 'house' && !v.q && rows.some((r) => r.role === 'customer')}
+            showCustomersTotal={showCustomersTotal}
           />
           <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
             <Info size={14} className="mt-0.5 flex-none text-faint" />
