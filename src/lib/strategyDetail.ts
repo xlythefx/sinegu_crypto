@@ -76,6 +76,9 @@ export function pastPositionsToStrategyTrades(
       realized_pnl: r.realized_pnl ?? 0,
       exchange_fee: r.exchange_fee,
       closed_at: r.closed_at,
+      // The venue the row came from: without it every trade read as Binance
+      // (`tradeExchange`), and the strategy page said "· Binance" for MEXC too.
+      exchange: r.exchange,
     }))
     .sort((a, b) => a.closed_at.localeCompare(b.closed_at))
 }

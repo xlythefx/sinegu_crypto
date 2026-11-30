@@ -14,6 +14,21 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'customer-strategy-page-venues',
+    date: '2026-11-30',
+    kind: 'fixed',
+    area: 'Performance Analytics',
+    title: 'A customer\'s strategy page names the exchanges it really traded on',
+    summary:
+      'The page a customer opens from "Strategy Analysis" always said "· Binance" under the strategy name, even for trades on MEXC or Bybit. It now lists the exchanges those trades were on, for example "12 closed trades · Binance, MEXC". The admin strategy cards got the same fix on 27 Nov.',
+    howItWorks: [
+      'Picking a coin out with the ticker buttons updates the list, like every other figure on the page.',
+    ],
+    technical: [
+      'lib/strategyDetail.pastPositionsToStrategyTrades now keeps each row\'s `exchange` (it was dropped, so tradeExchange defaulted every trade to binance); venueLabel moved from components/admin/StrategyCard to components/exchanges/meta and is shared by both pages.',
+    ],
+  },
+  {
     id: 'customer-pages-after-fees-first',
     date: '2026-11-30',
     kind: 'improved',

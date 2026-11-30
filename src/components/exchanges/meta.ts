@@ -117,3 +117,21 @@ export function exchangeFromBroker(broker: string | null | undefined): ExchangeK
 export function exchangeOf(account: { exchange?: ExchangeKind | null }): ExchangeKind {
   return account.exchange ?? 'binance'
 }
+
+/**
+ * "Binance, MEXC": the venues a set of trades was on, in the canonical order
+ * (`EXCHANGE_ORDER`), '' when there are none. An unknown kind shows as sent
+ * rather than vanishing. Shared by the admin strategy cards and the
+ * customer's strategy page, which both printed "Binance" for every strategy
+ * until 2026-11-27 / 2026-11-30.
+ */
+export function venueLabel(kinds: string[]): string {
+  const rank = (k: string) => {
+    const i = EXCHANGE_ORDER.indexOf(k as ExchangeKind)
+    return i === -1 ? EXCHANGE_ORDER.length : i
+  }
+  return [...kinds]
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+    .map((k) => (k in EXCHANGE_META ? EXCHANGE_META[k as ExchangeKind].label : k))
+    .join(', ')
+}

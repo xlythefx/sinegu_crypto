@@ -15,6 +15,7 @@ import DashboardLayout from '../components/dashboard/DashboardLayout'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
 import { useFeeBasis } from '../context/FeeBasisContext'
 import { basisLabel } from '../lib/feeBasis'
+import { venueLabel } from '../components/exchanges/meta'
 import DataState from '../components/dashboard/DataState'
 import { useApiData } from '../hooks/useApiData'
 import { getPastPositions } from '../services/dashboard'
@@ -243,7 +244,8 @@ export default function StrategyDetail() {
               </h1>
               <p className="text-[12.5px] text-muted mt-0.5">
                 {detail.totalTrades} closed trade
-                {detail.totalTrades === 1 ? '' : 's'} · Binance
+                {detail.totalTrades === 1 ? '' : 's'}
+                {detail.exchanges.length > 0 && ` · ${venueLabel(detail.exchanges)}`}
               </p>
             </div>
           </div>
