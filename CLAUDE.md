@@ -2303,6 +2303,20 @@ for the overlay's `position: fixed` and trap it inside.
     failure carries the venue's cause (`last_read_error`: endpoint, HTTP
     status, the venue's code + message — never the signed URL).
     `SignalHealth`: `not_listed_demo` normal, `not_listed` problem.
+- **Every account's order leaves on an open connection (2026-11-30,
+  `binance_abcd/warm_pool`).** The fan-out submits all accounts at once, the
+  MASTER FIRST (owner: "master always should be first" — keep that order), but
+  the shared requests pool held only the 2 connections the pollers had opened
+  to fapi.binance.com, so the 3rd account onward first opened its own:
+  Binance's fill times for November had the 2nd account within ~0.01 s of the
+  master and the 3rd-6th ~0.13-0.16 s after it, exits ~4-6 bps worse. A
+  daemon thread (not RUN_POLLERS-gated) fires accounts × `WARM_PER_ACCOUNT` +
+  `WARM_EXTRA` public `/fapi/v1/ping`s (weight 1) at each Binance host every
+  `WARM_INTERVAL_SECONDS` (20), released together through a barrier — pings in
+  a row would reuse one connection. Skipped during rate-limit backoff;
+  `/health` → `warm_connections`. Binance only (every customer is there).
+  The same investigation: customers' November gap to the master was mostly
+  SANTOS 13-16 Nov sized on a different streak step, then slippage; fees equal.
 - **Poller weight is not evenly spread.** Per account per tick, balances /
   positions / transfers cost weight 5; past-positions (`/fapi/v1/income`) costs
   **30**. Against Binance's 2400/min per-IP ceiling that one loop is ~95% of the

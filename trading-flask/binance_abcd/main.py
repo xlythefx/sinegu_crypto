@@ -30,6 +30,7 @@ from binance_abcd.reports import reports_status, start_reporter
 from binance_abcd.retry_queue import queue_depth, start_retry_queue
 from binance_abcd.routes.admin import admin_bp
 from binance_abcd.routes.webhook import metrics_snapshot, webhook_bp, webhook_catalogue
+from binance_abcd.warm_pool import start_connection_warmer, warm_status
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +64,8 @@ def create_app() -> Flask:
             "pollers": list(_pollers_running),
             "reports": reports_status(),
             "monthly_invoices": monthly_invoices_status(),
+            # Ready connections to Binance (warm_pool): target and answered per host.
+            "warm_connections": warm_status(),
             # The test feed (hooks.FEEDS) and every path this engine answers,
             # for the admin Webhooks page. Paths and an on/off flag only —
             # never a secret.
@@ -229,6 +232,9 @@ def main() -> None:
     notify.notify_startup(account_counts, asset_counts)
     start_retry_queue(_shutdown)
     start_reporter(_shutdown)
+    # Every account's order on a signal leaves on an open connection, not only
+    # the first two (warm_pool). Serves the webhook path, so not RUN_POLLERS-gated.
+    start_connection_warmer(_shutdown)
     if hooks.RUN_POLLERS:
         start_pollers()
         # Billing rides with the pollers: a dev box that does not poll the

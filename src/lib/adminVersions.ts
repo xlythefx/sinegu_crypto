@@ -14,6 +14,23 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'orders-leave-together',
+    date: '2026-11-30',
+    kind: 'improved',
+    area: 'Trading bot',
+    title: 'Every account\'s order now reaches Binance at the same moment, the master still first',
+    summary:
+      'On each signal the bot sends every account\'s order at once, the master first. But it only kept two lines to Binance open, so from the third account on each order first had to open its own line. In November those customers\' orders arrived about 0.13 to 0.16 seconds after the master\'s and closed at slightly worse prices (about 0.04% to 0.06%). The bot now keeps a ready line for every account, so all orders leave together.',
+    howItWorks: [
+      'Every 20 seconds the bot checks in with Binance on enough lines for every account (two each, plus two spare, for when two coins signal at the same time). This uses a free "are you there" call that needs no keys and barely touches Binance\'s limits.',
+      'The master stays first in line, on purpose.',
+      'Some difference stays: all our accounts trade in the same market at the same moment, and the master\'s larger order moves the price first on smaller coins like SANTOS.',
+    ],
+    technical: [
+      'trading-flask/binance_abcd/warm_pool: a daemon thread (not RUN_POLLERS-gated) fires accounts × WARM_PER_ACCOUNT + WARM_EXTRA GET /fapi/v1/ping (weight 1) per Binance host every WARM_INTERVAL_SECONDS (20), released together through a threading.Barrier so each needs its own pooled connection; skipped during rate-limit backoff; /health → warm_connections. Prod held 2 established connections to fapi.binance.com before this.',
+    ],
+  },
+  {
     id: 'total-return-daily-percent',
     date: '2026-11-30',
     kind: 'fixed',

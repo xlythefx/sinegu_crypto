@@ -233,6 +233,14 @@ DISPATCH_WORKERS = _env_int("DISPATCH_WORKERS", 8)     # concurrent signals
 FANOUT_WORKERS = _env_int("FANOUT_WORKERS", 32)        # global in-flight account ceiling
 HTTP_POOL_MAXSIZE = _env_int("HTTP_POOL_MAXSIZE", 64)  # shared requests.Session pool
 WAITRESS_THREADS = _env_int("WAITRESS_THREADS", 16)
+# Ready connections to each Binance host (binance_abcd/warm_pool, 2026-11-30):
+# accounts on the host × WARM_PER_ACCOUNT + WARM_EXTRA public pings fired at
+# once every WARM_INTERVAL_SECONDS, so every account's order on a signal leaves
+# on an open connection instead of the 3rd one onward opening its own first.
+WARM_CONNECTIONS = _env_bool("WARM_CONNECTIONS", True)
+WARM_INTERVAL_SECONDS = _env_float("WARM_INTERVAL_SECONDS", 20.0)
+WARM_PER_ACCOUNT = _env_int("WARM_PER_ACCOUNT", 2)
+WARM_EXTRA = _env_int("WARM_EXTRA", 2)
 # Post-close bookkeeping runs on its OWN pool, not the fan-out pool: the fill
 # summary sleeps between retries, and a sleeping bookkeeping task sitting in a
 # fan-out worker would delay the NEXT signal's orders behind it.
