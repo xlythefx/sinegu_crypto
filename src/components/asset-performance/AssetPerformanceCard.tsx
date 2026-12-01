@@ -1,5 +1,5 @@
 import { displaySymbol } from '../../lib/chart'
-import { fmtMoney, fmtPctOf, fmtSignedMoney, fmtSignedPct } from '../../lib/format'
+import { fmtMoney, fmtSignedMoney, fmtSignedPct } from '../../lib/format'
 import type { AssetPerformanceRow } from '../../types/dashboard'
 import AssetEquityChart from './AssetEquityChart'
 import { useFeeBasis } from '../../context/FeeBasisContext'
@@ -7,7 +7,6 @@ import { useFeeBasis } from '../../context/FeeBasisContext'
 interface AssetPerformanceCardProps {
   asset: AssetPerformanceRow
   rank: number
-  balance: number
 }
 
 /** Non-token medal tints for the top 3 (gold / silver / bronze), preserved
@@ -63,7 +62,6 @@ function MetricTile({
 export default function AssetPerformanceCard({
   asset,
   rank,
-  balance,
 }: AssetPerformanceCardProps) {
   const medal = MEDAL[rank]
   const pf = asset.profit_factor
@@ -121,7 +119,9 @@ export default function AssetPerformanceCard({
         <MetricTile
           label="Max DD"
           value={fmtMoney(asset.max_drawdown)}
-          sub={balance > 0 ? fmtPctOf(-asset.max_drawdown, balance, 2) : undefined}
+          // The deepest fall of the coin's return from its high, in % points
+          // (the same curve as its return; it was the $ over today's balance).
+          sub={asset.max_drawdown_pct == null ? undefined : fmtSignedPct(-asset.max_drawdown_pct, 2)}
           tone="neg"
         />
         <MetricTile

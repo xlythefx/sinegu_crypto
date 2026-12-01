@@ -207,7 +207,6 @@ export default function AssetPerformance() {
                   key={asset.ticker}
                   asset={asset}
                   rank={rankByTicker.get(asset.ticker) ?? 0}
-                  balance={data.balance}
                 />
               ))}
             </div>

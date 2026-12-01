@@ -278,8 +278,6 @@ export interface StrategyReliability {
 export interface CompareStats {
   win_rate: number | null
   pnl: number
-  /** P&L over today's balance — a like-for-like comparison, not a track record. */
-  return_pct: number | null
 }
 
 export interface StrategyCompare {
@@ -287,7 +285,6 @@ export interface StrategyCompare {
   customers_avg: {
     customers: number
     win_rate: number | null
-    return_pct: number | null
     participation: number | null
   }
   /** Lowest participation first — the customers furthest from the master. */

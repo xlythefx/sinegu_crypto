@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { periodReturnOfDays } from './periodReturn'
+import { maxDrawdownOfPcts, periodReturnOfDays } from './periodReturn'
 import type { DailyReturn } from '../types/analytics'
 
 const saved = (start: number, pnl: number, pnlGross: number): DailyReturn =>
@@ -51,5 +51,18 @@ describe("Total Return: the API's daily % added", () => {
   it('reads nothing as zero rather than inventing a figure', () => {
     const r = periodReturnOfDays({}, {}, returns, capital, false)
     expect(r.added).toBeNull()
+  })
+})
+
+describe('max drawdown on the added days (mirror of ReturnCalculator::maxDrawdown)', () => {
+  it('is the deepest fall of the running sum from its high', () => {
+    expect(maxDrawdownOfPcts([3, -1, -2, 5])).toBe(3) // 3, 2, 0, 5
+    expect(maxDrawdownOfPcts([0.25, -1.07])).toBe(1.07)
+    expect(maxDrawdownOfPcts([-1, -0.5])).toBe(1.5) // from the starting 0
+  })
+
+  it('is 0 when it never fell, and skips unmeasured days', () => {
+    expect(maxDrawdownOfPcts([1, 2])).toBe(0)
+    expect(maxDrawdownOfPcts([1, null, -2, 1])).toBe(2)
   })
 })

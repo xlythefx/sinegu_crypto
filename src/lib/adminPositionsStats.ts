@@ -27,7 +27,6 @@ export interface AdminPositionMetrics {
   /** peak-to-trough of cumulative realized P&L, in dollars. */
   maxDrawdown: number
   /** the same drawdown as a % of total equity across accounts. */
-  maxDrawdownPct: number
   realized: number
   unrealized: number
   totalPnl: number
@@ -99,7 +98,6 @@ export function computeAdminPositionMetrics(
     avgRr: avgLoss > 0 ? avgWin / avgLoss : null,
     expectancy: totalTrades ? winFrac * avgWin - (1 - winFrac) * avgLoss : null,
     maxDrawdown,
-    maxDrawdownPct: equityBase > 0 ? (maxDrawdown / equityBase) * 100 : 0,
     realized,
     unrealized,
     totalPnl: realized + unrealized,

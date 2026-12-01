@@ -15,6 +15,8 @@ import { STRONG_TINT, cellFigures, cellTints, tintBackground } from '../../lib/p
 import type { DailyPnlDay, DailyPnlMap } from '../../types/admin'
 import FeeLine from '../positions/FeeLine'
 import CalendarUnitSwitch from '../ui/CalendarUnitSwitch'
+import PnlBreakdown from '../ui/PnlBreakdown'
+import { useFeeBasis } from '../../context/FeeBasisContext'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -107,13 +109,20 @@ export default function AdminPnlCalendar({
     (view.getFullYear() === now.getFullYear() &&
       view.getMonth() < now.getMonth())
 
+  // The "Profit shown" switch, like the trader's calendar (2026-12-01): a
+  // cell is what landed that day (after fees) by default, or the strategy's
+  // result before them — $ and % alike.
+  const { afterFees, label: basisLabel } = useFeeBasis()
+  const total = (d: DailyPnlDay | null | undefined) => (afterFees ? d?.total : d?.total_gross) ?? 0
+  const pctOf = (d: DailyPnlDay | null | undefined) => (afterFees ? d?.pct : d?.pct_gross) ?? null
+
   // Scale color intensity by the biggest move in the visible month
-  const tints = useMemo(
-    () => cellTints(cells.map((c) => c.data), showPct),
-    [cells, showPct]
+  const tints = cellTints(
+    cells.map((c) => (c.data ? { total: total(c.data), pct: pctOf(c.data) } : null)),
+    showPct,
   )
-  const winDays = cells.filter((c) => (c.data?.total ?? 0) > 0).length
-  const lossDays = cells.filter((c) => (c.data?.total ?? 0) < 0).length
+  const winDays = cells.filter((c) => total(c.data) > 0).length
+  const lossDays = cells.filter((c) => total(c.data) < 0).length
 
   const selectedDay = selected ? daysMap[selected] : null
 
@@ -201,9 +210,9 @@ export default function AdminPnlCalendar({
               <div key={`blank-${i}`} className={`${cellBase} bg-transparent`} />
             )
 
-          const pnl = c.data?.total ?? 0
+          const pnl = total(c.data)
           const strong = tints[i] >= STRONG_TINT
-          const { lead, second } = cellFigures(pnl, c.data?.pct ?? null, showPct, pctDp)
+          const { lead, second } = cellFigures(pnl, pctOf(c.data), showPct, pctDp)
           const active =
             c.iso === selected ? ' outline outline-2 outline-accent outline-offset-1' : ''
           const clickable = c.data
@@ -224,23 +233,33 @@ export default function AdminPnlCalendar({
               >
                 {c.day}
               </span>
-              <span className="flex flex-col items-start max-w-full">
-                <span
-                  className={`font-mono text-[12px] leading-tight max-w-full overflow-hidden text-ellipsis max-[480px]:text-[9.5px] max-[480px]:overflow-visible ${
-                    pnl !== 0 ? 'font-extrabold' : 'font-semibold'
-                  } ${toneText(pnl, strong)}`}
-                >
-                  {lead}
-                </span>
-                {/* Over the balance the day started with, not today's. */}
-                {second !== null && (
+              {/* The basis the switch picks; hovering shows both. hoverOnly:
+                  the tap opens the day, whose header repeats this. */}
+              <PnlBreakdown
+                hoverOnly
+                gross={c.data?.total_gross ?? 0}
+                net={c.data?.total ?? 0}
+                heading={c.iso ? fmtMediumDate(c.iso) : undefined}
+                note={c.data && c.data.fees === 0 ? 'No exchange fee on record for this day.' : undefined}
+              >
+                <span className="flex flex-col items-start max-w-full">
                   <span
-                    className={`font-mono text-[10.5px] font-semibold leading-tight opacity-80 max-[700px]:text-[9px] max-[480px]:text-[8.5px] ${toneText(pnl, strong)}`}
+                    className={`font-mono text-[12px] leading-tight max-w-full overflow-hidden text-ellipsis max-[480px]:text-[9.5px] max-[480px]:overflow-visible ${
+                      pnl !== 0 ? 'font-extrabold' : 'font-semibold'
+                    } ${toneText(pnl, strong)}`}
                   >
-                    {second}
+                    {lead}
                   </span>
-                )}
-              </span>
+                  {/* The day's % (the API's: each trade on the balance it was sized on). */}
+                  {second !== null && (
+                    <span
+                      className={`font-mono text-[10.5px] font-semibold leading-tight opacity-80 max-[700px]:text-[9px] max-[480px]:text-[8.5px] ${toneText(pnl, strong)}`}
+                    >
+                      {second}
+                    </span>
+                  )}
+                </span>
+              </PnlBreakdown>
               {/* Smaller and tucked into the corner on a phone, where the full
                   badge sat on top of a two-digit day number. */}
               {c.data && c.data.trades.length > 0 && (
@@ -276,12 +295,12 @@ export default function AdminPnlCalendar({
                     {selectedDay.trades.length} trade
                     {selectedDay.trades.length === 1 ? '' : 's'} ·{' '}
                     {selectedDay.wins}W / {selectedDay.losses}L ·{' '}
-                    {selectedDay.fees !== 0 ? 'after fees' : 'net'}{' '}
+                    {basisLabel}{' '}
                     <span
-                      className={`font-mono ${selectedDay.total < 0 ? 'text-red' : 'text-green'}`}
+                      className={`font-mono ${total(selectedDay) < 0 ? 'text-red' : 'text-green'}`}
                     >
-                      {fmtSignedMoney(selectedDay.total)}
-                      {selectedDay.pct !== null && ` (${fmtSignedPct(selectedDay.pct, 2)})`}
+                      {fmtSignedMoney(total(selectedDay))}
+                      {pctOf(selectedDay) !== null && ` (${fmtSignedPct(pctOf(selectedDay) as number, 2)})`}
                     </span>
                   </div>
                   {selectedDay.start_balance !== null && selectedDay.start_balance > 0 && (
@@ -291,9 +310,9 @@ export default function AdminPnlCalendar({
                   )}
                   {selectedDay.fees !== 0 && (
                     <div className="text-[11.5px] text-faint mt-0.5 font-mono">
-                      before fees{' '}
-                      <span className={selectedDay.total_gross < 0 ? 'text-red' : 'text-green'}>
-                        {fmtSignedMoney(selectedDay.total_gross)}
+                      {afterFees ? 'before fees' : 'after fees'}{' '}
+                      <span className={(afterFees ? selectedDay.total_gross : selectedDay.total) < 0 ? 'text-red' : 'text-green'}>
+                        {fmtSignedMoney(afterFees ? selectedDay.total_gross : selectedDay.total)}
                       </span>
                       {' · '}exchange fees {fmtSignedMoney(-selectedDay.fees)}
                     </div>

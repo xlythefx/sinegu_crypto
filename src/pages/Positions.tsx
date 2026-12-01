@@ -114,7 +114,7 @@ export default function Positions() {
     if (!filtered) {
       return { realized: s.realized_pnl, unrealized: s.unrealized_pnl, total: s.total_pnl, metrics: s.metrics }
     }
-    return filteredPositionStats(closedFiltered, activeFiltered, s.equity - s.realized_pnl)
+    return filteredPositionStats(closedFiltered, activeFiltered)
   }, [data, filtered, closedFiltered, activeFiltered])
   // The closed trades' return in view (after fees, like this page): the API's
   // all-time days added, or — with a chip on — the listed trades' shares of

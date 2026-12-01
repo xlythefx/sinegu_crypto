@@ -183,3 +183,22 @@ export function sumTradePcts(trades: { pnlPct: number | null }[]): number | null
   const pcts = trades.map((t) => t.pnlPct).filter((p): p is number => p !== null)
   return pcts.length ? round2(pcts.reduce((a, b) => a + b, 0)) : null
 }
+
+/**
+ * Mirror of the API's ReturnCalculator::maxDrawdown: the deepest fall of the
+ * running sum of a series of % (days or trades, oldest first) from its high
+ * so far, in percentage points — the same curve Total Return draws. Positive;
+ * 0 = it never fell. Nulls are skipped.
+ */
+export function maxDrawdownOfPcts(pcts: (number | null)[]): number {
+  let sum = 0
+  let peak = 0
+  let worst = 0
+  for (const p of pcts) {
+    if (p === null) continue
+    sum += p
+    peak = Math.max(peak, sum)
+    worst = Math.max(worst, peak - sum)
+  }
+  return round2(worst)
+}

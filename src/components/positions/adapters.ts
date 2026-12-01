@@ -52,6 +52,7 @@ export function toClosedTrade(p: PastPosition): ClosedTrade {
     pnl,
     // What the trade added to its day's % (the API's; null = no balance on record).
     pnlPct: p.pct ?? null,
+    pnlPctGross: p.pct_gross ?? null,
     fee: p.exchange_fee === null ? null : num(p.exchange_fee),
     feeSource: p.fee_source,
     positions: 1,

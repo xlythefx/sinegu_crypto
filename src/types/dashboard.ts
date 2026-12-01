@@ -155,6 +155,8 @@ export interface AssetPerformanceStats {
   /** The coin's return %: its trades' shares of their days' % added, so
    *  the coins add up to the account's. Optional on an older API. */
   return_pct?: number | null
+  /** The deepest fall of that return from its high, in % points. */
+  max_drawdown_pct?: number | null
 }
 
 /** Per-asset metrics row from /dashboard/asset-performance: the plain keys

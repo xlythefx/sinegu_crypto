@@ -84,7 +84,8 @@ export default function AdminPositionsAnalytics({
     {
       label: 'Max Drawdown',
       value: fmtMoney(m.maxDrawdown),
-      hint: `${m.maxDrawdownPct.toFixed(2)}% of equity`,
+      // Dollars only: a % pooled across separate people's money measures nobody.
+      hint: 'Peak to trough, closed P&L',
       tone: 'neg',
     },
     {

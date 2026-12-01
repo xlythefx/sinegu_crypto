@@ -45,6 +45,7 @@ export function toClosedRow(t: AdminPastTrade): ClosedTrade {
     pnl: t.realized_pnl,
     // What the trade added to its day's % (the API's; null = no balance on record).
     pnlPct: t.pct ?? null,
+    pnlPctGross: t.pct_gross ?? null,
     fee: t.exchange_fee,
     feeSource: t.fee_source,
     positions: 1,
