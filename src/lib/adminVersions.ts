@@ -22,10 +22,10 @@ export const ADMIN_CHANGES: AdminChange[] = [
     summary:
       'Each month\'s % on Monthly earnings is now the month\'s profit divided by the account\'s average balance that month. A month that lost money always shows a minus %, and the average balance is printed in the cell so anyone can check the division. A "Download CSV" button sits next to "Download Excel".',
     howItWorks: [
-      'Example: the master\'s October made +4.97% on about $13,500 in the first days, then $3,601 was deposited and the rest of the month lost on about $17,500. In dollars the month was −$124. The old %, which added up each day\'s %, read +0.95%. Now it reads the profit over the month\'s average balance: about −0.73%.',
+      'Example: an account makes +$500 on $10,000 in the first 4 days (+5%). Then $5,000 is deposited, and it loses $600 over the rest of the month on about $15,500 (−3.9%). The month lost $100, but the old %, which added up each day\'s %, read +1.1%. Now it reads −$100 ÷ about $14,500 average balance = −0.69%.',
       'The average balance takes every day of the month from the account\'s first trade or deposit, using the balance each day started with. Days with nothing in the account are left out, so withdrawing everything cannot make the % look bigger.',
       'Deposits and withdrawals are still never profit or loss: they change the average balance, not the profit.',
-      'Hover a % to see the division, e.g. "−$124.39 ÷ $17,040 average balance = −0.73%". The Total column is the profit since the start over the average balance since the start.',
+      'Hover a % to see the division, e.g. "−$100.00 ÷ $14,500.00 average balance = −0.69%". The Total column is the profit since the start over the average balance since the start.',
       'Only this table changed. The P&L calendar and Period Return keep their daily % (each day on that day\'s balance), so in a month when a lot of money moved they can differ from this table.',
       'The CSV has one line per user per month, before and after fees side by side, for sorting or pivot tables. The Excel file gained an "Average balance" sheet.',
     ],
