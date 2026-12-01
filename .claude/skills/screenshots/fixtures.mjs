@@ -1123,30 +1123,37 @@ const ASSET_PERFORMANCE = (() => {
 
 // Admin → Monthly earnings (invented): the house accounts and three sample customers.
 const MONTHLY_EARNINGS = (() => {
-  const cell = (pnl, fees, pct, trades) => ({
-    pnl, pnl_gross: r2(pnl + fees), fees, pct, pct_gross: r2(pct + fees / 40), trades, unmeasured_days: 0,
+  // The % is the P&L over the month's average balance, like the API.
+  const cell = (pnl, fees, avg, trades) => ({
+    pnl, pnl_gross: r2(pnl + fees), fees, avg_balance: avg,
+    pct: r2((pnl / avg) * 100), pct_gross: r2(((pnl + fees) / avg) * 100), trades,
   })
   const total = (months) => {
     const cells = Object.values(months)
     const sum = (k) => r2(cells.reduce((a, c) => a + c[k], 0))
-    return { pnl: sum('pnl'), pnl_gross: sum('pnl_gross'), fees: sum('fees'), pct: sum('pct'), pct_gross: sum('pct_gross'), trades: cells.reduce((a, c) => a + c.trades, 0) }
+    const avg = r2(cells.reduce((a, c) => a + c.avg_balance, 0) / cells.length)
+    return {
+      pnl: sum('pnl'), pnl_gross: sum('pnl_gross'), fees: sum('fees'), avg_balance: avg,
+      pct: r2((sum('pnl') / avg) * 100), pct_gross: r2((sum('pnl_gross') / avg) * 100),
+      trades: cells.reduce((a, c) => a + c.trades, 0),
+    }
   }
   const row = (uni_id, name, role, months, connected = true) => ({
     uni_id, name, role, exchanges: ['binance'], connected, months, total: total(months),
   })
   const rows = [
     row('m1', 'Sample Master', 'master', {
-      '2026-08': cell(-410.2, 38.1, -4.12, 44), '2026-09': cell(1520.4, 61.3, 14.8, 52),
-      '2026-10': cell(-96.5, 70.2, 0.84, 58), '2026-11': cell(268.3, 88.6, 1.71, 37),
+      '2026-08': cell(-410.2, 38.1, 9950, 44), '2026-09': cell(1520.4, 61.3, 10270, 52),
+      '2026-10': cell(-96.5, 70.2, 13180, 58), '2026-11': cell(268.3, 88.6, 15690, 37),
     }),
-    row('s1', 'Sample Sub-master', 'submaster', { '2026-11': cell(9.1, 6.8, 0.86, 13) }),
+    row('s1', 'Sample Sub-master', 'submaster', { '2026-11': cell(9.1, 6.8, 1060, 13) }),
     row('c1', 'Lena Fischer', 'customer', {
-      '2026-09': cell(88.4, 11.2, 1.62, 30), '2026-10': cell(-21.7, 14.9, -0.22, 33), '2026-11': cell(24.1, 12.0, 0.45, 37),
+      '2026-09': cell(88.4, 11.2, 5460, 30), '2026-10': cell(-21.7, 14.9, 5520, 33), '2026-11': cell(24.1, 12.0, 5355, 37),
     }),
     row('c2', 'Marco Rossi', 'customer', {
-      '2026-09': cell(160.2, 22.4, 3.9, 30), '2026-10': cell(-240.6, 31.8, 0.12, 33), '2026-11': cell(58.9, 21.6, 0.82, 36),
+      '2026-09': cell(160.2, 22.4, 4110, 30), '2026-10': cell(-240.6, 31.8, 12850, 33), '2026-11': cell(58.9, 21.6, 7180, 36),
     }),
-    row('c3', 'Priya Nair', 'customer', { '2026-10': cell(12.3, 5.1, 1.1, 20), '2026-11': cell(3.9, 4.4, 0.4, 37) }, false),
+    row('c3', 'Priya Nair', 'customer', { '2026-10': cell(12.3, 5.1, 1120, 20), '2026-11': cell(3.9, 4.4, 975, 37) }, false),
   ]
   const months = ['2026-08', '2026-09', '2026-10', '2026-11']
   const money = (cells) => ({

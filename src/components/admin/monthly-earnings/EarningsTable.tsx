@@ -4,13 +4,13 @@ import { EmptyNote, InsightCard } from '../insights/parts'
 import PnlBreakdown from '../../ui/PnlBreakdown'
 import { venueLabel } from '../../exchanges/meta'
 import { useFeeBasis } from '../../../context/FeeBasisContext'
-import { fmtSignedMoney, fmtSignedPct } from '../../../lib/format'
+import { fmtMoney, fmtSignedMoney, fmtSignedPct } from '../../../lib/format'
 import {
   ROLE_LABEL,
   cellOnBasis,
   moneyOnBasis,
   monthLabel,
-  signsDisagree,
+  pctWorking,
 } from '../../../lib/monthlyEarnings'
 import type { EarningsCell, EarningsMoney, EarningsRow } from '../../../types/monthlyEarnings'
 
@@ -19,7 +19,6 @@ const TH = `${TH_BASE} text-right`
 const TD = 'py-2.5 px-3 align-top text-right font-mono whitespace-nowrap'
 // The name column stays in view while the months scroll sideways.
 const STICKY = 'sticky left-0 z-[1] bg-surface text-left'
-const MIXED = 'bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]'
 const tone = (n: number | null) => (n === null || Math.abs(n) < 0.005 ? 'text-muted' : n > 0 ? 'text-green' : 'text-red')
 
 const ROLE_PILL: Record<EarningsRow['role'], string> = {
@@ -34,19 +33,21 @@ function Cell({ cell, heading }: { cell: EarningsCell | undefined; heading: stri
     return <td className={`${TD} text-faint`}>—</td>
   }
   const v = cellOnBasis(cell, basis)
-  const mixed = signsDisagree(v.pnl, v.pct)
   return (
-    <td
-      className={`${TD} ${mixed ? MIXED : ''}`}
-      title={mixed ? 'The $ and the % point different ways: money was added or withdrawn this month (see the note below).' : undefined}
-    >
+    <td className={TD}>
       <PnlBreakdown hoverOnly gross={cell.pnl_gross} net={cell.pnl} heading={heading}>
         <span className={`text-[13px] font-bold ${tone(v.pnl)}`}>{fmtSignedMoney(v.pnl)}</span>
       </PnlBreakdown>
-      <div className={`mt-0.5 text-[11.5px] font-semibold ${tone(v.pct)}`}>
+      <div
+        className={`mt-0.5 text-[11.5px] font-semibold ${tone(v.pct)}`}
+        title={pctWorking(cell, basis) ?? 'No balance on record for this month'}
+      >
         {v.pct === null ? '—' : fmtSignedPct(v.pct, 2)}
       </div>
       <div className="mt-0.5 text-[10px] text-faint">
+        {cell.avg_balance === null ? 'no balance on record' : `avg ${fmtMoney(cell.avg_balance, 0)}`}
+      </div>
+      <div className="text-[10px] text-faint">
         {cell.trades} trade{cell.trades === 1 ? '' : 's'}
       </div>
     </td>
@@ -68,7 +69,8 @@ function MoneyCell({ money }: { money: EarningsMoney | undefined }) {
 /**
  * The months × users table: one row per owner, the newest month first after
  * the total, each cell the month's $ (on the "Profit shown" basis, the other
- * in the hover) over its %. A tinted cell is a month whose $ and % disagree.
+ * in the hover) over its % = $ ÷ the month's average balance, shown under it
+ * (the division itself on hover), so every % can be checked by hand.
  */
 export default function EarningsTable({
   rows,
@@ -88,7 +90,7 @@ export default function EarningsTable({
     <InsightCard
       icon={CalendarRange}
       title="Earnings by month"
-      subtitle={`Profit ${label}, and the month's return % · newest month first`}
+      subtitle={`Profit ${label}, and its % of the month's average balance · newest month first`}
     >
       {rows.length === 0 ? (
         <EmptyNote>No closed trades in this view.</EmptyNote>

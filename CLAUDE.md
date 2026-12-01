@@ -424,10 +424,20 @@ payment is told exactly once. Rules:
   `App\Services\Admin\MonthlyEarnings`): one row per owner (master,
   sub-master, customers — the `AdminInsights` account lists, real money,
   disconnected included), one column per UTC month, each cell $ after / before
-  fees, fees, trades and the month's % = `dailyReturns` added up (so it equals
-  the calendar). `customers_total` is dollars ONLY — a % pooled across
-  separate customers measures nobody. A cell whose $ and % disagree in sign is
-  tinted and explained (money moved in or out that month), never "fixed".
+  fees, fees, trades, `avg_balance` and the month's % = **P&L ÷ the month's
+  AVERAGE BALANCE (2026-12-01, Dima: "the percentage don't make sense")**.
+  It was the calendar's daily % added up, which read +0.95% beside −$124
+  for the master's October (gains before a deposit, losses after it). The
+  average: every UTC day from the first trade or transfer to today (or the
+  last disconnect), each day's `capitalWalk` opening balance, quiet days
+  carrying the previous close, days with ≤ 0 left out. So the % always has
+  the $'s sign and the cell shows both numbers to check it; Total = all P&L
+  ÷ the whole period's average (not the months added). ONLY this table: the
+  calendar, Period Return and Customers vs Master keep the daily method, and
+  the page says so. `customers_total` is dollars ONLY — a % pooled across
+  separate customers measures nobody. Downloads: Excel (as on screen) and
+  CSV (one line per user per month, both fee bases, `lib/csv.ts` guards
+  formula-like names).
 - **The strategy card's Active / Paused switch PAUSES ENTRIES (2026-11-27 —
   until then it was stored and shown but nothing read it).** `strategies.enabled
   = 0` → `GET /engine/{x}/assets` `paused_strategies` → the engine refuses any

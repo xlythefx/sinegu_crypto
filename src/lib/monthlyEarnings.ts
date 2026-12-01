@@ -1,5 +1,7 @@
 import { basisLabel, type FeeBasis } from './feeBasis'
 import { XS, colName, type XlsxCell, type XlsxSheet } from './xlsx'
+import type { CsvValue } from './csv'
+import { fmtMoney, fmtSignedMoney, fmtSignedPct } from './format'
 import type {
   EarningsCell,
   EarningsMoney,
@@ -33,12 +35,13 @@ export function moneyOnBasis(m: EarningsMoney, basis: FeeBasis): number {
 }
 
 /**
- * The $ and the % point different ways — a month when a lot of money moved in
- * or out: the % measures each day on the money in the account that day, the
- * dollars just add up. Both true; the page tints the cell and says why.
+ * "−$124.39 ÷ $17,040.12 average balance = −0.73%" — the cell's % worked out
+ * from the two numbers beside it, so anyone can check it.
  */
-export function signsDisagree(pnl: number, pct: number | null): boolean {
-  return pct !== null && Math.abs(pnl) >= 0.01 && Math.abs(pct) >= 0.01 && Math.sign(pnl) !== Math.sign(pct)
+export function pctWorking(cell: EarningsCell, basis: FeeBasis): string | null {
+  const v = cellOnBasis(cell, basis)
+  if (cell.avg_balance === null || v.pct === null) return null
+  return `${fmtSignedMoney(v.pnl)} ÷ ${fmtMoney(cell.avg_balance)} average balance = ${fmtSignedPct(v.pct, 2)}`
 }
 
 export type EarningsShow = 'all' | 'customers' | 'house'
@@ -60,7 +63,7 @@ const VENUE: Record<string, string> = { binance: 'Binance', mexc: 'MEXC', bybit:
 /**
  * The page's table as a workbook — the rows on screen (filters applied), on
  * the basis in view: "Earnings" ($ and % per month, oldest first, then the
- * total; tinted where $ and % disagree, like the page), "Trades" and "Notes".
+ * total), "Average balance" (what each % is measured on), "Trades", "Notes".
  */
 export function earningsWorkbook(
   data: MonthlyEarningsData,
@@ -85,11 +88,7 @@ export function earningsWorkbook(
   const pair = (cell: EarningsCell | undefined): XlsxCell[] => {
     if (!cell) return [{ v: '—' }, { v: '—' }]
     const v = cellOnBasis(cell, basis)
-    const mixed = signsDisagree(v.pnl, v.pct)
-    return [
-      { v: v.pnl, s: mixed ? XS.moneyHighlight : XS.money },
-      { v: v.pct, s: mixed ? XS.pctHighlight : XS.pct },
-    ]
+    return [{ v: v.pnl, s: XS.money }, { v: v.pct, s: XS.pct }]
   }
   const body: (XlsxCell | string | number | null)[][] = rows.map((r) => [
     { v: r.name + (r.connected ? '' : ' (disconnected)'), s: XS.bold },
@@ -125,6 +124,25 @@ export function earningsWorkbook(
     merges,
   }
 
+  const balances: XlsxSheet = {
+    name: 'Average balance',
+    rows: [
+      [{ v: 'Average balance per month — what each Return % is measured on', s: XS.bold }],
+      [],
+      [{ v: 'User', s: XS.header }, ...months.map((m) => ({ v: monthLabel(m), s: XS.header })), { v: 'Since start', s: XS.header }],
+      ...rows.map((r) => [
+        { v: r.name, s: XS.bold },
+        ...months.map((m) => {
+          const b = r.months[m]?.avg_balance
+          return b === undefined || b === null ? { v: '—' } : { v: b, s: XS.money }
+        }),
+        r.total.avg_balance === null ? { v: '—' } : { v: r.total.avg_balance, s: XS.money },
+      ]),
+    ],
+    widths: [30, ...Array(months.length + 1).fill(14)],
+    freeze: { rows: 3, cols: 1 },
+  }
+
   const trades: XlsxSheet = {
     name: 'Trades',
     rows: [
@@ -146,14 +164,43 @@ export function earningsWorkbook(
     rows: [
       [{ v: 'How to read this', s: XS.bold }],
       [{ v: `Profit $ — the profit from trades closed that month, ${label}.`, s: XS.note }],
-      [{ v: 'Return % — each trade’s profit over the balance the account had when it opened (else the balance the day started with), the days added up over the month: the same figure as the P&L calendar. Deposits and withdrawals never count as profit or loss.', s: XS.note }],
-      [{ v: 'Total — the months added up (the % is added, not compounded).', s: XS.note }],
-      [{ v: 'Yellow cells — the $ and the % point different ways: a lot of money was added or withdrawn that month, so a win made on a small balance counts more in % than a loss made on a big one, while the dollars simply add up. Both are right: the % is per dollar, the $ is the money made.', s: XS.note }],
+      [{ v: 'Return % — the month’s profit divided by the account’s average balance that month (sheet “Average balance”). The average counts every day from the account’s first trade or transfer, each day’s opening balance, and leaves out days with nothing in the account. So the % always points the same way as the $, and you can check it: Profit $ ÷ average balance.', s: XS.note }],
+      [{ v: 'Deposits and withdrawals are never profit or loss: they change the average balance, not the profit.', s: XS.note }],
+      [{ v: 'Total — the profit since the start over the average balance since the start (not the months’ % added up).', s: XS.note }],
+      [{ v: 'The P&L calendar shows a different, daily %: each day measured on the money in the account that day. It can differ from this table in a month when a lot of money was added or withdrawn.', s: XS.note }],
       [{ v: 'Trades closed before 11 Sep 2026 have no exchange fee on record, so before and after fees are the same for them.', s: XS.note }],
       [{ v: 'Real-money accounts only; disconnected accounts included. The customers’ total row is dollars only — a % pooled across separate customers would measure nobody.', s: XS.note }],
     ],
     widths: [120],
   }
 
-  return [earnings, trades, notes]
+  return [earnings, balances, trades, notes]
+}
+
+/**
+ * The same rows as a CSV for sorting and pivoting: one line per user per
+ * month (oldest first), then their "Since start" line, BOTH fee bases side
+ * by side (so the file does not depend on the switch), plain numbers.
+ */
+export function earningsCsv(data: MonthlyEarningsData, rows: EarningsRow[]): CsvValue[][] {
+  const out: CsvValue[][] = [[
+    'User', 'Role', 'Exchanges', 'Status', 'Month',
+    'Profit after fees ($)', 'Profit before fees ($)', 'Exchange fees ($)', 'Average balance ($)',
+    'Return after fees (%)', 'Return before fees (%)', 'Trades',
+  ]]
+  for (const r of rows) {
+    const who: CsvValue[] = [
+      r.name, ROLE_LABEL[r.role], r.exchanges.map((x) => VENUE[x] ?? x).join(' + '),
+      r.connected ? 'Connected' : 'Disconnected',
+    ]
+    const line = (month: string, c: EarningsCell): CsvValue[] => [
+      ...who, month, c.pnl, c.pnl_gross, c.fees, c.avg_balance, c.pct, c.pct_gross, c.trades,
+    ]
+    for (const m of data.months) {
+      const c = r.months[m]
+      if (c) out.push(line(m, c))
+    }
+    out.push(line('Since start', r.total))
+  }
+  return out
 }

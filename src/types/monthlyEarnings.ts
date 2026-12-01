@@ -1,8 +1,9 @@
 /**
  * GET /admin/insights/monthly-earnings — Admin → Monthly earnings
  * (2026-11-30): every owner's P&L and % per calendar month (UTC) since their
- * first closed trade. The % is the P&L calendar's figure added up over the
- * month (each trade over the balance it was sized on, else the day's start).
+ * first closed trade. Since 2026-12-01 the % is the month's P&L over the
+ * account's AVERAGE balance that month, so it always points the same way as
+ * the dollars (the P&L calendar keeps its daily method).
  */
 
 export type EarningsRole = 'master' | 'submaster' | 'customer'
@@ -17,11 +18,15 @@ export interface EarningsMoney {
 }
 
 export interface EarningsCell extends EarningsMoney {
-  /** The month's %, after / before fees; null when no day could be measured. */
+  /**
+   * The account's average balance over the month: every day from its first
+   * trade or transfer on (up to today), each day's opening balance, days with
+   * nothing in the account left out. Null when no day held money.
+   */
+  avg_balance: number | null
+  /** P&L ÷ avg_balance, after / before fees; null with no average. */
   pct: number | null
   pct_gross: number | null
-  /** Days with a trade but no balance on record (left out of the %). */
-  unmeasured_days?: number
 }
 
 export interface EarningsRow {
@@ -33,7 +38,10 @@ export interface EarningsRow {
   connected: boolean
   /** Keyed 'YYYY-MM'; a month they closed nothing in is absent. */
   months: Record<string, EarningsCell>
-  /** The months added up: dollars summed, the % added (not compounded). */
+  /**
+   * Since the start: dollars summed; the % is the total P&L over the average
+   * balance across the whole period (not the months' % added up).
+   */
   total: EarningsCell
 }
 

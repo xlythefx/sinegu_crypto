@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'monthly-earnings-average-balance',
+    date: '2026-12-01',
+    kind: 'improved',
+    area: 'Customers',
+    title: 'Monthly earnings: the % now always goes the same way as the profit, plus a CSV download',
+    summary:
+      'Each month\'s % on Monthly earnings is now the month\'s profit divided by the account\'s average balance that month. A month that lost money always shows a minus %, and the average balance is printed in the cell so anyone can check the division. A "Download CSV" button sits next to "Download Excel".',
+    howItWorks: [
+      'Example: the master\'s October made +4.97% on about $13,500 in the first days, then $3,601 was deposited and the rest of the month lost on about $17,500. In dollars the month was −$124. The old %, which added up each day\'s %, read +0.95%. Now it reads the profit over the month\'s average balance: about −0.73%.',
+      'The average balance takes every day of the month from the account\'s first trade or deposit, using the balance each day started with. Days with nothing in the account are left out, so withdrawing everything cannot make the % look bigger.',
+      'Deposits and withdrawals are still never profit or loss: they change the average balance, not the profit.',
+      'Hover a % to see the division, e.g. "−$124.39 ÷ $17,040 average balance = −0.73%". The Total column is the profit since the start over the average balance since the start.',
+      'Only this table changed. The P&L calendar and Period Return keep their daily % (each day on that day\'s balance), so in a month when a lot of money moved they can differ from this table.',
+      'The CSV has one line per user per month, before and after fees side by side, for sorting or pivot tables. The Excel file gained an "Average balance" sheet.',
+    ],
+    technical: [
+      'MonthlyEarnings: per owner, capitalWalk start/end → dayBalances (every UTC day first → today or the last deleted_at, start of day or the carried close, ≤ 0 dropped) → avg_balance per month and overall; pct = round(pnl, 2) ÷ avg × 100. The old daily-% sum and sum() are gone. lib/csv.ts (CRLF, BOM, formula-like text prefixed with an apostrophe); earningsCsv; pctWorking for the hover.',
+    ],
+    links: [{ label: 'Monthly earnings', href: '/admin/monthly-earnings' }],
+  },
+  {
     id: 'monthly-earnings-excel',
     date: '2026-11-30',
     kind: 'improved',

@@ -20,13 +20,16 @@ import { useApiData } from '../../hooks/useApiData'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { getMonthlyEarnings } from '../../services/admin'
 import { ApiError } from '../../services/api'
-import { earningsWorkbook, showRow, type EarningsShow } from '../../lib/monthlyEarnings'
+import { earningsCsv, earningsWorkbook, showRow, type EarningsShow } from '../../lib/monthlyEarnings'
 import { downloadXlsx } from '../../lib/xlsx'
+import { downloadCsv, toCsv } from '../../lib/csv'
 import { localIsoDate } from '../../lib/capture'
 import { fmtMediumDate } from '../../lib/format'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 
 const ROW = 'flex w-full flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-3.5'
+const DOWNLOAD_BTN =
+  'inline-flex min-h-[36px] items-center gap-2 rounded-btn border border-border bg-surface px-3.5 text-[12.5px] font-bold text-text transition-colors hover:border-accent-line hover:text-accent disabled:cursor-not-allowed disabled:opacity-50'
 const DEFAULTS = { exchange: 'all', show: 'all', q: '' }
 const EXCHANGES: SegmentedOption[] = [
   { value: 'all', label: 'All', tone: 'neutral' },
@@ -70,6 +73,11 @@ export default function AdminMonthlyEarnings() {
       }),
     )
   }
+  // The same rows as plain data: one line per user per month, both fee bases.
+  const downloadCsvFile = () => {
+    if (!data) return
+    downloadCsv(`pixel-alpha-monthly-earnings-${localIsoDate()}.csv`, toCsv(earningsCsv(data, rows)))
+  }
   const signature = [v.exchange, v.show, v.q].join('|')
   const first = useRef(signature)
   const changed = signature !== first.current
@@ -94,16 +102,28 @@ export default function AdminMonthlyEarnings() {
     >
       <div className="mb-4 flex flex-col gap-3" data-aos="fade-up">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={download}
-            disabled={!data || rows.length === 0}
-            className="inline-flex min-h-[36px] items-center gap-2 rounded-btn border border-border bg-surface px-3.5 text-[12.5px] font-bold text-text transition-colors hover:border-accent-line hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
-            title="Download the table below — with its filters and the fee basis — as an Excel file"
-          >
-            <Download size={15} />
-            Download Excel
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={download}
+              disabled={!data || rows.length === 0}
+              className={DOWNLOAD_BTN}
+              title="Download the table below — with its filters and the fee basis — as an Excel file"
+            >
+              <Download size={15} />
+              Download Excel
+            </button>
+            <button
+              type="button"
+              onClick={downloadCsvFile}
+              disabled={!data || rows.length === 0}
+              className={DOWNLOAD_BTN}
+              title="Download the users below as a CSV: one line per user per month, before and after fees side by side"
+            >
+              <Download size={15} />
+              Download CSV
+            </button>
+          </div>
           <FeeBasisSwitch />
         </div>
         <FilterPanel
@@ -143,15 +163,17 @@ export default function AdminMonthlyEarnings() {
           <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
             <Info size={14} className="mt-0.5 flex-none text-faint" />
             <span>
-              Each cell is the profit from trades closed that month, and the month’s return: each trade’s
-              profit over the balance the account had when it opened, the days added up — the same figure as
-              the P&amp;L calendar, so deposits and withdrawals never count as profit or loss. A tinted cell
-              is a month whose dollars and % point different ways: a lot of money was added or withdrawn, so a
-              win made on a small balance counts more in % than a loss made on a big one (both are right; one
-              is per dollar, the other is the money made). Total adds the months up (the % is added, not
-              compounded). Trades closed before 11 Sep 2026 have no exchange fee on record, so before and
-              after fees are the same for them. Months are UTC calendar months; real-money accounts only,
-              disconnected accounts included. Click a name for that user’s analytics.
+              Each cell is the profit from trades closed that month, and that profit as a % of the account’s
+              average balance over the month (shown under it; hover the % to see the division). The average
+              counts every day from the account’s first trade or transfer, each day’s opening balance, and
+              leaves out days with nothing in the account, so the % always points the same way as the dollars.
+              Deposits and withdrawals are never profit or loss: they move the average balance, not the
+              profit. Total is the profit since the start over the average balance since the start. The
+              P&amp;L calendar shows a daily % instead (each day on that day’s balance), so it can differ from
+              this table in a month when a lot of money was added or withdrawn. Trades closed before 11 Sep
+              2026 have no exchange fee on record, so before and after fees are the same for them. Months
+              are UTC calendar months; real-money accounts only, disconnected accounts included. Click a name
+              for that user’s analytics.
             </span>
           </p>
         </div>
