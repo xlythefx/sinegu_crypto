@@ -40,7 +40,7 @@ const BUBBLES: Bubble[] = [
 export default function LandingClassic() {
   useNoIndex()
   // One fetch for the whole page: the quote strip publishes the same record's
-  // return on capital that the Performance section's headline card shows, and
+  // total return that the Performance section's headline card shows, and
   // the record is narrowed to one strategy — two calls could disagree.
   const { data: record, loading, error } = useApiData(fetchLandingTrackRecord)
 

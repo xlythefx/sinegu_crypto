@@ -27,13 +27,11 @@ export default function TrackRecordNext({ record, loading, error }: TrackRecordN
 
   const figures = stats
     ? [
-        ...(stats.return_on_capital_pct == null
-          ? []
-          : [{
-              value: fmtSignedPct(stats.return_on_capital_pct, 2),
-              text: 'Return on Capital: profit on everything invested so far',
-              tone: stats.return_on_capital_pct < 0 ? 'text-red' : 'text-green',
-            }]),
+        {
+          value: fmtSignedPct(stats.total_pnl_pct, 2),
+          text: "Total return: every trading day's return, added up",
+          tone: stats.total_pnl_pct < 0 ? 'text-red' : 'text-green',
+        },
         { value: `${stats.winning_days} of ${stats.trading_days}`, text: 'trading days ended in profit', tone: 'text-text' },
         { value: stats.trades.toLocaleString('en-US'), text: `trades closed since ${fmtMediumDate(stats.first_trade_at)}`, tone: 'text-text' },
       ]

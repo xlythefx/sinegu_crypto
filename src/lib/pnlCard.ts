@@ -8,10 +8,11 @@
  * returns a dollar amount or a balance.
  *
  * Every figure is AFTER exchange fees, and each day's percentage is the one
- * the calendar cell shows: that day's P&L over the balance it STARTED with.
- * A period's return chains those days (time-weighted), so a deposit inside
- * the period cannot inflate it. Days are UTC calendar days, like the
- * calendar they come from.
+ * the calendar cell shows (the API's: each trade's P&L over the balance it
+ * was sized on). A period's return is those days ADDED — the one computation
+ * every % on the platform uses since 2026-12-01 (it was chained), so the card
+ * matches the calendar, Performance Analytics and Monthly earnings. Days are
+ * UTC calendar days, like the calendar they come from.
  */
 
 export type PnlCardPeriod = 'today' | 'week' | 'month' | 'all'
@@ -35,10 +36,10 @@ export interface PnlCardStats {
   /** First and last UTC date of the window (YYYY-MM-DD). */
   from: string
   to: string
-  /** Chained return over the window, %; null when no day has a capital base. */
+  /** The window's days' % added; null when no day has a balance on record. */
   returnPct: number | null
-  /** Cumulative chained return after each close (each trading day ends on its
-   *  chained figure), starting at 0. */
+  /** The running sum after each close (each trading day ends on the sum so
+   *  far), starting at 0. */
   curve: number[]
   trades: number
   wins: number
@@ -94,30 +95,29 @@ export function buildPnlCard(
   const [from, to] = periodRange(period, now, dates[0] ?? null)
   const inWindow = dates.filter((d) => d >= from && d <= to)
 
-  let factor = 1
+  let total = 0
   let measured = false
   const curve = [0]
   let bestDayPct: number | null = null
   for (const d of inWindow) {
-    const { pct, total } = days[d]
+    const { pct, total: dayPnl } = days[d]
     if (pct !== null && pct !== undefined) {
       // One point per CLOSE, not per day, so a single day still draws a path.
       // Each trade takes its share of the day's % by its share of the day's
-      // P&L — the shares add up to the day's %, so the line still ends on the
-      // chained return and nothing is compounded twice.
+      // P&L — the shares add up to the day's %, so the line ends on the sum.
       const dayTrades = [...days[d].trades].sort((a, b) => a.closed_at.localeCompare(b.closed_at))
-      if (total !== 0 && dayTrades.length > 1) {
+      if (dayPnl !== 0 && dayTrades.length > 1) {
         let running = 0
         for (const t of dayTrades.slice(0, -1)) {
           running += t.realized_pnl
-          curve.push((factor * (1 + (pct * (running / total)) / 100) - 1) * 100)
+          curve.push(total + pct * (running / dayPnl))
         }
       }
-      factor *= 1 + pct / 100
+      total += pct
       measured = true
       bestDayPct = bestDayPct === null ? pct : Math.max(bestDayPct, pct)
     }
-    curve.push((factor - 1) * 100)
+    curve.push(total)
   }
 
   const trades = inWindow.flatMap((d) => days[d].trades)
@@ -128,7 +128,7 @@ export function buildPnlCard(
     period,
     from,
     to,
-    returnPct: measured ? (factor - 1) * 100 : null,
+    returnPct: measured ? Math.round(total * 100) / 100 : null,
     curve,
     trades: trades.length,
     wins,

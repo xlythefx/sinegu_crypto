@@ -119,8 +119,9 @@ export default function CustomerProfitCard({ profit }: { profit: Record<Month, P
         )}
 
         <p className="m-0 mt-auto text-[11.5px] leading-[1.5] text-faint">
-          % = each day's profit over the balance that day started with, added up — the customer's Period
-          Return on Performance Analytics. Deposits and withdrawals don't move it. Hover a figure for before fees.
+          % = each trade's profit over the balance it was sized on, added up per day, and the days added —
+          the same figure as the customer's Performance Analytics, the calendar and Monthly earnings.
+          Deposits and withdrawals don't move it. Hover a figure for before fees.
         </p>
       </div>
     </InsightCard>

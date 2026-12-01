@@ -39,7 +39,8 @@ export interface ClosedTrade {
   exchange: Exchange
   /** Net of `fee` — matches what the exchange's own app shows for the trade. */
   pnl: number
-  pnlPct: number
+  /** What the trade added to its day's % (the API's); null = no balance on record. */
+  pnlPct: number | null
   /** Exchange commission + funding deducted from this trade; null when not yet known. */
   fee: number | null
   /** Estimate or the exchange's receipts — decides the "est." tag beside `fee`. */

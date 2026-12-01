@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, Sigma, TrendingUp, X } from 'lucide-react'
+import { Plus, Sigma, X } from 'lucide-react'
 import {
   fmtMediumDate,
   fmtMoney,
@@ -53,10 +53,6 @@ function Sheet({ onClose, from, to, result, filtered, basis = 'net' }: PeriodRet
 
   const measuredDays = result.days.filter((d) => d.pct !== null)
   const maxAbs = Math.max(1e-9, ...measuredDays.map((d) => Math.abs(d.pct ?? 0)))
-  const gap =
-    result.added !== null && result.compounded !== null
-      ? result.compounded - result.added
-      : null
 
   return (
     <div
@@ -97,36 +93,17 @@ function Sheet({ onClose, from, to, result, filtered, basis = 'net' }: PeriodRet
         </div>
 
         <div className="flex flex-col gap-4 overflow-y-auto px-[22px] pb-[22px] max-[640px]:px-4 max-[640px]:pb-4">
-          {/* The two methods, side by side */}
-          <div className="grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
-            <MethodTile
-              icon={<Plus size={13} />}
-              label="Added"
-              badge="Shown on card"
-              value={result.added}
-              gross={result.addedGross}
-              otherLabel={otherBasisTitle(basis)}
-              formula={addedFormula(result)}
-              accent
-              delay={0}
-            />
-            <MethodTile
-              icon={<TrendingUp size={13} />}
-              label="Compounded"
-              value={result.compounded}
-              gross={result.compoundedGross}
-              otherLabel={otherBasisTitle(basis)}
-              formula={compoundedFormula(result)}
-              delay={90}
-            />
-          </div>
-
-          {gap !== null && Math.abs(gap) >= 0.005 && (
-            <p className="-mt-1 text-center font-mono text-[11.5px] text-faint animate-[fadeup_0.4s_ease-out_0.25s_both]">
-              Compounding {gap >= 0 ? 'adds' : 'takes off'}{' '}
-              <span className="text-muted">{Math.abs(gap).toFixed(2)} pts</span> over this range
-            </p>
-          )}
+          <MethodTile
+            icon={<Plus size={13} />}
+            label="Each day's %, added"
+            badge="Shown on card"
+            value={result.added}
+            gross={result.addedGross}
+            otherLabel={otherBasisTitle(basis)}
+            formula={addedFormula(result)}
+            accent
+            delay={0}
+          />
 
           {/* Day by day */}
           <div>
@@ -215,13 +192,14 @@ function Sheet({ onClose, from, to, result, filtered, basis = 'net' }: PeriodRet
 
           <div className="flex flex-col gap-1.5 rounded-[12px] border border-hair bg-surface2 px-3.5 py-3 text-[12px] leading-[1.5] text-muted">
             <p>
-              <span className="font-bold text-text">Added</span> — each day&apos;s % of the
-              balance it started with, summed. Matches the P&amp;L calendar day for day.
+              Each trade&apos;s profit over the balance it was sized on, added up per day,
+              and the days added. Matches the P&amp;L calendar day for day — and Monthly
+              earnings, the home page and the Telegram recaps, which use the same method.
             </p>
             <p>
-              <span className="font-bold text-text">Compounded</span> — the same days, each
-              building on the last: how the account actually grew. The landing page and
-              the monthly recap use this one.
+              Taking money out makes later trades smaller in dollars but never changes a
+              %. In a period with a big deposit or withdrawal, the % can point the other
+              way from the dollars.
             </p>
           </div>
 
@@ -311,10 +289,3 @@ function addedFormula(r: PeriodReturn): string {
     .join(' ')
 }
 
-/** "1.01 × 1.04 − 1" for a short range; a description for a long one. */
-function compoundedFormula(r: PeriodReturn): string {
-  const pcts = r.days.map((d) => d.pct).filter((p): p is number => p !== null)
-  if (pcts.length === 0) return 'No measured days'
-  if (pcts.length > 3) return 'Each day builds on the last'
-  return `${pcts.map((p) => (1 + p / 100).toFixed(4).replace(/0+$/, '').replace(/\.$/, '')).join(' × ')} − 1`
-}

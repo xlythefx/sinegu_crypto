@@ -163,17 +163,15 @@ export default function AdminMonthlyEarnings() {
           <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
             <Info size={14} className="mt-0.5 flex-none text-faint" />
             <span>
-              Each cell is the profit from trades closed that month, and that profit as a % of the account’s
-              average balance over the month (shown under it; hover the % to see the division). The average
-              counts every day from the account’s first trade or transfer, each day’s opening balance, and
-              leaves out days with nothing in the account, so the % always points the same way as the dollars.
-              Deposits and withdrawals are never profit or loss: they move the average balance, not the
-              profit. Total is the profit since the start over the average balance since the start. The
-              P&amp;L calendar shows a daily % instead (each day on that day’s balance), so it can differ from
-              this table in a month when a lot of money was added or withdrawn. Trades closed before 11 Sep
-              2026 have no exchange fee on record, so before and after fees are the same for them. Months
-              are UTC calendar months; real-money accounts only, disconnected accounts included. Click a name
-              for that user’s analytics.
+              Each cell is the profit from trades closed that month, and the month’s return: each trade’s
+              profit over the balance it was sized on, added up per day, and the days added — the same figure
+              as the P&amp;L calendar, Performance Analytics, the home page and the Telegram recaps. Total adds
+              every day since the start. Deposits and withdrawals are never profit or loss and never move a
+              %: money taken out makes later trades smaller in dollars, not in %. So in a month with a big
+              deposit or withdrawal the % can point the other way from the dollars (hover the % for why).
+              Trades closed before 11 Sep 2026 have no exchange fee on record, so before and after fees are
+              the same for them. Months are UTC calendar months; real-money accounts only, disconnected
+              accounts included. Click a name for that user’s analytics.
             </span>
           </p>
         </div>

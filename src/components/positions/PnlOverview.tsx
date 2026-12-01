@@ -1,39 +1,44 @@
 import { Coins, TrendingUp, Wallet } from 'lucide-react'
-import { fmtPctOf, fmtSignedMoney } from '../../lib/format'
+import { fmtSignedMoney, fmtSignedPct } from '../../lib/format'
 
 interface PnlOverviewProps {
   realized: number
   unrealized: number
   total: number
-  /** Base for the % chips (net deposits). */
-  pctBase: number
+  /** The closed trades' return in view — the days' % added (the API's). */
+  realizedPct: number | null
 }
 
-/** The 3 PNL tiles: Realized / Unrealized / Total, each with a % chip. */
+/** The 3 PNL tiles: Realized / Unrealized / Total. Realized carries its
+ *  return % (one computation, 2026-12-01); open positions have no
+ *  closed-trade %, so the other two show dollars only. */
 export default function PnlOverview({
   realized,
   unrealized,
   total,
-  pctBase,
+  realizedPct,
 }: PnlOverviewProps) {
-  const tiles = [
+  const tiles: { label: string; value: number; hint: string; icon: typeof Coins; pct: number | null }[] = [
     {
       label: 'REALIZED PNL',
       value: realized,
       hint: 'From closed positions',
       icon: Coins,
+      pct: realizedPct,
     },
     {
       label: 'UNREALIZED PNL',
       value: unrealized,
       hint: 'From open positions',
       icon: TrendingUp,
+      pct: null,
     },
     {
       label: 'TOTAL PNL',
       value: total,
       hint: 'Realized + Unrealized',
       icon: Wallet,
+      pct: null,
     },
   ]
 
@@ -59,15 +64,18 @@ export default function PnlOverview({
                 >
                   {fmtSignedMoney(t.value)}
                 </span>
-                <span
-                  className={`text-[11.5px] font-bold py-0.5 px-1.5 rounded-md font-mono ${
-                    negative
-                      ? 'bg-[rgba(255,90,90,0.1)] text-red'
-                      : 'bg-[rgba(47,214,122,0.1)] text-green'
-                  }`}
-                >
-                  {fmtPctOf(t.value, pctBase, 2)}
-                </span>
+                {t.pct !== null && (
+                  <span
+                    className={`text-[11.5px] font-bold py-0.5 px-1.5 rounded-md font-mono ${
+                      t.pct < 0
+                        ? 'bg-[rgba(255,90,90,0.1)] text-red'
+                        : 'bg-[rgba(47,214,122,0.1)] text-green'
+                    }`}
+                    title="Each trade's profit over the balance it was sized on, added up"
+                  >
+                    {fmtSignedPct(t.pct, 2)}
+                  </span>
+                )}
               </div>
               <span className="text-[11.5px] text-muted">{t.hint}</span>
             </div>

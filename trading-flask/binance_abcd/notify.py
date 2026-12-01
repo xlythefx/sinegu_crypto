@@ -55,7 +55,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any, Optional, Sequence
 
-from binance_abcd import discord_notify, exchanges, hooks, key_status, published_closes
+from binance_abcd import discord_notify, exchanges, hooks, key_status
 from binance_abcd.http_client import get_session
 
 log = logging.getLogger(__name__)
@@ -94,16 +94,17 @@ def _fmt_price(price: Any) -> str:
     return f"{value:,.6f}" if 0 < abs(value) < 1 else f"{value:,.2f}"
 
 
-def _fmt_pct(value: Any) -> str:
-    """Signed percent, 3 decimals. Normalizes -0.0 so a tiny loss never prints
-    '-0.000%'. Empty string when not numeric (caller omits the line)."""
+def _fmt_pct(value: Any, dp: int = 3) -> str:
+    """Signed percent, 3 decimals (a close's PnL line) or 2 (a recap: the day
+    figures every screen shows, 2026-12-01). Normalizes -0.0 so a tiny loss
+    never prints '-0.000%'. Empty string when not numeric (caller omits the line)."""
     try:
-        pct = round(float(value), 3)
+        pct = round(float(value), dp)
     except (TypeError, ValueError):
         return ""
     if pct == 0:
         pct = 0.0
-    return f"{pct:+.3f}%"
+    return f"{pct:+.{dp}f}%"
 
 
 def _increment_line(increment: Any, max_increments: Any, label: str = "Increment") -> str:
@@ -472,9 +473,12 @@ def _pnl_percent(reports: list[dict]) -> Optional[float]:
     """Realized PnL AFTER exchange commission, as a percent of the balance it
     was sized against — the MASTER account's, see :func:`_master_reports`.
 
-    The denominator is `balance` AS REPORTED — the account's wallet from the
-    fan-out's account list, loaded before the order was placed, so it is
-    already the balance BEFORE this close landed. Until 2026-09-28 it was
+    The denominator is `balance` AS REPORTED: since 2026-12-01 the balance the
+    closed entries were SIZED on (the entry tag's `entry_balance`), the base
+    the API measures the same trade on, so this line is the site's figure for
+    the trade. A position opened before entry balances were tagged reports
+    the wallet from the fan-out's account list instead — loaded before the
+    order, so already the balance BEFORE this close landed. Until 2026-09-28 it was
     `balance - net`, which took the close out of a balance that never held it:
     the denominator came out short by the P&L, overstating every win and
     understating every loss (27 Sep: +2.224% published against the recap's
@@ -553,17 +557,6 @@ def _flush_exit_batch(batch_id: str) -> None:
     pct = _pnl_percent(batch.reports)
     if pct is not None:
         lines.append(f"PnL: {_fmt_pct(pct)}")
-        # The daily recap is the sum of these lines (`published_closes`), so
-        # it can never disagree with the closes it recaps. Recorded under the
-        # venue whose reports produced the figure; an ambiguous batch (several
-        # venues, no master to pick one) is left out rather than guessed.
-        scoped = _master_reports(batch.reports) or batch.reports
-        venues = {r.get("exchange") for r in scoped if r.get("exchange")}
-        if len(venues) == 1:
-            published_closes.record(
-                venues.pop(), batch.ticker, pct,
-                increments=_modal([r.get("increments") for r in depth_reports]),
-            )
 
     # The side bar is the sign of the PnL line, judged on the same rounding
     # `_fmt_pct` prints — a -0.0001 that reads "+0.000%" is not a red card.
@@ -644,7 +637,7 @@ def _asset_ranking(assets: list) -> list[str]:
     for rank, (symbol, share, trades) in enumerate(ranked, start=1):
         badge = _MEDALS[rank - 1] if rank <= len(_MEDALS) else f"{rank}."
         count = f" · {trades} trade{'s' if trades != 1 else ''}" if trades else ""
-        lines.append(f"{badge} {_esc(symbol)} {_fmt_pct(share)}{count}")
+        lines.append(f"{badge} {_esc(symbol)} {_fmt_pct(share, 2)}{count}")
     return lines
 
 
@@ -661,10 +654,9 @@ def notify_report(kind: str, summary: dict, exchange: Optional[str] = None) -> N
     trading days, and — on the daily only — the day's assets ranked by their
     share of that return. Tickers are already public on every entry and exit.
 
-    The ranking is daily-only because a symbol's share is exact within one day
-    and merely SUMMED across several, while the period return is chained; a
-    leaderboard that does not add up to the line above it is a question in the
-    channel (see ``reports.rank_assets``).
+    Since 2026-12-01 a recap's Return is the days ADDED, on UTC days — the
+    figure the site's calendar and Monthly earnings show — printed to 2 dp like
+    them. The ranking stays on the daily (the owner's layout).
 
     A window with no priced day says so ("No trades closed") rather than
     publishing "+0.000%": a quiet week and a flat week are different claims, and
@@ -675,10 +667,10 @@ def notify_report(kind: str, summary: dict, exchange: Optional[str] = None) -> N
 
 def is_daily_win(summary: dict) -> bool:
     """Does this daily recap go to the wins channel? Positive on the SAME
-    rounding the recap prints, so a +0.0004% day that reads "+0.000%" is not
+    rounding the recap prints, so a +0.004% day that reads "+0.00%" is not
     celebrated. A day with no priced trade is never a win."""
     pct = summary.get("return_pct")
-    return summary.get("trading_days", 0) > 0 and pct is not None and round(float(pct), 3) > 0
+    return summary.get("trading_days", 0) > 0 and pct is not None and round(float(pct), 2) > 0
 
 
 def notify_daily_win(summary: dict, png: Optional[bytes], exchange: Optional[str] = None) -> None:
@@ -690,7 +682,7 @@ def notify_daily_win(summary: dict, png: Optional[bytes], exchange: Optional[str
     day = _fmt_day_range(summary.get("start"), summary.get("end"))
     text = (
         f"🏆 <b>Winning day — {day}{venue}</b>\n"
-        f"Return: <b>{_fmt_pct(summary.get('return_pct'))}</b>"
+        f"Return: <b>{_fmt_pct(summary.get('return_pct'), 2)}</b>"
     )
     discord_notify.post_win(text, png)
 
@@ -720,7 +712,7 @@ def render_report(kind: str, summary: dict, exchange: Optional[str] = None) -> s
     ]
 
     if summary.get("trading_days"):
-        lines.append(f"Return: <b>{_fmt_pct(summary.get('return_pct'))}</b>")
+        lines.append(f"Return: <b>{_fmt_pct(summary.get('return_pct'), 2)}</b>")
         if kind != "daily":
             days = summary.get("trading_days", 0)
             lines.append(
@@ -733,7 +725,7 @@ def render_report(kind: str, summary: dict, exchange: Optional[str] = None) -> s
         # Only once there are two days to compare — on a single trading day the
         # best and the worst are both just the return already printed above.
         if kind != "daily" and best is not None and summary.get("trading_days", 0) > 1:
-            lines.append(f"Best day: {_fmt_pct(best)} · Worst day: {_fmt_pct(worst)}")
+            lines.append(f"Best day: {_fmt_pct(best, 2)} · Worst day: {_fmt_pct(worst, 2)}")
         if kind == "daily":
             ranking = _asset_ranking(summary.get("assets") or [])
             if ranking:

@@ -672,7 +672,11 @@ def _deferred_close_bookkeeping(
             realized_pnl=realized_pnl,
             exit_price=exit_price,
             quantity=closed_qty,
-            balance=account.get("balance"),
+            # The balance the closed entries were SIZED on — the same base
+            # the API measures this trade's % on (ReturnCalculator), so the
+            # channel's PnL line is the site's figure. The wallet only for a
+            # position opened before entry balances were tagged (2026-11-30).
+            balance=entry_balance if entry_balance else account.get("balance"),
             increments=increments_closed,
             max_increments=max_increments,
             # Picks the taker rate the published percentage is netted at; the

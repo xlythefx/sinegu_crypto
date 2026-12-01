@@ -1,6 +1,6 @@
 import { BarChart3 } from 'lucide-react'
 import MetricTile, { type Tone } from '../../analytics/MetricTile'
-import { fmtPctOf, fmtSignedMoney } from '../../../lib/format'
+import { fmtSignedMoney, fmtSignedPct } from '../../../lib/format'
 import type { AdminUserSummary } from '../../../types/admin'
 
 const toneOf = (n: number): Tone => (n < 0 ? 'neg' : 'pos')
@@ -15,6 +15,8 @@ export default function UserPerformanceMetrics({
   summary,
   loading,
 }: UserPerformanceMetricsProps) {
+  // The closed trades' return: the API's days added (one computation, 2026-12-01).
+  const allPct = summary?.returns?.all.pct ?? null
   const m = summary?.metrics
 
   return (
@@ -56,8 +58,8 @@ export default function UserPerformanceMetrics({
             label="Total P&L"
             value={fmtSignedMoney(summary.total_pnl)}
             tone={toneOf(summary.total_pnl)}
-            sub={fmtPctOf(summary.total_pnl, summary.pct_base, 2)}
-            subTone={toneOf(summary.total_pnl)}
+            sub={allPct === null ? undefined : `${fmtSignedPct(allPct, 2)} on closed trades`}
+            subTone={toneOf(allPct ?? 0)}
           />
           <MetricTile
             label="Max Consecutive Winning Days"

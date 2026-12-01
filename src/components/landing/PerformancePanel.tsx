@@ -31,12 +31,12 @@ interface PerformancePanelProps {
  * by the page — so the hero and the grid can never quote different returns.
  */
 export default function PerformancePanel({ stats, series }: PerformancePanelProps) {
-  const roc = stats?.return_on_capital_pct ?? null
+  const roc = stats?.total_pnl_pct ?? null
 
-  // The cumulative view's own value: realized P&L to date over all capital
-  // invested, which is the figure the headline lands on.
+  // The cumulative view's own value: the days added so far, which is the
+  // figure the headline lands on.
   const curve = series
-    .map((point) => point.roc ?? point.cumulative)
+    .map((point) => point.cumulative)
     .filter((value): value is number => Number.isFinite(value))
 
   const path = curve.length > 1 ? linePath(curve, VB_W, VB_H, 8) : null
@@ -79,7 +79,7 @@ export default function PerformancePanel({ stats, series }: PerformancePanelProp
             {roc === null ? DASH : fmtSignedPct(roc, 2)}
           </div>
           <div className="text-[13px] text-muted mt-2">
-            Return on every dollar invested
+            Every trading day's return, added up
           </div>
           {stats && (
             <div className="font-mono text-[11px] text-faint mt-1.5">

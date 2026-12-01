@@ -19,18 +19,9 @@ export interface TrackRecordPoint {
   /** That day's return, in percent of the capital it started the day with —
    *  the daily view's bar, and the figure the Telegram daily recap posts. */
   pct: number
-  /** Compounded (time-weighted) return up to and including this day.
-   *  Published, no longer drawn: the cumulative view plots `roc`. */
+  /** The days' % ADDED up to and including this day (2026-12-01; it was
+   *  compounded) — what the cumulative view draws, ending on the total. */
   cumulative: number
-  /**
-   * Return on capital invested as of this day: realized P&L to date over
-   * `initial_deposit + (deposits − withdrawals)` — the dashboard's equity
-   * curve as a percentage, and what the cumulative view plots. A different
-   * question from `cumulative`, and a different number whenever capital
-   * arrived unevenly. Null on a payload predating the field (the chart then
-   * falls back to `cumulative`).
-   */
-  roc?: number | null
   trades: number
   /** The day's symbols, best first. Absent on a payload predating the field. */
   assets?: TrackRecordAsset[]
@@ -41,18 +32,8 @@ export interface TrackRecordPoint {
  * the endpoint never publishes balances or USD amounts.
  */
 export interface TrackRecordStats {
-  /**
-   * What every dollar invested has returned so far — the headline figure, the
-   * one the Telegram recap quotes, and where the cumulative curve ends. Null
-   * if no capital was ever recorded.
-   */
-  return_on_capital_pct: number | null
-  /**
-   * The COMPOUNDED (time-weighted) return — what the series' `cumulative`
-   * points build to. Kept beside the headline rather than in place of it: the
-   * two diverge when capital arrived unevenly, so each is labelled where it
-   * appears instead of being shown as a bare percentage.
-   */
+  /** Every published day's % ADDED — the headline, where the cumulative
+   *  curve ends, and the figure every screen and recap shows (2026-12-01). */
   total_pnl_pct: number
   /** Share of TRADING DAYS that closed green (not per-trade). */
   win_rate: number | null

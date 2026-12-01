@@ -1,8 +1,8 @@
 import { ArrowDown, ArrowUp, Award, LineChart, Receipt, TrendingDown } from 'lucide-react'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../lib/format'
-import ReturnFlipCard from './ReturnFlipCard'
+import TotalReturnCard from './TotalReturnCard'
 import PnlBreakdown from '../ui/PnlBreakdown'
-import type { DayExtreme, ReturnOnDeposit } from '../../types/analytics'
+import type { DayExtreme } from '../../types/analytics'
 import type { FeeSummary } from '../../types/dashboard'
 
 interface AnalyticsKpisProps {
@@ -10,7 +10,6 @@ interface AnalyticsKpisProps {
   /** Before fees. */
   totalReturnAbs: number
   totalReturnAbsNet: number
-  returnOnDeposit: ReturnOnDeposit
   /** True when a symbol / strategy chip is active. */
   filtered: boolean
   avgDailyPnl: number | null
@@ -26,9 +25,8 @@ interface AnalyticsKpisProps {
    * after fees, which the caller passes as `bestDay` / `worstDay`.
    */
   afterFees?: boolean
-  /** Total Return / Return on Deposit percentages after fees (afterFees only). */
+  /** The Total Return % after fees (afterFees only). */
   totalReturnPctNet?: number | null
-  returnOnDepositPctNet?: number | null
 }
 
 const CARD = 'rounded-card p-card border border-border bg-surface flex flex-col gap-2'
@@ -37,8 +35,7 @@ const LABEL =
 const VALUE = 'font-mono text-[27px] font-extrabold tracking-[-0.6px]'
 const SUB = 'text-[11.5px] font-semibold text-muted'
 
-/** The analytics KPI cards: the flippable Total Return / Return on Deposit
- *  card, Avg Daily P&L, Best Day, Worst Day — on the basis the "Profit
+/** The analytics KPI cards: Total Return (the days' % added), Avg Daily P&L, Best Day, Worst Day — on the basis the "Profit
  *  shown" switch picks (`afterFees`, the default), each money
  *  figure showing the other basis on hover — and Exchange Fees, the cost of
  *  running the strategy as a number of its own. */
@@ -46,7 +43,6 @@ export default function AnalyticsKpis({
   totalReturnPct,
   totalReturnAbs,
   totalReturnAbsNet,
-  returnOnDeposit,
   filtered,
   avgDailyPnl,
   avgDailyPnlNet,
@@ -56,7 +52,6 @@ export default function AnalyticsKpis({
   fees,
   afterFees = false,
   totalReturnPctNet = null,
-  returnOnDepositPctNet = null,
 }: AnalyticsKpisProps) {
   const feesSince = fees.trades_without_fee > 0 ? fees.since : null
   const basis = afterFees ? 'after fees' : 'before fees'
@@ -70,16 +65,14 @@ export default function AnalyticsKpis({
       data-aos="fade-up"
       data-aos-delay="200"
     >
-      <ReturnFlipCard
+      <TotalReturnCard
         totalReturnPct={totalReturnPct}
         totalReturnAbs={totalReturnAbs}
         totalReturnAbsNet={totalReturnAbsNet}
-        returnOnDeposit={returnOnDeposit}
         filtered={filtered}
         feesSince={feesSince}
         afterFees={afterFees}
         totalReturnPctNet={totalReturnPctNet}
-        returnOnDepositPctNet={returnOnDepositPctNet}
       />
 
       <div className={CARD}>

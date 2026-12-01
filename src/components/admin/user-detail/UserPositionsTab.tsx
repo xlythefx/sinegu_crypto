@@ -57,7 +57,6 @@ export default function UserPositionsTab({
   const [page, setPage] = useState(1)
   const [closedBy, setClosedBy] = useState<ClosedByFilter>('all')
 
-  const pctBase = summary?.pct_base ?? 0
 
   const active = useMemo(
     () => (data?.positions ?? []).map(toActiveRow),
@@ -69,8 +68,8 @@ export default function UserPositionsTab({
     () =>
       (data?.trades ?? [])
         .filter((t) => matchesClosedBy(t, closedBy))
-        .map((t) => toClosedRow(t, pctBase)),
-    [data, pctBase, closedBy],
+        .map(toClosedRow),
+    [data, closedBy],
   )
   const closedTotal = data?.trades.length ?? 0
   const outsideCount = useMemo(
@@ -96,7 +95,7 @@ export default function UserPositionsTab({
           realized={summary.realized_pnl}
           unrealized={summary.unrealized_pnl}
           total={summary.total_pnl}
-          pctBase={summary.pct_base}
+          realizedPct={summary.returns?.all.pct ?? null}
         />
       )}
 

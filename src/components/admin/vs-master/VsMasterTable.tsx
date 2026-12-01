@@ -18,7 +18,7 @@ const RANK_TONE = ['bg-accent text-on-accent', 'bg-accent-soft text-accent borde
 const COLUMNS: { key: VsSortKey; label: string; right?: boolean; title?: string }[] = [
   { key: 'rank', label: '#' },
   { key: 'name', label: 'Customer' },
-  { key: 'rank', label: 'Return', right: true, title: 'Each day’s P&L after fees over the capital that day started with, added up' },
+  { key: 'rank', label: 'Return', right: true, title: 'Each trade’s profit after fees over the balance it was sized on, added up per day, the days added' },
   { key: 'gap', label: 'vs master', right: true, title: 'Their return minus the master’s, in percentage points' },
   { key: 'pnl', label: 'P&L', right: true, title: 'After fees — hover for before fees' },
   { key: 'trades', label: 'Trades', right: true },

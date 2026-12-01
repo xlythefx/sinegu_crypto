@@ -14,6 +14,33 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'one-return-percent-everywhere',
+    date: '2026-12-01',
+    kind: 'improved',
+    area: 'Performance',
+    title: 'One return % on every screen: each day\'s % added up, in UTC days',
+    summary:
+      'Every return % on the platform is now worked out the same way, so the same account and month show the same number everywhere: the P&L calendar, Performance Analytics, the dashboard, Monthly earnings, Customer profit, Customers vs Master, the P&L card, the home page and the Telegram recaps. Before, the master\'s November read three different ways on three screens.',
+    howItWorks: [
+      'How it is worked out: each closed trade\'s profit after fees, divided by the balance the bot sized that trade on. A day\'s % is its trades added up. A week, a month or a year is its days added up.',
+      'Example: a $20,000 account makes 1% (+$200). On day 10, $8,000 is withdrawn. The next trade makes 1% on the $12,000 left (+$120). The month reads +2.00% everywhere. Before, Monthly earnings said +2.18% (the average balance), the old Total Return card +2.67% (the withdrawal shrank what it divided by) and Telegram +2.01% plus Manila-day differences.',
+      'Taking money out makes later trades smaller in dollars, but never changes a %.',
+      'The one catch, accepted on purpose: in a month with a big deposit or withdrawal the % can point the other way from the dollars. Example: lose 1% on $20,000 (−$200), then make 1% on $12,000 (+$120): the % reads 0.00% and the dollars −$80. The dollars are always shown beside the %, and Monthly earnings explains it when you hover the %.',
+      'Every day is a UTC day now, including the home page and the Telegram recaps. The recaps post at 00:15 UTC (08:15 in Manila) for the whole day that just ended: the daily every day, the weekly on Saturday (Saturday to Friday), the monthly on the 1st (the whole previous month).',
+      'The home page\'s track record was recalculated this way over its whole history, so its total changed. Telegram posts already sent stay as they were.',
+      'Gone, because they were a second way of measuring: the "Return on Deposit" back of the Total Return card, Monthly earnings\' average balance, and the "% of deposits" under the dashboard and Positions figures. The dashboard and Positions now show the closed trades\' return next to Realized P&L; open positions have no closed-trade %, so Unrealized and Total show dollars only. Each closed trade shows what it added to its day\'s %.',
+    ],
+    technical: [
+      'API: App\\Services\\Returns\\ReturnCalculator (days + period) is the only place a return % is computed. Trade % = pnl_net ÷ entry_balance, else its account\'s capitalWalk start that UTC day; a day = Σ trades; several accounts = each account\'s day weighted by its balance that day (idle accounts count); period = Σ days (2 dp per day). UserStatsService::dailyReturns delegates to it (transactions now carry api_key); MonthlyEarnings, MasterComparison, AdminInsights::customerProfit, the platform calendar, PublicStatsController (UTC, cumulative = running sum, total_pnl_pct = Σ, cache key v2; roc / return_on_capital_pct removed), CreativeFacts (Σ, UTC), the dashboard/admin summaries (`returns` {daily, weekly, monthly, all}; pct_base removed), past-position lists (`pct` = the trade\'s day share) and asset performance (`return_pct`) all read it. Analytics: total_return_pct and return_on_deposit removed; daily_pct_filtered via ReturnCalculator $keep. Test: OneReturnTest reads one customer and the master off every screen.',
+      'Engine: reports.py windows end on the day before the firing day, summarize adds (2 dp), the daily no longer sums the channel\'s close lines (published_closes removed), the win card curve is a running sum; schedule REPORT_TIMEZONE=UTC, daily 00:15, weekly sat 00:15, monthly 1 00:15 (mirrored by sync-engine-env). The close message divides by the trade\'s entry_balance.',
+      'Website: the browser never divides — periodReturn only adds the API\'s days (no fallback, no compounded figure); TotalReturnCard replaces ReturnFlipCard; pnlCard and trackRecord add instead of chaining.',
+    ],
+    links: [
+      { label: 'Monthly earnings', href: '/admin/monthly-earnings' },
+      { label: 'Performance Analytics', href: '/dashboard/analytics' },
+    ],
+  },
+  {
     id: 'monthly-earnings-average-balance',
     date: '2026-12-01',
     kind: 'improved',

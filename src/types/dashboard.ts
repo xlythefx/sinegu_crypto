@@ -111,8 +111,6 @@ export interface DashboardSummary {
   total_pnl_gross: number
   fees: FeeSummary
   net_deposits: number
-  /** Base for percentage displays (net deposits, falling back to equity). */
-  pct_base: number
   equity_curve: EquityPoint[]
   metrics: DashboardMetrics
   /** Realized P&L per day, keyed by YYYY-MM-DD (after fees). */
@@ -127,6 +125,9 @@ export interface DashboardSummary {
   /** …after fees, and the fees themselves, same keys. */
   pnl_breakdown_net: PnlBreakdown
   pnl_breakdown_fees: PnlBreakdown
+  /** The % shown beside those dollars: the days' % added per window.
+   *  Optional: an API from before 2026-12-01 does not send it. */
+  returns?: PeriodReturns
 }
 
 /** One point of a per-asset cumulative-P&L curve. */
@@ -151,6 +152,9 @@ export interface AssetPerformanceStats {
   largest_win: number
   largest_loss: number
   max_win_streak: number
+  /** The coin's return %: its trades' shares of their days' % added, so
+   *  the coins add up to the account's. Optional on an older API. */
+  return_pct?: number | null
 }
 
 /** Per-asset metrics row from /dashboard/asset-performance: the plain keys
@@ -257,6 +261,22 @@ export interface TradeStreak {
   base_size?: number | null
 }
 
+/** One window's return %, after / before fees: the days' % ADDED (the API's
+ *  ReturnCalculator — each trade's P&L over the balance it was sized on).
+ *  Null = no day in the window had a balance on record. */
+export interface ReturnPct {
+  pct: number | null
+  pct_gross: number | null
+}
+
+/** Today / the last 7 days / this month / all time. */
+export interface PeriodReturns {
+  daily: ReturnPct
+  weekly: ReturnPct
+  monthly: ReturnPct
+  all: ReturnPct
+}
+
 /** Row from /binance/past-positions (decimals arrive as strings from MySQL). */
 export interface PastPosition {
   id: number
@@ -281,4 +301,8 @@ export interface PastPosition {
   /** Set when a streak step sized this trade's entries; null = normal size.
    *  Optional: an API from before 2026-10-14 does not send it. */
   streak?: TradeStreak | null
+  /** This trade's own %, after / before fees: its P&L over the balance it
+   *  was sized on. Null = no balance on record. */
+  pct?: number | null
+  pct_gross?: number | null
 }

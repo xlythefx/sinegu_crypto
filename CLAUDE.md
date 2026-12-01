@@ -401,6 +401,58 @@ payment is told exactly once. Rules:
   Every "Paid" anywhere carries `PaidViaBadge` (Stripe / Crypto / By hand,
   `lib/paymentKind.ts`).
 
+## One return % everywhere (2026-12-01) — READ BEFORE TOUCHING ANY %
+
+The master's November read +4.7% / the average-balance figure / +1.344% on
+three screens. The user and Dima chose ONE computation for every return %
+on the platform, UTC days only, and accepted its one cost. Where an older
+paragraph below describes another method, this section wins.
+
+- **`App\Services\Returns\ReturnCalculator` is the only place a return %
+  is computed.** Trade % = its P&L after fees ÷ the balance the bot SIZED it
+  on (`entry_balance`), else its own account's `capitalWalk` start that UTC
+  day. Account day % = its trades added. Several accounts in view (a
+  customer on two venues, the master pooled, the platform) = each account's
+  day % weighted by the money it held that day (idle accounts count; a
+  disconnected one stops after `deleted_at`). Period % = the days ADDED
+  (`ReturnCalculator::period`; 2 dp per day; a day with no balance is
+  skipped and counted, never 0%). Nothing compounds, nothing divides by an
+  average or a lifetime base. `UserStatsService::dailyReturns` delegates to
+  it (transactions must carry `api_key`: `UserStatsService::FLOW_COLUMNS`).
+- **Every surface reads it:** the P&L calendar (each trade's `pct` = its
+  `day_share`, so a day's trades add up to its cell), Performance Analytics
+  (Total Return / Period Return; `daily_pct_filtered` via `$keep`), the
+  dashboard + admin user summaries (`returns {daily, weekly, monthly, all}`
+  — `pct_base` is gone), Positions / admin closed-trade lists (`pct` = day
+  share, so the rows add up to the return), Asset Performance
+  (`return_pct`), Monthly earnings, Customer profit, Customers vs Master,
+  the platform calendar, the P&L card, the public track record (home page:
+  `cumulative` = running sum, `total_pnl_pct` = Σ; `roc` /
+  `return_on_capital_pct` removed; history restated by decision), the
+  Telegram recaps + win card, and CreativeFacts. **The browser never
+  divides** (`lib/periodReturn.ts` only adds the API's days).
+- **Removed as second measures:** Analytics `total_return_pct` and the
+  Return on Deposit flip face, Monthly earnings' `avg_balance`, the "% of
+  deposits" chips. Open positions have no closed-trade %, so Unrealized and
+  Total show $ only. A % pooled across separate people (Admin → Trading
+  Positions, `customers_total`) is never shown.
+- **Accepted cost:** with a big deposit/withdrawal mid-month the % can point
+  the other way from the $ (October: +0.95% beside −$124). The $ always sits
+  beside it; Monthly earnings' hover explains it. Do not "fix" this with an
+  average or a compounded figure — that was the three-numbers problem.
+- **UTC days everywhere.** `PublicStatsController::TIMEZONE = 'UTC'` is
+  fixed in code (`TRACK_RECORD_TIMEZONE` now only dates the Creatives weekly
+  plan). Telegram recaps: `REPORT_TIMEZONE=UTC`, daily `00:15`, weekly
+  `sat 00:15` (Sat–Fri), monthly `1 00:15` (previous month); every window
+  ENDS ON THE DAY BEFORE it fires. `published_closes` was removed (the daily
+  reads the API's day); recaps print 2 dp. The close message divides by
+  the trade's `entry_balance` (wallet only for an untagged position).
+  `creatives:weekly-recap` runs Saturdays 00:20 UTC.
+- **Pinned by `tests/Feature/OneReturnTest.php`**: one customer (entry
+  balance, no entry balance, a withdrawal, an idle second venue) and the
+  master read the same % off every screen. A new screen with a % joins it.
+- Tags `pct-mixed-methods` / `pct-one-method` in both repos mark the switch.
+
 ## Customers vs master + strategy filters (2026-11-23)
 
 - **Admin → Customers vs Master** (`/admin/vs-master`, full admins only,
@@ -424,8 +476,10 @@ payment is told exactly once. Rules:
   `App\Services\Admin\MonthlyEarnings`): one row per owner (master,
   sub-master, customers — the `AdminInsights` account lists, real money,
   disconnected included), one column per UTC month, each cell $ after / before
-  fees, fees, trades, `avg_balance` and the month's % = **P&L ÷ the month's
-  AVERAGE BALANCE (2026-12-01, Dima: "the percentage don't make sense")**.
+  fees, fees, trades and the month's % = **its days' % ADDED (since the
+  afternoon of 2026-12-01 — "One return % everywhere" above; the morning's
+  average-balance method below is history)**. Morning of 2026-12-01: P&L ÷
+  the month's AVERAGE BALANCE (Dima: "the percentage don't make sense").
   It was the calendar's daily % added up, which read +0.95% beside −$124
   for the master's October (gains before a deposit, losses after it). The
   average: every UTC day from the first trade or transfer to today (or the
@@ -1233,7 +1287,8 @@ write there (see "Creatives" above).
   `/dashboard/analytics` passes no `capture` and is unchanged.
 - **"P&L card" button on user detail, every staff role** (2026-09-28,
   `components/admin/pnl-card/`, math in `lib/pnlCard.ts`): a shareable PNG
-  for Today / This week / This month / All time — chained return %, a return
+  for Today / This week / This month / All time — the days' % ADDED (chained
+  until 2026-12-01), a return
   curve, win rate, current win streak (all history), W/L, best day. Built
   client-side from the calendar days the page already loads (each day's `pct`
   = P&L over the balance it started with, after fees; UTC days), under the
@@ -2630,7 +2685,10 @@ for the overlay's `position: fixed` and trap it inside.
   swing is divided by a slightly different entry size than the one that opened
   it — the same approximation `stacks_now` carries, and why it is rounded.
 - **Scheduled recaps** (`binance_abcd/reports.py`, 2026-09-07) are the ONE thing
-  the engine posts because a clock ticked rather than because a signal fired:
+  the engine posts because a clock ticked rather than because a signal fired.
+  **SINCE 2026-12-01: UTC days, days ADDED, 00:15 UTC for the day that just
+  ended, no `published_closes` — see "One return % everywhere"; the Manila /
+  chained / sum-of-close-lines bullets below are history.** Until then:
   **daily 23:55, weekly Friday 23:55, monthly last-day 23:55 — Asia/Manila**, to
   the PUBLIC channel (`BINANCE_ABCD_REPORT_*`, mirrored to prod).
   **They are built from `GET /api/public/track-record`, never from a fresh
@@ -3106,6 +3164,8 @@ admin-only (Admin → Trading Positions has a Fee column).
   `git revert` + `migrate:rollback --step=2` (re-estimates `actual` rows, drops
   the receipts table and `fee_source`), then frontend.
 
+_(The %s on these pages: "One return % everywhere" near the top wins over the per-page notes below — pooled views now weight each account by its money, and `pct_base` is gone.)_
+
 **Every customer P&L page leads AFTER exchange fees, with a "Profit shown:
 After fees / Before fees" switch (the user, 2026-11-30: "after fees on
 everything by default, still has flip for before fees").** Until then the
@@ -3343,7 +3403,7 @@ to measure. It previously used dollar P&L divided by an unexplained 10.
 published track record's per-day flow buckets) and `BinancePnlSource` (which
 month a deposit bills in). Both change a number someone has already been shown.
 
-**Landing page track record (live).** The "See every trade, verified" section
+**Landing page track record (live).** _Since 2026-12-01 its days are UTC, its total and cumulative line are the days ADDED and `roc` is gone — see "One return % everywhere"; the walk / chained / `roc` bullets below are history._ The "See every trade, verified" section
 (`components/landing/Performance.tsx` + `TrackRecordChart.tsx`, math in
 `lib/trackRecord.ts`) is wired to `GET /api/public/track-record` — the FIRST and
 only unauthenticated data endpoint (`PublicStatsController`, 5-minute server-side

@@ -18,15 +18,13 @@ export interface EarningsMoney {
 }
 
 export interface EarningsCell extends EarningsMoney {
-  /**
-   * The account's average balance over the month: every day from its first
-   * trade or transfer on (up to today), each day's opening balance, days with
-   * nothing in the account left out. Null when no day held money.
-   */
-  avg_balance: number | null
-  /** P&L ÷ avg_balance, after / before fees; null with no average. */
+  /** The month's days' % ADDED, after / before fees — the same figure the
+   *  P&L calendar and Performance Analytics show (2026-12-01). Null when no
+   *  day had a balance on record. */
   pct: number | null
   pct_gross: number | null
+  /** Days left out of the % for having no balance on record (never 0%). */
+  unmeasured_days?: number
 }
 
 export interface EarningsRow {
@@ -38,10 +36,7 @@ export interface EarningsRow {
   connected: boolean
   /** Keyed 'YYYY-MM'; a month they closed nothing in is absent. */
   months: Record<string, EarningsCell>
-  /**
-   * Since the start: dollars summed; the % is the total P&L over the average
-   * balance across the whole period (not the months' % added up).
-   */
+  /** Since the start: dollars summed, and every day's % added. */
   total: EarningsCell
 }
 

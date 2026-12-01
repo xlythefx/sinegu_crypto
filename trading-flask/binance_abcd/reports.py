@@ -22,7 +22,7 @@ reasons:
    publishing neither.
 
 So this module never touches Binance and never touches the DB. It slices that
-endpoint's daily series to a window, chains the days in it, and hands a plain
+endpoint's daily series to a window, adds the days in it, and hands a plain
 dict to :func:`binance_abcd.notify.notify_report`, which owns every decision
 about what the public channel is allowed to say.
 
@@ -34,30 +34,26 @@ master has no real account on answers ``available: false`` and posts nothing
 — a "No trades closed" for a venue nobody trades would be noise. State is
 kept per (kind, exchange), so one venue's failed fetch retries alone.
 
-**The DAILY recap's figures are the sum of the closes it recaps** (2026-09-28,
-:func:`with_published_closes`): return, trade count and asset ranking come
-from the PnL lines the channel posted that day (``published_closes``), so a
-reader adding up the channel gets the recap's number. The track record is the
-fallback for a day with no recorded close, and still the whole source of the
-weekly and monthly recaps.
+**One return % everywhere (2026-12-01).** A day's % is the API's
+(``ReturnCalculator``: each close's P&L over the balance the bot sized it on,
+added per UTC day), and a period's % is its days ADDED — the figure the P&L
+calendar, Performance Analytics and Admin → Monthly earnings show for the same
+days. Until then the recaps used Manila days, compounded, and the daily summed
+the channel's own PnL lines (``published_closes``, removed): the master's
+November read +1.344% here against other figures on the site.
 
 Two details worth keeping:
 
-* **Windows are calendar days in the SERIES' timezone, ending TODAY.** The
-  endpoint buckets its days in a configured reporting zone (Asia/Manila on
-  prod) and says which in ``payload["timezone"]``; the window is cut in that
-  same calendar, so "16 Sep" in the channel is the same set of trades as
-  "16 Sep" on the landing page. The daily is the local day the schedule fires
-  in — a recap at 23:30 is "today", which is what the audience asked for —
-  the weekly is the seven days ending today, the monthly runs from the 1st.
-  The trade-off is stated, not hidden: a close AFTER the firing time lands on
-  the site and in the weekly/monthly, but no daily ever names it. Fire as late
-  in the day as the past-positions backfill (~3 min) and the endpoint's 5-min
-  cache allow; ``23:55`` is about the latest that is still honest.
-* **The period return is CHAINED, not summed** — identical to how the endpoint
-  computes its own total. It is therefore a time-weighted return: a deposit
-  landing mid-week cannot inflate it, because each day's return was already
-  measured against that day's own capital.
+* **Windows are UTC days, and every window ENDS ON THE DAY THAT JUST ENDED.**
+  The endpoint says which calendar its days are in (``payload["timezone"]``,
+  "UTC") and the window is cut in it, so "16 Sep" in the channel is the same
+  set of trades as "16 Sep" on the site. The recaps fire just after midnight
+  UTC (00:15, 08:15 Manila): the daily is the whole day before, the weekly
+  the seven days ending on it (Saturday's firing = Sat–Fri), the monthly the
+  calendar month containing it (the 1st's firing = the previous month). A
+  close late in the day is therefore always in its day's recap.
+* **A withdrawal never moves a published %** — each close was already measured
+  on the balance it was sized on.
 """
 
 from __future__ import annotations
@@ -70,7 +66,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Any, Optional
 
-from binance_abcd import discord_notify, exchanges, hooks, notify, published_closes, win_card
+from binance_abcd import discord_notify, exchanges, hooks, notify, win_card
 from binance_abcd.http_client import get_session
 
 log = logging.getLogger(__name__)
@@ -239,13 +235,13 @@ def period_window(schedule: Schedule, fire: datetime, tzinfo=timezone.utc) -> tu
     """The inclusive date range a firing covers, as ISO strings, in the
     calendar the series is bucketed in (`tzinfo`, from :func:`series_timezone`).
 
-    Every window ends on the day the schedule fires in — TODAY, locally. The
-    daily is that one day; the weekly is the seven days ending on it; the
-    monthly runs from the 1st to it, so ``monthly last`` covers the whole
-    calendar month and reads "1 - 30 Sep". A ``monthly <1-28>`` schedule is
-    therefore month-to-date, not the previous month.
+    Every window ends on the day BEFORE the one the schedule fires in — the
+    day that just ended (2026-12-01: the recaps fire at 00:15 UTC). The daily
+    is that one day; the weekly is the seven days ending on it; the monthly
+    runs from the 1st of its month to it, so ``monthly 1`` covers the whole
+    previous month and reads "1 - 30 Nov".
     """
-    end = fire.astimezone(tzinfo).date()
+    end = fire.astimezone(tzinfo).date() - timedelta(days=1)
     if schedule.kind == "daily":
         start = end
     elif schedule.kind == "weekly":
@@ -266,8 +262,8 @@ def summarize(series: list, start: str, end: str) -> dict:
     """Roll the track record's daily points up over [start, end] (ISO dates,
     which compare correctly as strings).
 
-    `return_pct` chains the days rather than adding them, matching the endpoint's
-    own total exactly — see the module docstring. It is None, not 0, when the
+    `return_pct` is the days ADDED — the endpoint's own total and every
+    screen's period % (see the module docstring). It is None, not 0, when the
     window holds no priced day: "no trades closed" and "closed flat" are
     different statements and the channel should not conflate them.
     """
@@ -277,7 +273,6 @@ def summarize(series: list, start: str, end: str) -> dict:
     )
     window = [p for p in points if start <= str(p["date"]) <= end]
 
-    growth = 1.0
     percents: list[float] = []
     trades = 0
     for point in window:
@@ -285,17 +280,13 @@ def summarize(series: list, start: str, end: str) -> dict:
         if percent is None:
             continue
         percents.append(percent)
-        # Floored at 0 for the same reason the endpoint floors it: a day that
-        # loses more than the whole account must not compound into a negative
-        # factor and flip the sign of everything after it.
-        growth *= max(0.0, 1 + percent / 100)
         count = _as_float(point.get("trades"))
         trades += int(count) if count else 0
 
     return {
         "start": start,
         "end": end,
-        "return_pct": (growth - 1) * 100 if percents else None,
+        "return_pct": round(sum(percents), 2) if percents else None,
         "trading_days": len(percents),
         "winning_days": sum(1 for p in percents if p > 0),
         "losing_days": sum(1 for p in percents if p < 0),
@@ -309,13 +300,10 @@ def summarize(series: list, start: str, end: str) -> dict:
 def rank_assets(window: list) -> list[dict]:
     """The window's symbols ranked by their share of its return, best first.
 
-    Every series point carries `assets`: each symbol's realized P&L over the
-    SAME capital the day's own `pct` is measured on, so within one day the
-    shares add up to the day's return exactly. Across several days they are
-    SUMMED here, not chained — a symbol has no capital of its own to compound —
-    so on a multi-day window the ranking is an attribution that does not
-    reconcile to the chained period return. That is why ``notify_report``
-    publishes it on the daily recap only.
+    Every series point carries `assets`: each symbol's share of the day's %,
+    so within one day the shares add up to the day's return, and since the
+    period return is the days added, across days too. ``notify_report`` still
+    publishes the ranking on the daily recap only (owner's layout).
 
     Empty, never None, on a payload predating the field: an engine newer than
     the API posts the recap without the ranking rather than not at all.
@@ -336,53 +324,20 @@ def rank_assets(window: list) -> list[dict]:
     return sorted(by_symbol.values(), key=lambda a: (-a["pct"], a["symbol"]))
 
 
-def with_published_closes(summary: dict, exchange: str, tzinfo) -> dict:
-    """The DAILY summary restated as the sum of the PnL lines the channel
-    posted that day (`published_closes`), so the recap adds up to the closes
-    above it to the thousandth. Return, trades and the asset ranking all come
-    from those lines together — a ranking from one source under a return from
-    another would not add up either.
-
-    Falls back to the track record untouched when no close was recorded for
-    the day (a day before this ledger existed, or an out/ that was wiped): a
-    recap from the website's series beats no recap."""
-    try:
-        day = date.fromisoformat(str(summary.get("end")))
-    except ValueError:
-        return summary
-    published = published_closes.day_summary(exchange, day, tzinfo)
-    if published is None:
-        return summary
-    pct = published["return_pct"]
-    return {
-        **summary,
-        "return_pct": pct,
-        "trading_days": 1,
-        "winning_days": 1 if pct > 0 else 0,
-        "losing_days": 1 if pct < 0 else 0,
-        "trades": published["trades"],
-        "best_pct": pct,
-        "worst_pct": pct,
-        "assets": published["assets"],
-    }
-
-
 def daily_or_period_summary(schedule: "Schedule", fire: datetime, payload: dict, exchange: str) -> dict:
-    """The summary one recap posts: the track record's window, and for the
-    daily, the published closes on top (:func:`with_published_closes`)."""
+    """The summary one recap posts: the track record's window, its days added
+    — the same day figures the site shows (the daily included: it no longer
+    sums the channel's own PnL lines, 2026-12-01)."""
     tzinfo = series_timezone(payload)
     start, end = period_window(schedule, fire, tzinfo)
-    summary = summarize(payload.get("series") or [], start, end)
-    if schedule.kind == "daily":
-        summary = with_published_closes(summary, exchange, tzinfo)
-    return summary
+    return summarize(payload.get("series") or [], start, end)
 
 
 def build_win_card(series: list, summary: dict, venue: str) -> "win_card.WinCard":
     """The daily win card's figures, out of the SAME public series the recap
     was built from — so the card cannot say anything the recap could not.
 
-    * the curve is the month to date, chained day by day from 0 (one point per
+    * the curve is the month to date, the days ADDED from 0 (one point per
       trading day), so it ends on the month-to-date tile;
     * the green streak counts consecutive trading days in profit ending on
       the recap's day — days with no trade are not in the series, so a quiet
@@ -395,15 +350,15 @@ def build_win_card(series: list, summary: dict, venue: str) -> "win_card.WinCard
         (p for p in series if isinstance(p, dict) and p.get("date") and str(p["date"]) <= end),
         key=lambda p: str(p["date"]),
     )
-    curve, growth = [0.0], 1.0
+    curve, total = [0.0], 0.0
     for point in points:
         if str(point["date"]) < end[:8] + "01":
             continue
         pct = _as_float(point.get("pct"))
         if pct is None:
             continue
-        growth *= max(0.0, 1 + pct / 100)
-        curve.append((growth - 1) * 100)
+        total += pct
+        curve.append(round(total, 2))
 
     streak = 0
     for point in reversed(points):
@@ -670,7 +625,8 @@ class PreviewUnavailable(ValueError):
 
 def preview(kind: str, now: Optional[datetime] = None, on: Optional[date] = None) -> list[str]:
     """Build the `kind` recap for the window that would apply if it fired
-    right now — or at its scheduled time on the day `on` — and send it to the
+    right now — or the one ENDING on the day `on` (it fires the day after) —
+    and send it to the
     ADMIN chat with a test banner, one per enabled exchange with a published
     record. Nothing reaches the public channel and the state file is
     untouched, so the real scheduled post is unaffected. Returns the rendered
@@ -694,7 +650,7 @@ def preview(kind: str, now: Optional[datetime] = None, on: Optional[date] = None
         )
     tzinfo = ZoneInfo(hooks.REPORT_TIMEZONE)
     if on is not None:
-        now = _at(schedule, on, tzinfo)
+        now = _at(schedule, on + timedelta(days=1), tzinfo)
     now = now or datetime.now(tzinfo)
 
     rendered: list[str] = []
@@ -719,8 +675,9 @@ def preview_win_card(on: Optional[date] = None) -> list[str]:
     from zoneinfo import ZoneInfo
 
     tzinfo = ZoneInfo(hooks.REPORT_TIMEZONE)
-    schedule = Schedule("daily", 23, 55)
-    now = _at(schedule, on, tzinfo) if on else datetime.now(tzinfo)
+    schedule = Schedule("daily", 0, 15)
+    # The card for the day `on` (default: yesterday) fires the day after it.
+    now = _at(schedule, on + timedelta(days=1), tzinfo) if on else datetime.now(tzinfo)
     written: list[str] = []
     for exchange in exchanges.enabled():
         payload = fetch_track_record(exchange)

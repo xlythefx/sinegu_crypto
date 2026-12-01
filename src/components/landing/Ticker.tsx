@@ -126,19 +126,19 @@ export default function Ticker({ stats = null, series = [] }: TickerProps) {
     items.push({
       label: `${TRAILING_DAYS}D RETURN`,
       value: fmtSignedPct(trailing, 2),
-      delta: 'compounded',
+      delta: 'days added',
       tone: signTone(trailing),
     })
   }
 
-  if (stats?.return_on_capital_pct != null) {
+  if (stats) {
     items.push({
       // Scope-free by design: the section below names no pair either (owner's
       // call, 2026-09-23), and this figure is that section's headline card.
-      label: 'STRATEGY ROC',
-      value: fmtSignedPct(stats.return_on_capital_pct, 2),
+      label: 'TOTAL RETURN',
+      value: fmtSignedPct(stats.total_pnl_pct, 2),
       delta: null,
-      tone: signTone(stats.return_on_capital_pct),
+      tone: signTone(stats.total_pnl_pct),
     })
   }
 

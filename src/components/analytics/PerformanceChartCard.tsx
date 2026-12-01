@@ -1049,8 +1049,8 @@ export default function PerformanceChartCard({
                 </PnlBreakdown>
               </div>
             </div>
-            {/* The whole tile is the button into the breakdown: added vs
-                compounded, and the day list both come from. */}
+            {/* The whole tile is the button into the breakdown: the days'
+                % added, and the day list it comes from. */}
             <button
               type="button"
               onClick={() => setReturnOpen(true)}

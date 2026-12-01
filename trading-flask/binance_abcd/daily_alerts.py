@@ -6,8 +6,8 @@ every LTC signal — main feed and test feed, several a day — posted the same
 all; the rest are refused without a message. Only the Telegram message is held
 back: every refused signal still writes its Signal Log row.
 
-The day is the REPORT_TIMEZONE calendar day (Asia/Manila — the team's day, the
-one the recaps use). State is a small JSON file in ``out/`` so a restart (every
+The day is the REPORT_TIMEZONE calendar day (UTC since 2026-12-01 — the day
+every screen and recap uses). State is a small JSON file in ``out/`` so a restart (every
 engine deploy is one) does not repeat today's message. Nothing here raises: an
 unreadable or unwritable file means "not sent yet", because one message too
 many is better than a silent one.
@@ -33,7 +33,7 @@ _lock = threading.Lock()
 
 
 def today() -> str:
-    """Today's date in the team's timezone, as YYYY-MM-DD."""
+    """Today's date in the recaps' timezone (UTC), as YYYY-MM-DD."""
     try:
         from zoneinfo import ZoneInfo
 

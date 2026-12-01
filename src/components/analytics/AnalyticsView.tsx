@@ -86,7 +86,6 @@ function netExtremes(gross: Record<string, number>, net: Record<string, number>)
   return { best, worst }
 }
 
-const pct2 = (n: number) => Math.round(n * 100) / 100
 
 /**
  * The whole Performance Analytics page body (filters + every card), shared by
@@ -191,13 +190,11 @@ export default function AnalyticsView({
   const refreshing = loading && !!data
 
   const extremes = afterFees && data ? netExtremes(data.daily_pnl, data.daily_pnl_net) : null
-  // Total Return (2026-11-30): each day's P&L over the balance that day
-  // started with, added up — the Date Range tile's Period Return over the
-  // days in view, so the card, the tile, the calendar and "Customer profit"
-  // show one number. Deposits land before a day's trades, withdrawals after;
-  // neither is profit. Closed trades only, so the dollar line beside it is
-  // realized P&L. The API's `total_return_pct` (P&L over deposits −
-  // withdrawals ever) is no longer shown: a withdrawal inflated it.
+  // Total Return: the API's daily % (ReturnCalculator — each trade's P&L
+  // over the balance it was sized on) added over the days in view — the Date
+  // Range tile's Period Return, so the card, the tile, the calendar and every
+  // admin screen show one number (one computation, 2026-12-01). Closed trades
+  // only, so the dollar line beside it is realized P&L.
   // Not memoised: this sits below the 401 early return (a hook may not), and
   // it is one pass over the days in view.
   const totalReturn = data
@@ -212,12 +209,6 @@ export default function AnalyticsView({
     : null
   const totalReturnPct = totalReturn?.addedGross ?? null
   const totalReturnPctNet = totalReturn?.added ?? null
-  // Return on Deposit's after-fees twin, on the API's own denominator (money
-  // deposited), so it differs from the before-fees one only by the fees.
-  const returnOnDepositPctNet =
-    data && data.return_on_deposit.deposits > 0
-      ? pct2((data.return_on_deposit.realized_net / data.return_on_deposit.deposits) * 100)
-      : null
   // Win / loss figures and risk ratios on the basis in view (an older API
   // sends before fees only).
   const quality = data ? (afterFees ? (data.quality_net ?? data.quality) : data.quality) : null
@@ -307,7 +298,6 @@ export default function AnalyticsView({
                 totalReturnPct={totalReturnPct}
                 totalReturnAbs={data.total_realized}
                 totalReturnAbsNet={data.total_realized_net}
-                returnOnDeposit={data.return_on_deposit}
                 filtered={data.filters.filtered}
                 avgDailyPnl={data.avg_daily_pnl}
                 avgDailyPnlNet={data.avg_daily_pnl_net}
@@ -317,7 +307,6 @@ export default function AnalyticsView({
                 fees={data.fees}
                 afterFees={afterFees}
                 totalReturnPctNet={totalReturnPctNet}
-                returnOnDepositPctNet={returnOnDepositPctNet}
               />,
             )}
           </Dimmable>

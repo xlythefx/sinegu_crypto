@@ -1,7 +1,7 @@
 import { basisLabel, type FeeBasis } from './feeBasis'
 import { XS, colName, type XlsxCell, type XlsxSheet } from './xlsx'
 import type { CsvValue } from './csv'
-import { fmtMoney, fmtSignedMoney, fmtSignedPct } from './format'
+import { fmtSignedMoney, fmtSignedPct } from './format'
 import type {
   EarningsCell,
   EarningsMoney,
@@ -35,13 +35,18 @@ export function moneyOnBasis(m: EarningsMoney, basis: FeeBasis): number {
 }
 
 /**
- * "−$124.39 ÷ $17,040.12 average balance = −0.73%" — the cell's % worked out
- * from the two numbers beside it, so anyone can check it.
+ * The hover on a cell's %: what it is, and why it can point the other way
+ * from the dollars (2026-12-01: the days' % added, one computation everywhere).
  */
 export function pctWorking(cell: EarningsCell, basis: FeeBasis): string | null {
   const v = cellOnBasis(cell, basis)
-  if (cell.avg_balance === null || v.pct === null) return null
-  return `${fmtSignedMoney(v.pnl)} ÷ ${fmtMoney(cell.avg_balance)} average balance = ${fmtSignedPct(v.pct, 2)}`
+  if (v.pct === null) return null
+  const sign =
+    v.pct !== 0 && v.pnl !== 0 && Math.sign(v.pct) !== Math.sign(v.pnl)
+      ? ` It points the other way from ${fmtSignedMoney(v.pnl)} because money was added or taken out during the month: the days with the bigger balance moved the dollars more.`
+      : ''
+  const missing = cell.unmeasured_days ? ` ${cell.unmeasured_days} day(s) with no balance on record are left out.` : ''
+  return `${fmtSignedPct(v.pct, 2)} = each day's % added (each trade's profit over the balance it was sized on), the same figure as the P&L calendar.${sign}${missing}`
 }
 
 export type EarningsShow = 'all' | 'customers' | 'house'
@@ -124,25 +129,6 @@ export function earningsWorkbook(
     merges,
   }
 
-  const balances: XlsxSheet = {
-    name: 'Average balance',
-    rows: [
-      [{ v: 'Average balance per month — what each Return % is measured on', s: XS.bold }],
-      [],
-      [{ v: 'User', s: XS.header }, ...months.map((m) => ({ v: monthLabel(m), s: XS.header })), { v: 'Since start', s: XS.header }],
-      ...rows.map((r) => [
-        { v: r.name, s: XS.bold },
-        ...months.map((m) => {
-          const b = r.months[m]?.avg_balance
-          return b === undefined || b === null ? { v: '—' } : { v: b, s: XS.money }
-        }),
-        r.total.avg_balance === null ? { v: '—' } : { v: r.total.avg_balance, s: XS.money },
-      ]),
-    ],
-    widths: [30, ...Array(months.length + 1).fill(14)],
-    freeze: { rows: 3, cols: 1 },
-  }
-
   const trades: XlsxSheet = {
     name: 'Trades',
     rows: [
@@ -164,17 +150,16 @@ export function earningsWorkbook(
     rows: [
       [{ v: 'How to read this', s: XS.bold }],
       [{ v: `Profit $ — the profit from trades closed that month, ${label}.`, s: XS.note }],
-      [{ v: 'Return % — the month’s profit divided by the account’s average balance that month (sheet “Average balance”). The average counts every day from the account’s first trade or transfer, each day’s opening balance, and leaves out days with nothing in the account. So the % always points the same way as the $, and you can check it: Profit $ ÷ average balance.', s: XS.note }],
-      [{ v: 'Deposits and withdrawals are never profit or loss: they change the average balance, not the profit.', s: XS.note }],
-      [{ v: 'Total — the profit since the start over the average balance since the start (not the months’ % added up).', s: XS.note }],
-      [{ v: 'The P&L calendar shows a different, daily %: each day measured on the money in the account that day. It can differ from this table in a month when a lot of money was added or withdrawn.', s: XS.note }],
+      [{ v: 'Return % — each trade’s profit over the balance it was sized on, added up per day (UTC), and the month’s days added. The same figure as the P&L calendar, Performance Analytics and the Telegram recaps.', s: XS.note }],
+      [{ v: 'Deposits and withdrawals are never profit or loss, and never move a %: money taken out makes later trades smaller in dollars, not in %. In a month with a big deposit or withdrawal the % can point the other way from the $.', s: XS.note }],
+      [{ v: 'Total — every day since the start, added.', s: XS.note }],
       [{ v: 'Trades closed before 11 Sep 2026 have no exchange fee on record, so before and after fees are the same for them.', s: XS.note }],
       [{ v: 'Real-money accounts only; disconnected accounts included. The customers’ total row is dollars only — a % pooled across separate customers would measure nobody.', s: XS.note }],
     ],
     widths: [120],
   }
 
-  return [earnings, balances, trades, notes]
+  return [earnings, trades, notes]
 }
 
 /**
@@ -185,7 +170,7 @@ export function earningsWorkbook(
 export function earningsCsv(data: MonthlyEarningsData, rows: EarningsRow[]): CsvValue[][] {
   const out: CsvValue[][] = [[
     'User', 'Role', 'Exchanges', 'Status', 'Month',
-    'Profit after fees ($)', 'Profit before fees ($)', 'Exchange fees ($)', 'Average balance ($)',
+    'Profit after fees ($)', 'Profit before fees ($)', 'Exchange fees ($)',
     'Return after fees (%)', 'Return before fees (%)', 'Trades',
   ]]
   for (const r of rows) {
@@ -194,7 +179,7 @@ export function earningsCsv(data: MonthlyEarningsData, rows: EarningsRow[]): Csv
       r.connected ? 'Connected' : 'Disconnected',
     ]
     const line = (month: string, c: EarningsCell): CsvValue[] => [
-      ...who, month, c.pnl, c.pnl_gross, c.fees, c.avg_balance, c.pct, c.pct_gross, c.trades,
+      ...who, month, c.pnl, c.pnl_gross, c.fees, c.pct, c.pct_gross, c.trades,
     ]
     for (const m of data.months) {
       const c = r.months[m]

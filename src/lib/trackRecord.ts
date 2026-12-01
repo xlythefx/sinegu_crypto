@@ -67,25 +67,16 @@ export function recordScopeNote(series: TrackRecordPoint[], excluded: readonly s
 }
 
 /**
- * The three views and the basis each one is measured on — printed under the
- * chart, because the views deliberately do NOT share a denominator:
+ * The three views share ONE basis since 2026-12-01 — the one every % on the
+ * platform uses: each trade's profit over the balance it was sized on, added
+ * per UTC day; the cumulative line and the monthly bars are those days ADDED.
+ * So a day reads the same here, on the dashboard's calendar and in the
+ * Telegram recap, and the curve ends on the Total Return card above it.
  *
- *  - Cumulative draws `roc`, realized P&L to date over ALL capital invested.
- *    That is the dashboard's equity curve expressed as a percentage (the
- *    dollar curve divided by one constant), so the two rise and fall
- *    together, and it ends on the Return on Capital card above the chart.
- *  - Daily and monthly stay on the capital the account HELD at the time (the
- *    compounded, time-weighted basis) because those are the figures the
- *    Telegram recaps post — the site and the channel must show one number
- *    for the same day.
- *
- * The compounded cumulative (`cumulative` / `total_pnl_pct`) is still
- * published, just no longer drawn: on this account most of the capital
- * arrived after the losing early months, so chaining measured those losses
- * against ~1k and every later gain against ~6k, and the curve fell to −17%
- * while the dashboard's equity climbed. Naming the basis on each view is
- * what keeps a −13% day on the daily view and a −2% dip on the cumulative
- * view from reading as a contradiction.
+ * Until then the views did not share a denominator (cumulative drew `roc`,
+ * P&L over all capital invested; daily and monthly were compounded on Manila
+ * days), and each needed a caption to keep them from reading as a
+ * contradiction.
  */
 /**
  * How each view is DRAWN, and why the two are not interchangeable:
@@ -108,23 +99,22 @@ export const CHART_MODES: { id: ChartMode; label: string; note: string }[] = [
   {
     id: 'cumulative',
     label: 'Cumulative P&L',
-    note: 'Realized P&L to date as a share of all capital invested — the same basis as Return on Capital above.',
+    note: "Every trading day's return added up — it ends on Total Return above.",
   },
   {
     id: 'daily',
     label: 'Daily P&L',
-    note: "Each trading day's return on the capital the account held that day.",
+    note: "Each trade's profit over the balance it was sized on, added up per day (UTC).",
   },
   {
     id: 'monthly',
     label: 'Monthly P&L',
-    note: "Each month's trading days compounded.",
+    note: "Each month's trading days added up.",
   },
 ]
 
-/** The cumulative view's value for a point; an older payload has no `roc`. */
-const cumulativeOf = (point: TrackRecordPoint): number =>
-  point.roc ?? point.cumulative
+/** The cumulative view's value for a point: the days added so far. */
+const cumulativeOf = (point: TrackRecordPoint): number => point.cumulative
 
 /**
  * SVG viewBox geometry. The plot is inset by `X0` on the left (room for the
@@ -173,9 +163,8 @@ export interface PlainStat {
 
 /**
  * The same record in words a first-time visitor reads without a glossary —
- * "58 of 90 days", "$100 made $12.34" — for the landing page's Binance strip.
- * The "$100" is a hypothetical stake scaling return on capital, not an amount
- * anyone holds, so the `/public/*` no-money rule is kept. Empty until the
+ * "58 of 90 days", "+12.34%" — for the landing page's Binance strip.
+ * Percentages and counts only (the `/public/*` no-money rule). Empty until the
  * record has a trading day to describe.
  */
 export function plainStats(stats: TrackRecordStats | null): PlainStat[] {
@@ -186,13 +175,10 @@ export function plainStats(stats: TrackRecordStats | null): PlainStat[] {
       text: 'trading days ended in profit',
     },
   ]
-  const roc = stats.return_on_capital_pct
-  if (roc != null) {
-    out.push({
-      value: `$100 → $${(100 + roc).toFixed(2)}`,
-      text: 'what every $100 invested has become so far',
-    })
-  }
+  out.push({
+    value: `${stats.total_pnl_pct >= 0 ? '+' : '−'}${Math.abs(stats.total_pnl_pct).toFixed(2)}%`,
+    text: "every trading day's return, added up",
+  })
   out.push({
     value: stats.trades.toLocaleString('en-US'),
     text: `trades closed since ${fmtMonthYear(stats.first_trade_at)}`,
@@ -219,14 +205,12 @@ const fmtMonthYear = (date: string): string => {
 export function statCards(stats: TrackRecordStats | null): StatCard[] {
   return [
     {
-      // Return on capital invested — the figure the cumulative view builds to,
-      // so the card and the curve's endpoint are one number. The hint names
-      // the base because the daily/monthly views are measured on a different
-      // one (see CHART_MODES).
-      label: 'Return on Capital',
-      value: pct(stats?.return_on_capital_pct, 2),
-      tone: toneOf(stats?.return_on_capital_pct),
-      hint: 'On capital invested',
+      // Every trading day's % added — where the cumulative curve ends, and
+      // the figure the calendar and the recaps add up the same way.
+      label: 'Total Return',
+      value: pct(stats?.total_pnl_pct, 2),
+      tone: toneOf(stats?.total_pnl_pct),
+      hint: 'Daily returns added',
     },
     {
       label: 'Win Rate',
@@ -262,19 +246,13 @@ export function statCards(stats: TrackRecordStats | null): StatCard[] {
 }
 
 /**
- * The record's return over the last `days` CALENDAR days, chained.
- *
- * Chained, not summed, for the same reason the headline total is: each day's
- * `pct` is measured on the capital that day started with, so multiplying the
- * daily factors is the only way the window means "what the capital did". A sum
- * would read high on a winning streak and could not be checked against a
- * balance.
+ * The record's return over the last `days` CALENDAR days: the days ADDED,
+ * like the headline total and every % on the platform (2026-12-01).
  *
  * The window is anchored on the LAST day in the series, not on today: the
- * series buckets its days in Asia/Manila while the reader's clock is anywhere,
- * and anchoring on the reader would quietly clip a day off the window at some
- * longitudes. So this is "the 30 days ending on the most recent trading day",
- * which is exactly what the figure covers.
+ * reader's clock can be anywhere, and anchoring on it would quietly clip a
+ * day off the window at some longitudes. So this is "the 30 days ending on
+ * the most recent trading day", which is exactly what the figure covers.
  *
  * Null when there is nothing to measure — never 0, which would read as a flat
  * month rather than an empty record.
@@ -293,9 +271,7 @@ export function trailingReturnPct(
   const window = series.filter((point) => point.date.slice(0, 10) >= from)
   if (window.length === 0) return null
 
-  const factor = window.reduce((acc, point) => acc * (1 + point.pct / 100), 1)
-
-  return (factor - 1) * 100
+  return Math.round(window.reduce((acc, point) => acc + point.pct, 0) * 100) / 100
 }
 
 /** One plotted period plus what the hover readout shows for it. */
@@ -353,22 +329,22 @@ interface PeriodPoint {
 }
 
 /**
- * Chain each month's daily percentages into one return per month — compounded,
- * not summed, so a month reads the same way the total does and the twelve
- * months of a year multiply back out to that year.
+ * Each month's daily percentages ADDED into one return per month — the
+ * month's figure in Admin → Monthly earnings and the monthly Telegram recap,
+ * and the months of a year add back up to that year.
  */
 function toMonthly(series: TrackRecordPoint[]): PeriodPoint[] {
-  const months = new Map<string, { growth: number; trades: number }>()
+  const months = new Map<string, { sum: number; trades: number }>()
   for (const point of series) {
     const key = point.date.slice(0, 7)
-    const month = months.get(key) ?? { growth: 1, trades: 0 }
-    month.growth *= Math.max(0, 1 + point.pct / 100)
+    const month = months.get(key) ?? { sum: 0, trades: 0 }
+    month.sum += point.pct
     month.trades += point.trades
     months.set(key, month)
   }
-  return [...months.entries()].map(([month, { growth, trades }]) => ({
+  return [...months.entries()].map(([month, { sum, trades }]) => ({
     date: month,
-    value: (growth - 1) * 100,
+    value: Math.round(sum * 100) / 100,
     trades,
   }))
 }

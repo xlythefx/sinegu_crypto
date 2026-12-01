@@ -1,5 +1,5 @@
 import { displaySymbol } from '../../lib/chart'
-import { fmtMoney, fmtPctOf, fmtSignedMoney } from '../../lib/format'
+import { fmtMoney, fmtPctOf, fmtSignedMoney, fmtSignedPct } from '../../lib/format'
 import type { AssetPerformanceRow } from '../../types/dashboard'
 import AssetEquityChart from './AssetEquityChart'
 import { useFeeBasis } from '../../context/FeeBasisContext'
@@ -127,7 +127,10 @@ export default function AssetPerformanceCard({
         <MetricTile
           label={`Total P&L · ${label}`}
           value={fmtSignedMoney(asset.total_pnl)}
-          sub={balance > 0 ? fmtPctOf(asset.total_pnl, balance, 2) : undefined}
+          // The coin's return: its trades' shares of their days' % added, so
+          // the coins add up to the account's Total Return (2026-12-01; it was
+          // P&L over today's balance).
+          sub={asset.return_pct == null ? undefined : `${fmtSignedPct(asset.return_pct, 2)} return`}
           tone={asset.total_pnl >= 0 ? 'pos' : 'neg'}
         />
         <MetricTile label="Avg win" value={fmtMoney(asset.avg_win)} tone="pos" />

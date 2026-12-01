@@ -92,10 +92,12 @@ export default function ClosedPositionsTable({
                       <span className={`text-[13px] font-bold font-mono ${tone}`}>
                         {positive ? '+' : '−'}${Math.abs(t.pnl).toFixed(2)}
                       </span>
-                      <span className={`text-[11px] font-semibold font-mono ${tone}`}>
-                        {positive ? '+' : '−'}
-                        {Math.abs(t.pnlPct).toFixed(2)}%
-                      </span>
+                      {t.pnlPct !== null && (
+                        <span className={`text-[11px] font-semibold font-mono ${tone}`}>
+                          {t.pnlPct < 0 ? '−' : '+'}
+                          {Math.abs(t.pnlPct).toFixed(2)}%
+                        </span>
+                      )}
                       <FeeLine fee={t.fee} source={t.feeSource} />
                     </div>
                   </td>

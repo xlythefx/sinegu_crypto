@@ -8,8 +8,7 @@ No network — the track record, the session and the pool are all stand-ins.
 from __future__ import annotations
 
 import json
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import datetime, timezone
 
 import pytest
 
@@ -17,12 +16,12 @@ from binance_abcd import discord_notify, hooks, notify, reports, win_card
 
 from tests.test_reports import SERIES
 
-MANILA = ZoneInfo("Asia/Manila")
+UTC = timezone.utc
 WINS = "https://discord.com/api/webhooks/1550420000000000000/WINS-SECRET-token"
 
 
 def _now(text: str) -> datetime:
-    return datetime.fromisoformat(text).replace(tzinfo=MANILA)
+    return datetime.fromisoformat(text).replace(tzinfo=UTC)
 
 
 def _day(end: str) -> dict:
@@ -37,9 +36,9 @@ def test_card_figures_come_from_the_public_series():
     assert card.venue == "Binance"
     assert card.return_pct == pytest.approx(1.0)
     assert card.trades == 2
-    # Month to date, chained one trading day at a time from 0.
-    assert card.curve == pytest.approx([0.0, 5.0, 15.5, 13.19, 14.3219])
-    assert card.month_pct == pytest.approx(14.3219)
+    # Month to date, the days ADDED one trading day at a time from 0.
+    assert card.curve == pytest.approx([0.0, 5.0, 15.0, 13.0, 14.0])
+    assert card.month_pct == pytest.approx(14.0)
     assert (card.month_green, card.month_days) == (3, 4)
     # Ranked best first — the recap's own ranking.
     assert (card.top_symbol, card.top_pct) == ("LTCUSDT", pytest.approx(1.6))
@@ -82,49 +81,51 @@ def wins(monkeypatch):
     monkeypatch.setattr(discord_notify, "post_win", lambda text, png: posted.append((text, png)))
     monkeypatch.setattr(win_card, "render", lambda card: b"PNG")
     monkeypatch.setattr(hooks, "EXCHANGES", ("binance",))
-    payload = {"success": True, "available": True, "timezone": "Asia/Manila", "series": SERIES}
+    payload = {"success": True, "available": True, "timezone": "UTC", "series": SERIES}
     monkeypatch.setattr(reports, "fetch_track_record", lambda exchange=None: payload)
     return posted
 
 
+# Each firing at 00:15 UTC posts the day before it.
 SCHEDULES = [
-    reports.parse_schedule("daily", "23:55"),
-    reports.parse_schedule("weekly", "fri 23:55"),
+    reports.parse_schedule("daily", "00:15"),
+    reports.parse_schedule("weekly", "sat 00:15"),
 ]
 
 
 def test_a_green_day_goes_to_the_wins_channel(wins):
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-05T23:56"))  # seed
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-06T23:56"))  # +1.0% day
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-06T00:16"))  # seed
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-07T00:16"))  # the 6th: +1.0%
     assert len(wins) == 1
     text, png = wins[0]
     assert "Winning day — 6 Sep 2026 · Binance" in text
-    assert "+1.000%" in text
+    assert "+1.00%" in text
     assert png == b"PNG"
 
 
 def test_a_red_day_is_not_posted(wins):
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-04T23:56"))  # seed
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-05T23:56"))  # −2.0% day
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-05T00:16"))  # seed
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-06T00:16"))  # the 5th: −2.0%
     assert wins == []
 
 
 def test_a_day_without_trades_is_not_a_win(wins):
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-07T23:56"))
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-08T23:56"))
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-08T00:16"))
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-09T00:16"))  # the 8th: no trades
     assert wins == []
 
 
 def test_only_the_daily_recap_can_post_a_win(wins):
-    """Friday 4 Sep is a green day AND a weekly: one win, from the daily."""
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-03T23:56"))  # seed
-    reports.run_once(SCHEDULES, MANILA, _now("2026-09-04T23:56"))
+    """Saturday 5 Sep posts the 4th (green) AND the weekly: one win, from the daily."""
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-04T00:16"))  # seed
+    reports.run_once(SCHEDULES, UTC, _now("2026-09-05T00:16"))
     assert len(wins) == 1
 
 
 def test_a_rounded_to_zero_day_is_not_celebrated():
-    assert notify.is_daily_win({"trading_days": 1, "return_pct": 0.0004}) is False
-    assert notify.is_daily_win({"trading_days": 1, "return_pct": 0.001}) is True
+    # Judged on the 2 dp the recap prints: +0.004% reads "+0.00%".
+    assert notify.is_daily_win({"trading_days": 1, "return_pct": 0.004}) is False
+    assert notify.is_daily_win({"trading_days": 1, "return_pct": 0.01}) is True
     assert notify.is_daily_win({"trading_days": 0, "return_pct": None}) is False
 
 

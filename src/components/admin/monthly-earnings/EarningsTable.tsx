@@ -4,7 +4,7 @@ import { EmptyNote, InsightCard } from '../insights/parts'
 import PnlBreakdown from '../../ui/PnlBreakdown'
 import { venueLabel } from '../../exchanges/meta'
 import { useFeeBasis } from '../../../context/FeeBasisContext'
-import { fmtMoney, fmtSignedMoney, fmtSignedPct } from '../../../lib/format'
+import { fmtSignedMoney, fmtSignedPct } from '../../../lib/format'
 import {
   ROLE_LABEL,
   cellOnBasis,
@@ -44,9 +44,6 @@ function Cell({ cell, heading }: { cell: EarningsCell | undefined; heading: stri
       >
         {v.pct === null ? '—' : fmtSignedPct(v.pct, 2)}
       </div>
-      <div className="mt-0.5 text-[10px] text-faint">
-        {cell.avg_balance === null ? 'no balance on record' : `avg ${fmtMoney(cell.avg_balance, 0)}`}
-      </div>
       <div className="text-[10px] text-faint">
         {cell.trades} trade{cell.trades === 1 ? '' : 's'}
       </div>
@@ -69,8 +66,8 @@ function MoneyCell({ money }: { money: EarningsMoney | undefined }) {
 /**
  * The months × users table: one row per owner, the newest month first after
  * the total, each cell the month's $ (on the "Profit shown" basis, the other
- * in the hover) over its % = $ ÷ the month's average balance, shown under it
- * (the division itself on hover), so every % can be checked by hand.
+ * in the hover) over its % — the month's days' % added, the P&L calendar's
+ * own figure (one computation everywhere, 2026-12-01).
  */
 export default function EarningsTable({
   rows,
@@ -90,7 +87,7 @@ export default function EarningsTable({
     <InsightCard
       icon={CalendarRange}
       title="Earnings by month"
-      subtitle={`Profit ${label}, and its % of the month's average balance · newest month first`}
+      subtitle={`Profit ${label}, and the month's daily returns added · newest month first`}
     >
       {rows.length === 0 ? (
         <EmptyNote>No closed trades in this view.</EmptyNote>

@@ -1,7 +1,7 @@
 import { Wallet } from 'lucide-react'
 import MetricTile, { type Tone } from '../../analytics/MetricTile'
 import { EXCHANGE_META } from '../../exchanges/meta'
-import { fmtMoney, fmtPctOf, fmtSignedMoney } from '../../../lib/format'
+import { fmtMoney, fmtSignedMoney, fmtSignedPct } from '../../../lib/format'
 import type { AdminUserSummary } from '../../../types/admin'
 
 const toneOf = (n: number): Tone => (n < 0 ? 'neg' : 'pos')
@@ -20,6 +20,8 @@ export default function UserBalanceCard({
   summary,
   loading,
 }: UserBalanceCardProps) {
+  // The closed trades' return: the API's days added (one computation, 2026-12-01).
+  const allPct = summary?.returns?.all.pct ?? null
   const scope =
     summary && summary.exchange !== 'all'
       ? EXCHANGE_META[summary.exchange].label
@@ -66,8 +68,8 @@ export default function UserBalanceCard({
               label="Total P&L"
               value={fmtSignedMoney(summary.total_pnl)}
               tone={toneOf(summary.total_pnl)}
-              sub={fmtPctOf(summary.total_pnl, summary.pct_base, 2)}
-              subTone={toneOf(summary.total_pnl)}
+              sub={allPct === null ? undefined : `${fmtSignedPct(allPct, 2)} on closed trades`}
+              subTone={toneOf(allPct ?? 0)}
             />
             <MetricTile
               label="Unrealized P&L"

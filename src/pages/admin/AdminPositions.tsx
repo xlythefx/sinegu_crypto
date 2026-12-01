@@ -325,12 +325,14 @@ export default function AdminPositions() {
         ))}
       </div>
 
-      {/* realized / unrealized / total P&L tiles, across every account */}
+      {/* realized / unrealized / total P&L tiles, across every account — in
+          dollars only: a % pooled across separate people's money measures
+          nobody (the Monthly earnings rule). */}
       <PnlOverview
         realized={metrics.realized}
         unrealized={metrics.unrealized}
         total={metrics.totalPnl}
-        pctBase={metrics.equityBase}
+        realizedPct={null}
       />
 
       {showAnalytics && <AdminPositionsAnalytics m={metrics} />}

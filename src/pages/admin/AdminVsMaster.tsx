@@ -180,8 +180,9 @@ export default function AdminVsMaster() {
           <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
             <Info size={14} className="mt-0.5 flex-none text-faint" />
             <span>
-              Return = each day’s P&amp;L after fees over the money the account started that day with, the days
-              added up — the same figure as the P&amp;L calendar, so deposits and withdrawals do not move it.
+              Return = each trade’s profit after fees over the balance it was sized on, added up per day, and the
+              days added — the same figure as the P&amp;L calendar and every other screen, so deposits and
+              withdrawals do not move it.
               “vs master” is the difference in percentage points; “Why the gap” splits it into the same
               trades doing better or worse, master trades they missed, their own extra closes, and the time
               before they joined (the parts add up to the gap). A master trade counts as followed when the

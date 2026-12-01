@@ -82,7 +82,7 @@ export default function Dashboard() {
             totalPnl={data.total_pnl}
             totalPnlGross={data.total_pnl_gross}
             fees={data.fees}
-            pctBase={data.pct_base}
+            returns={data.returns}
             curve={data.equity_curve}
             connected={connected}
             emptyExchangeLabel={venueLabel}
@@ -110,7 +110,7 @@ export default function Dashboard() {
               <PnlBreakdownCard
                 breakdown={data.pnl_breakdown}
                 net={data.pnl_breakdown_net}
-                pctBase={data.pct_base}
+                returns={data.returns}
               />
             </div>
           </div>

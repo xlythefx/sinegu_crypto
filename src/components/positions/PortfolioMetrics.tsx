@@ -13,7 +13,8 @@ interface PortfolioMetricsProps {
   metrics: DashboardMetrics
   trades: ClosedTrade[]
   balance: number
-  pctBase: number
+  /** The closed trades' return in view — the days' % added (the API's). */
+  returnPct: number | null
 }
 
 /** Collapsible analytics grid: 12 portfolio metric tiles. */
@@ -21,7 +22,7 @@ export default function PortfolioMetrics({
   metrics,
   trades,
   balance,
-  pctBase,
+  returnPct,
 }: PortfolioMetricsProps) {
   const wins = trades.filter((t) => t.pnl > 0)
   const losses = trades.filter((t) => t.pnl < 0)
@@ -35,7 +36,6 @@ export default function PortfolioMetrics({
   const largestLoss = losses.length
     ? Math.abs(Math.min(...losses.map((t) => t.pnl)))
     : 0
-  const netPct = pctBase > 0 ? (metrics.net_pnl / pctBase) * 100 : 0
 
   const tiles: Tile[] = [
     {
@@ -59,7 +59,7 @@ export default function PortfolioMetrics({
     {
       label: 'Total P&L',
       value: fmtSignedMoney(metrics.net_pnl),
-      hint: `${netPct >= 0 ? '+' : '−'}${Math.abs(netPct).toFixed(2)}% of deposits`,
+      hint: returnPct === null ? 'Closed trades' : `${returnPct >= 0 ? '+' : '−'}${Math.abs(returnPct).toFixed(2)}% return`,
       tone: metrics.net_pnl >= 0 ? 'pos' : 'neg',
     },
     {

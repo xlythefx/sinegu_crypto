@@ -342,6 +342,26 @@ def test_the_close_row_posts_the_entry_balance():
     assert "entry_balance" not in rows[1]                   # unknown: omitted, the API keeps its NULL
 
 
+def test_the_channels_pnl_line_divides_by_the_balance_it_was_sized_on():
+    """One return % everywhere (2026-12-01): the close message measures the
+    trade on the balance its entries were sized on — the base the API uses
+    for the same trade — and only falls back to the wallet without a tag."""
+    account = {"api_key": "k", "uni_id": "u1", "name": "A", "balance": 1000.0, "exchange": "binance"}
+    with (
+        patch.object(webhook, "get_order_fill_summary", return_value=(12.5, 101.0)),
+        patch.object(webhook, "_consume_strategy"),
+        patch.object(webhook.notify, "report_exit_fill") as report,
+        patch.object(webhook.engine_client, "post_json", return_value={"success": True}),
+    ):
+        webhook._deferred_close_bookkeeping(
+            account, MagicMock(), "LTCUSDT", "LONG", 120.0, 60.0, "s", {"orderId": 9}, entry_balance=1250.0,
+        )
+        webhook._deferred_close_bookkeeping(
+            account, MagicMock(), "LTCUSDT", "LONG", 120.0, 60.0, "s", {"orderId": 10},
+        )
+    assert [c.kwargs["balance"] for c in report.call_args_list] == [1250.0, 1000.0]
+
+
 def test_the_tag_payload_carries_the_balance_only_when_it_is_known():
     account = {"api_key": "k", "exchange": "binance"}
     with patch.object(webhook.engine_client, "post_json") as post:

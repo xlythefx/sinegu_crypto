@@ -2,17 +2,18 @@
  * The Date Range card's Period Return — the daily percentages ADDED.
  *
  * Owner's team, 2026-10-05: "yesterday 4%, the day before 1% — between the
- * two days I want to see 5%." Each day's percentage is the one the P&L
- * calendar prints (that day's P&L over the balance it started with, saved in
- * `daily_returns`), and the period is their plain sum. Until then the card
- * compounded them (5.04%); the compounded figure is still computed from the
- * SAME daily percentages and shown beside the sum in the breakdown modal, so
- * the two can only ever differ in method, never in data.
+ * two days I want to see 5%." Each day's percentage is the API's (saved in
+ * `daily_returns`; ReturnCalculator — each trade's P&L over the balance it
+ * was sized on), and the period is their plain sum. Since 2026-12-01 that is
+ * the ONE computation every % on the platform uses: the browser adds the
+ * API's days and never divides anything itself, and the compounded figure
+ * the breakdown used to show beside the sum is gone.
  *
  * Pure — no React.
  */
 
 import type { DailyReturn } from '../types/analytics'
+import type { ReturnPct } from '../types/dashboard'
 import type { FeeBasis } from './feeBasis'
 
 export interface PeriodDay {
@@ -35,9 +36,6 @@ export interface PeriodReturn {
   /** Σ daily % — what the card shows. Null when no day could be measured. */
   added: number | null
   addedGross: number | null
-  /** Π(1 + daily %) − 1 over the same days. */
-  compounded: number | null
-  compoundedGross: number | null
   measured: number
   unmeasured: number
 }
@@ -66,8 +64,6 @@ export function periodReturn(
   const days: PeriodDay[] = []
   let added = 0
   let addedGross = 0
-  let growth = 1
-  let growthGross = 1
   let measured = 0
   let unmeasured = 0
 
@@ -86,11 +82,10 @@ export function periodReturn(
       pct = view.pct
       pctGross = view.pct_gross
     } else {
-      // Same formula and rounding the API saves with, so a filtered view and
-      // an older API read exactly like the calendar would.
-      const ok = base !== null && base > 0
-      pct = ok ? round2((pnl / base) * 100) : null
-      pctGross = ok ? round2((pnlGross / base) * 100) : null
+      // No figure from the API for this day: unmeasured, never a % worked
+      // out here (one computation, the API's).
+      pct = null
+      pctGross = null
     }
 
     if (pct === null) {
@@ -99,10 +94,6 @@ export function periodReturn(
       measured++
       added += pct
       addedGross += pctGross ?? pct
-      // Floored at 0: a day losing more than the account must not compound
-      // into a negative factor and flip every later day's sign.
-      growth *= Math.max(0, 1 + pct / 100)
-      growthGross *= Math.max(0, 1 + (pctGross ?? pct) / 100)
     }
     days.push({
       date,
@@ -121,8 +112,6 @@ export function periodReturn(
     days,
     added: any ? round2(added) : null,
     addedGross: any ? round2(addedGross) : null,
-    compounded: any ? (growth - 1) * 100 : null,
-    compoundedGross: any ? (growthGross - 1) * 100 : null,
     measured,
     unmeasured,
   }
@@ -132,12 +121,12 @@ export function periodReturn(
  * The Period Return of every trading day in an analytics payload — the days
  * the API already narrowed to the page's dates and chips. The Total Return
  * card shows this since 2026-11-30, so it can never disagree with the Date
- * Range tile, the P&L calendar or Admin → Customers "Customer profit".
+ * Range tile, the P&L calendar, Monthly earnings or the Telegram recaps.
  *
  * Until then the card divided the range's P&L by deposits − withdrawals EVER,
  * which a withdrawal shrinks: the master's November read +5.0% (an $8,000
- * withdrawal on 20 Nov left $7,579 "committed") against +1.70% here, and a
- * customer who took everything out read +594%.
+ * withdrawal on 20 Nov left $7,579 "committed"), and a customer who took
+ * everything out read +594%.
  */
 export function periodReturnOfDays(
   dailyPnl: Record<string, number>,
@@ -173,9 +162,24 @@ export function periodReturnOnBasis(r: PeriodReturn, basis: FeeBasis): PeriodRet
     })),
     added: r.addedGross,
     addedGross: r.added,
-    compounded: r.compoundedGross,
-    compoundedGross: r.compounded,
     measured: r.measured,
     unmeasured: r.unmeasured,
   }
+}
+
+/**
+ * One window of the API's `returns` (dashboard / admin summary) on the basis
+ * in view — the days' % added, never worked out here. Null = nothing to
+ * show (no balance on record, or an API from before 2026-12-01).
+ */
+export function returnOnBasis(r: ReturnPct | undefined, afterFees: boolean): number | null {
+  if (!r) return null
+  return afterFees ? r.pct : r.pct_gross
+}
+
+/** The % the trades in view add up to: each trade's share of its day,
+ *  summed. Null when none of them carries one. */
+export function sumTradePcts(trades: { pnlPct: number | null }[]): number | null {
+  const pcts = trades.map((t) => t.pnlPct).filter((p): p is number => p !== null)
+  return pcts.length ? round2(pcts.reduce((a, b) => a + b, 0)) : null
 }

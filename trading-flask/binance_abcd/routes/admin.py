@@ -289,8 +289,8 @@ def reports_preview():
     the Bot Engine admin page's "Recap previews" card.
 
     Body: ``{"kind": "daily|weekly|monthly", "on": "YYYY-MM-DD" | "yesterday" | null}``.
-    `on` is the day the recap is rendered "as of" (at its scheduled time on
-    that day) — ``yesterday`` is resolved here, in the report timezone, so
+    `on` is the last day the recap COVERS (it fires the day after, since
+    2026-12-01) — ``yesterday`` is resolved here, in the report timezone, so
     the browser's clock never decides which day that is. Nothing reaches the
     public channel and the scheduler's state is untouched, so the real
     scheduled post is unaffected.

@@ -273,7 +273,7 @@ export const TRADING_BOT: LegalDocumentContent = {
         },
         {
           kind: 'p',
-          text: 'Our published track record is generated from real, live accounts trading real money — testnet and sandbox accounts are excluded from it, returns are compounded rather than summed, and it is stated as a percentage rather than a dollar figure. It is a record, not a projection.',
+          text: 'Our published track record is generated from real, live accounts trading real money — testnet and sandbox accounts are excluded from it, each day’s return is each trade’s profit over the balance it was sized on (so deposits and withdrawals cannot move it) and the days are added up, and it is stated as a percentage rather than a dollar figure. It is a record, not a projection.',
         },
       ],
     },

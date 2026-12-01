@@ -113,22 +113,6 @@ export interface RiskStats {
   risk_score: number | null
 }
 
-/**
- * Realized P&L measured against the money actually paid in — the flip side of
- * Total Return. Withdrawals are ignored (the denominator is gross deposits),
- * and it stays all-time no matter the date range, though it does honor the
- * symbol / strategy chips.
- */
-export interface ReturnOnDeposit {
-  /** null when nothing has been deposited yet. */
-  pct: number | null
-  /** Before fees. */
-  realized: number
-  realized_net: number
-  deposits: number
-  trades: number
-}
-
 export type ChipMode = 'include' | 'exclude'
 
 export interface AnalyticsFilterMeta {
@@ -150,13 +134,6 @@ export interface Analytics {
   fees: FeeSummary
   total_return_abs: number
   total_return_abs_net: number
-  /**
-   * P&L over deposits − withdrawals EVER. Not shown since 2026-11-30: a
-   * withdrawal shrinks the divisor (+5.0% for a +1.70% month). The Total
-   * Return card adds the daily % instead (`lib/periodReturn.periodReturnOfDays`).
-   */
-  total_return_pct: number | null
-  return_on_deposit: ReturnOnDeposit
   filters: AnalyticsFilterMeta
   trading_days: number
   avg_daily_pnl: number | null

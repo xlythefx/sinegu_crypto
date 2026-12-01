@@ -1,5 +1,5 @@
 import type { AssetSide } from './assets'
-import type { FeeSource, TradeStreak } from './dashboard'
+import type { FeeSource, PeriodReturns, TradeStreak } from './dashboard'
 import type { ExchangeKind } from './exchanges'
 import type { ApiInvoice } from '../lib/billing'
 import type { TradeSide } from '../lib/tradeSide'
@@ -234,6 +234,10 @@ export interface AdminPastTrade {
   entry_price?: number | null
   /** NET of `exchange_fee` — matches the trade in the exchange's own app. */
   realized_pnl: number
+  /** This trade's own %, after / before fees (its P&L over the balance it was
+   *  sized on). Null = no balance on record; absent on an older API. */
+  pct?: number | null
+  pct_gross?: number | null
   /** Commission + funding already deducted; null on a gross row. */
   exchange_fee: number | null
   fee_source: FeeSource
@@ -749,8 +753,8 @@ export interface AdminUserSummary {
   total_pnl: number
   equity: number
   net_deposits: number
-  /** Base for percentage displays (net deposits, falling back to equity). */
-  pct_base: number
+  /** The % beside those dollars (the days' % added). Optional on an older API. */
+  returns?: PeriodReturns
   /** Absent for a read-only collaborator (invoice data). */
   hwm?: number
   metrics: {

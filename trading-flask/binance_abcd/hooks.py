@@ -384,17 +384,19 @@ DISCORD_WINS_WEBHOOK_URL = _env_str("DISCORD_WINS_WEBHOOK_URL", "")  # secret �
 # so everything published is publishable by construction: that endpoint is
 # already world-readable and carries percentages and counts only.
 #
-# Times are local to REPORT_TIMEZONE. The formats are:
-#   REPORT_DAILY_AT    "HH:MM"                       ("11:30")
-#   REPORT_WEEKLY_AT   "<mon..sun> HH:MM"            ("fri 11:30")
-#   REPORT_MONTHLY_AT  "<last|1-28> HH:MM"           ("last 11:30")
+# Times are local to REPORT_TIMEZONE — UTC since 2026-12-01, like every day on
+# the platform. Each recap covers the day(s) ENDING ON THE DAY BEFORE it fires,
+# so 00:15 UTC posts yesterday complete (08:15 Manila). The formats are:
+#   REPORT_DAILY_AT    "HH:MM"                       ("00:15")
+#   REPORT_WEEKLY_AT   "<mon..sun> HH:MM"            ("sat 00:15" = Sat–Fri)
+#   REPORT_MONTHLY_AT  "<last|1-28> HH:MM"           ("1 00:15" = last month)
 # An empty value disables that one report; a malformed one is logged, alerted to
 # the admin chat and skipped — a typo in a recap must not stop the engine trading.
 REPORT_ENABLED = _env_bool("REPORT_ENABLED", True)
-REPORT_TIMEZONE = _env_str("REPORT_TIMEZONE", "Asia/Manila")
-REPORT_DAILY_AT = _env_str("REPORT_DAILY_AT", "11:30")
-REPORT_WEEKLY_AT = _env_str("REPORT_WEEKLY_AT", "fri 11:30")
-REPORT_MONTHLY_AT = _env_str("REPORT_MONTHLY_AT", "last 11:30")
+REPORT_TIMEZONE = _env_str("REPORT_TIMEZONE", "UTC")
+REPORT_DAILY_AT = _env_str("REPORT_DAILY_AT", "00:15")
+REPORT_WEEKLY_AT = _env_str("REPORT_WEEKLY_AT", "sat 00:15")
+REPORT_MONTHLY_AT = _env_str("REPORT_MONTHLY_AT", "1 00:15")
 # A report the engine was down for is still posted when it comes back, but only
 # within this window. Past it the period is marked done and skipped: a Tuesday
 # recap arriving on Thursday is worse than no recap.

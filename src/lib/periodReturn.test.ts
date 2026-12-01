@@ -12,7 +12,7 @@ const saved = (start: number, pnl: number, pnlGross: number): DailyReturn =>
     trades: 1,
   }) as DailyReturn
 
-describe('Total Return: each day on the balance it started with, added up', () => {
+describe("Total Return: the API's daily % added", () => {
   // The master's November in miniature: +$170 on $17,000, then $8,000 is
   // withdrawn after that day's trades, then +$90 on the $9,170 left.
   const dailyPnlNet = { '2026-11-19': 170, '2026-11-21': 90 }
@@ -31,14 +31,17 @@ describe('Total Return: each day on the balance it started with, added up', () =
     // (say $9,170 − $260 = $8,910) read 2.92% for a month that grew ~2%.
   })
 
-  it('measures the selected trades on the same daily balances when a chip is on', () => {
+  it('never works a % out itself: a chip with no API figure is unmeasured', () => {
+    // One computation (2026-12-01): only the API divides. With a chip on and
+    // no per-day figure from it, the day is counted as unmeasured, never 0%.
     const r = periodReturnOfDays({ '2026-11-19': 85 }, { '2026-11-19': 85 }, returns, capital, true)
-    expect(r.added).toBe(0.5) // 85 / 17,000, not the saved day's 1.00%
+    expect(r.added).toBeNull()
+    expect(r.unmeasured).toBe(1)
   })
 
   it("uses the API's per-trade figure for the selected trades when it sends one", () => {
     // 85 closed on 17,000 it was sized on, after a withdrawal left 9,170: the
-    // API says 0.5%; the day-capital fallback would say 0.93%.
+    // API says 0.5%.
     const view = { '2026-11-21': { pct: 0.5, pct_gross: 0.6 } }
     const r = periodReturnOfDays({ '2026-11-21': 100 }, { '2026-11-21': 85 }, returns, capital, true, view)
     expect(r.added).toBe(0.5)

@@ -5,13 +5,14 @@ import { linePath, linePoints } from '../../lib/chart'
 import {
   fmtMediumDate,
   fmtNum,
-  fmtPctOf,
+  fmtSignedPct,
   fmtSigned,
   fmtShortDate,
 } from '../../lib/format'
-import type { EquityPoint, FeeSummary } from '../../types/dashboard'
+import type { EquityPoint, FeeSummary, PeriodReturns } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
+import { returnOnBasis } from '../../lib/periodReturn'
 import { otherBasisTitle } from '../../lib/feeBasis'
 
 const VB_W = 1200
@@ -95,7 +96,8 @@ function PnlStat({
 }: {
   label: string
   value: string
-  pct: string
+  /** The % beside the value; omitted when there is none to show. */
+  pct?: string
   negative?: boolean
   /** Before/after-fees figures behind the value — wraps it in the hover. */
   breakdown?: { gross: number; net: number; feesSince: string | null }
@@ -117,7 +119,7 @@ function PnlStat({
         ) : (
           number
         )}
-        <span className={`font-mono text-[11px] font-bold ${tone}`}>{pct}</span>
+        {pct && <span className={`font-mono text-[11px] font-bold ${tone}`}>{pct}</span>}
       </div>
     </div>
   )
@@ -133,7 +135,9 @@ interface EquityHeroCardProps {
   totalPnl: number
   totalPnlGross: number
   fees: FeeSummary
-  pctBase: number
+  /** The API's period returns (the days' % added); `all` sits beside the
+   *  realized P&L. Optional: an API from before 2026-12-01 sends none. */
+  returns?: PeriodReturns
   curve: EquityPoint[]
   /** false = no exchange connected: swaps the LIVE pill and chart for a
    *  "connect a broker" empty state. Defaults to true. */
@@ -164,7 +168,7 @@ export default function EquityHeroCard({
   totalPnl,
   totalPnlGross,
   fees,
-  pctBase,
+  returns,
   curve,
   connected = true,
   emptyExchangeLabel,
@@ -177,6 +181,9 @@ export default function EquityHeroCard({
   const feesSince = fees.trades_without_fee > 0 ? fees.since : null
   const { afterFees, label: basis, basis: basisKey } = useFeeBasis()
   const realizedShown = afterFees ? realizedPnl : realizedPnlGross
+  // The closed trades' return: the days' % added (one computation, 2026-12-01).
+  // Open positions have no closed-trade %, so unrealized and total show $ only.
+  const realizedPct = returnOnBasis(returns?.all, afterFees)
   const totalShown = afterFees ? totalPnl : totalPnlGross
   const [range, setRange] = useState<RangeKey>('All')
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
@@ -331,20 +338,18 @@ export default function EquityHeroCard({
               <PnlStat
                 label={`Realized P&L · ${basis}`}
                 value={fmtSigned(realizedShown)}
-                pct={fmtPctOf(realizedShown, pctBase)}
+                pct={realizedPct === null ? undefined : fmtSignedPct(realizedPct, 2)}
                 negative={realizedShown < 0}
                 breakdown={{ gross: realizedPnlGross, net: realizedPnl, feesSince }}
               />
               <PnlStat
                 label="Unrealized P&L"
                 value={fmtSigned(unrealizedPnl)}
-                pct={fmtPctOf(unrealizedPnl, pctBase)}
                 negative={unrealizedPnl < 0}
               />
               <PnlStat
                 label={`Total P&L · ${basis}`}
                 value={fmtSigned(totalShown)}
-                pct={fmtPctOf(totalShown, pctBase)}
                 negative={totalShown < 0}
                 breakdown={{ gross: totalPnlGross, net: totalPnl, feesSince }}
               />

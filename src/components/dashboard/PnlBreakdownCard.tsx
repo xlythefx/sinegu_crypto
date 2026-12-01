@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react'
-import { fmtPctOf, fmtSignedMoney } from '../../lib/format'
-import type { PnlBreakdown as PnlPeriods } from '../../types/dashboard'
+import { fmtSignedMoney, fmtSignedPct } from '../../lib/format'
+import { returnOnBasis } from '../../lib/periodReturn'
+import type { PeriodReturns, PnlBreakdown as PnlPeriods } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 
@@ -9,7 +10,8 @@ interface PnlBreakdownCardProps {
   breakdown: PnlPeriods
   /** After fees, same keys. */
   net: PnlPeriods
-  pctBase: number
+  /** Each window's % — the calendar's days added. Optional on an older API. */
+  returns?: PeriodReturns
 }
 
 /** Sits beside the calendar: Daily / Weekly / Monthly realized P&L on the
@@ -20,7 +22,7 @@ interface PnlBreakdownCardProps {
 export default function PnlBreakdownCard({
   breakdown,
   net,
-  pctBase,
+  returns,
 }: PnlBreakdownCardProps) {
   const { afterFees, label } = useFeeBasis()
   const monthLabel = new Date().toLocaleDateString('en-US', {
@@ -28,10 +30,10 @@ export default function PnlBreakdownCard({
     year: 'numeric',
   })
   const rows = [
-    { label: 'Daily', gross: breakdown.daily, net: net.daily },
-    { label: 'Weekly', gross: breakdown.weekly, net: net.weekly },
-    { label: 'Monthly', gross: breakdown.monthly, net: net.monthly },
-  ].map((r) => ({ ...r, value: afterFees ? r.net : r.gross }))
+    { label: 'Daily', gross: breakdown.daily, net: net.daily, pct: returns?.daily },
+    { label: 'Weekly', gross: breakdown.weekly, net: net.weekly, pct: returns?.weekly },
+    { label: 'Monthly', gross: breakdown.monthly, net: net.monthly, pct: returns?.monthly },
+  ].map((r) => ({ ...r, value: afterFees ? r.net : r.gross, pctShown: returnOnBasis(r.pct, afterFees) }))
   return (
     <section
       className="rounded-card p-card border border-border bg-surface flex-1"
@@ -68,11 +70,14 @@ export default function PnlBreakdownCard({
                   {fmtSignedMoney(r.value)}
                 </span>
               </PnlBreakdown>
-              <span
-                className={`font-mono text-[11px] font-bold ${r.value < 0 ? 'text-red' : 'text-green'}`}
-              >
-                {fmtPctOf(r.value, pctBase, 2)}
-              </span>
+              {r.pctShown !== null && (
+                <span
+                  className={`font-mono text-[11px] font-bold ${r.pctShown < 0 ? 'text-red' : 'text-green'}`}
+                  title="Each day's % added — the same figure as the P&L calendar"
+                >
+                  {fmtSignedPct(r.pctShown, 2)}
+                </span>
+              )}
             </div>
           </div>
         ))}

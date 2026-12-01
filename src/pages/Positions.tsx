@@ -11,6 +11,7 @@ import PositionFilters from '../components/positions/PositionFilters'
 import ActivePositionsTable from '../components/positions/ActivePositionsTable'
 import ClosedPositionsTable from '../components/positions/ClosedPositionsTable'
 import { toActivePosition, toClosedTrade } from '../components/positions/adapters'
+import { sumTradePcts } from '../lib/periodReturn'
 import type { ExchangeFilter } from '../components/positions/types'
 import { useApiData } from '../hooks/useApiData'
 import { useSessionUser } from '../hooks/useSessionUser'
@@ -67,7 +68,7 @@ export default function Positions() {
   const closed = useMemo(
     () =>
       data
-        ? data.closed.map((p) => toClosedTrade(p, data.summary.pct_base))
+        ? data.closed.map(toClosedTrade)
         : [],
     [data]
   )
@@ -115,6 +116,13 @@ export default function Positions() {
     }
     return filteredPositionStats(closedFiltered, activeFiltered, s.equity - s.realized_pnl)
   }, [data, filtered, closedFiltered, activeFiltered])
+  // The closed trades' return in view (after fees, like this page): the API's
+  // all-time days added, or — with a chip on — the listed trades' shares of
+  // their days added, so the % always describes the rows below.
+  const realizedPct = useMemo(() => {
+    if (!data) return null
+    return filtered ? sumTradePcts(closedFiltered) : (data.summary.returns?.all.pct ?? null)
+  }, [data, filtered, closedFiltered])
 
   if (error instanceof ApiError && error.status === 401) {
     return <Navigate to="/auth" replace />
@@ -198,7 +206,7 @@ export default function Positions() {
         realized={stats.realized}
         unrealized={stats.unrealized}
         total={stats.total}
-        pctBase={data.summary.pct_base}
+        realizedPct={realizedPct}
       />
 
       {showAnalytics && (
@@ -206,7 +214,7 @@ export default function Positions() {
           metrics={stats.metrics}
           trades={closedFiltered}
           balance={data.summary.equity}
-          pctBase={data.summary.pct_base}
+          returnPct={realizedPct}
         />
       )}
 

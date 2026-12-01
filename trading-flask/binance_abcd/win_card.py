@@ -302,7 +302,7 @@ def _render(card: WinCard) -> bytes:
     # Hero figure, with its glow drawn on a blurred layer beneath it.
     _text(draw, (22, 82), "RETURN", _mono(10, bold=False), MUTED, spacing=1.6)
     # Three decimals, like the recap posted beside it — the two must read alike.
-    figure = fmt_signed_pct(card.return_pct, 3)
+    figure = fmt_signed_pct(card.return_pct, 2)
     glow = Image.new("RGBA", size, (0, 0, 0, 0))
     _text(ImageDraw.Draw(glow), (22, 94), figure, _mono(50), tone + (150,))
     img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(_s(12))))

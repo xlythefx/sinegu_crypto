@@ -338,11 +338,18 @@ Everything above is event-driven — a message exists because a signal did.
 `binance_abcd/reports.py` is the one thing that posts because a **clock ticked**:
 a daily, weekly and monthly recap to the **public** channel.
 
-| Report | Default | Covers |
+| Report | Default (UTC) | Covers |
 |---|---|---|
-| Daily | `23:55` Asia/Manila | today (the local day it fires in) |
-| Weekly | `fri 23:55` | the 7 days ending today |
-| Monthly | `last 23:55` | the 1st of the month through today — the whole month |
+| Daily | `00:15` | the UTC day that just ended |
+| Weekly | `sat 00:15` | Saturday to Friday, ending the day before |
+| Monthly | `1 00:15` | the whole previous month |
+
+**One return % everywhere (2026-12-01).** A recap's Return is the API's days
+ADDED (each close's profit over the balance it was sized on, added per UTC
+day) — the same figure as the site's P&L calendar, Performance Analytics and
+Monthly earnings. 00:15 UTC is 08:15 in Manila. Until then the recaps fired
+at 23:55 Manila for "today" in Manila days, compounded the days, and the daily
+summed the channel's own PnL lines (`published_closes`, removed).
 
 **One message per exchange.** Each firing fetches `track-record/{exchange}` for
 every exchange in `BINANCE_ABCD_EXCHANGES` and posts a recap headed
@@ -352,11 +359,12 @@ entry and exit carries. An exchange the master has no real account on answers
 (kind, exchange), so one venue's failed fetch retries alone; a pre-per-exchange
 state file is read as covering every venue.
 
-"Day" means a calendar day in the timezone the API buckets the track record in
-(`TRACK_RECORD_TIMEZONE`, Asia/Manila on prod), which the payload publishes as
-`timezone`; the window is cut in that same calendar. Before 2026-09-16 the
-series was UTC days and each recap covered the *previous* one, so the "daily"
-posted at 23:30 Manila described a day that had ended at 08:00 that morning.
+"Day" means a calendar day in the timezone the payload publishes as
+`timezone` — UTC since 2026-12-01 (fixed in the API's code); the window is cut
+in that same calendar. Keep `BINANCE_ABCD_REPORT_TIMEZONE=UTC` so the
+schedule's "day before" is the series' day before. (2026-09-16 → 12-01 it was
+Manila days ending "today"; the complaint that started that — a recap posted
+15 hours after its day ended — does not apply to a 00:15 firing.)
 
 Config is `BINANCE_ABCD_REPORT_*` (see `.env.example`); an empty `*_AT` disables
 that one report, and a malformed one is logged + alerted to the admin chat and
@@ -376,28 +384,25 @@ and that is the whole design:
   publish two different track records for the same month.
 
 Consequently `reports.py` never calls Binance and never reads the DB. It slices
-the daily series to a window and chains it; `notify.notify_report` owns every
+the daily series to a window and adds it; `notify.notify_report` owns every
 decision about what the channel is allowed to say.
 
 Rules worth keeping:
 
-- **Windows end on the day they fire in, and the fire time decides how much of
-  it is in.** A close after the firing time reaches the site and the
-  weekly/monthly, but no daily ever names it — so fire as late as the
-  past-positions backfill (~3 min) and the endpoint's 5-minute cache allow;
-  `23:55` is about the latest that is still honest. A published percentage is
-  never reposted or revised.
-- **The period return is chained, not summed**, identical to how the endpoint
-  computes its own total — so it is time-weighted and a mid-week deposit cannot
-  inflate it.
+- **Windows end on the day BEFORE the one they fire in.** Firing 15 minutes
+  after midnight UTC gives the past-positions backfill (~3 min) and the
+  endpoint's 5-minute cache time to see the day's last close, so every close
+  is in its day's recap. A published percentage is never reposted or revised.
+- **The period return is the days added**, identical to the endpoint's own
+  total and every screen's period % — a withdrawal never moves it.
 - **The daily recap ranks every asset traded**, from the `assets` list each
   series point carries (per symbol: its share of the day's return, measured on
   the same capital as the day's `pct`, so the shares add up to it). 🥇🥈🥉 for
   the top three *by rank, profit or not* — the signed percent beside the medal
-  says how it went — and everything below the podium numbered. Daily only: across several days the
-  shares are summed while the return is chained, and a leaderboard that does
-  not add up to the line above it is a question in the channel. There is no
-  all-time line; a recap is the period it names and nothing else.
+  says how it went — and everything below the podium numbered. Daily only (the
+  owner's layout; with the days added the shares would add up across days
+  too). There is no all-time line; a recap is the period it names and nothing
+  else.
 - **A failed fetch is not "no trades".** `fetch_track_record()` returns `None`
   on failure and the period stays unmarked, so the next tick retries it — the
   same empty-vs-unavailable rule the pollers follow. `available: false` (nothing

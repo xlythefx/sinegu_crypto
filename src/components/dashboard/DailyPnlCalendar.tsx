@@ -107,8 +107,8 @@ function toEditableRow(t: DayTrade): PositionRow {
 
 /** Daily P&L calendar — month grid tinted by P&L sign + magnitude, with month
  *  navigation and a click-to-open trades modal per day. Each cell carries the
- *  day's amount and its percentage of the balance that day STARTED with
- *  (server-computed, so a later deposit never rewrites an earlier day); the
+ *  day's amount and its % — the API's (each trade's P&L over the balance it
+ *  was sized on, added up; a later deposit never rewrites an earlier day); the
  *  $ / % switch picks which of the two leads, and the tint follows it. */
 export default function DailyPnlCalendar({
   exchange = 'all',

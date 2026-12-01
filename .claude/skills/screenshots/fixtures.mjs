@@ -327,8 +327,6 @@ function buildProfile() {
     total_realized: gross, total_realized_net: net,
     fees: { total: fees, trades_with_fee: trades, trades_without_fee: 0, since: '2026-09-11' },
     total_return_abs: r2(gross + unrealized), total_return_abs_net: r2(net + unrealized),
-    total_return_pct: r2(((gross + unrealized) / 3000) * 100),
-    return_on_deposit: { pct: r2((gross / 3000) * 100), realized: gross, realized_net: net, deposits: 3000, trades },
     filters: { filtered: false, available_symbols: SYMBOLS.map(([s]) => s), available_strategies: ['ABCD-v1'] },
     trading_days: days.length,
     avg_daily_pnl: r2(gross / days.length), avg_daily_pnl_net: r2(net / days.length),
@@ -432,7 +430,11 @@ function buildProfile() {
 
   const summary = {
     exchange: 'all', accounts: 1, balance: r2(balance), unrealized_pnl: unrealized, realized_pnl: net,
-    total_pnl: r2(net + unrealized), equity: r2(balance + unrealized), net_deposits: 3000, pct_base: 3000, hwm,
+    total_pnl: r2(net + unrealized), equity: r2(balance + unrealized), net_deposits: 3000, hwm,
+    returns: {
+      daily: { pct: 0.42, pct_gross: 0.47 }, weekly: { pct: 1.18, pct_gross: 1.31 },
+      monthly: { pct: 2.64, pct_gross: 2.9 }, all: { pct: r2((net / 3000) * 100), pct_gross: r2((gross / 3000) * 100) },
+    },
     metrics: {
       total_trades: trades, wins: analytics.quality.wins, losses: analytics.quality.losses,
       win_rate: analytics.quality.win_rate, profit_factor: analytics.quality.profit_factor,
@@ -1123,18 +1125,18 @@ const ASSET_PERFORMANCE = (() => {
 
 // Admin → Monthly earnings (invented): the house accounts and three sample customers.
 const MONTHLY_EARNINGS = (() => {
-  // The % is the P&L over the month's average balance, like the API.
+  // The % is the month's days' % added, like the API (sample: P&L over a
+  // made-up balance stands in for the days).
   const cell = (pnl, fees, avg, trades) => ({
-    pnl, pnl_gross: r2(pnl + fees), fees, avg_balance: avg,
+    pnl, pnl_gross: r2(pnl + fees), fees,
     pct: r2((pnl / avg) * 100), pct_gross: r2(((pnl + fees) / avg) * 100), trades,
   })
   const total = (months) => {
     const cells = Object.values(months)
     const sum = (k) => r2(cells.reduce((a, c) => a + c[k], 0))
-    const avg = r2(cells.reduce((a, c) => a + c.avg_balance, 0) / cells.length)
     return {
-      pnl: sum('pnl'), pnl_gross: sum('pnl_gross'), fees: sum('fees'), avg_balance: avg,
-      pct: r2((sum('pnl') / avg) * 100), pct_gross: r2((sum('pnl_gross') / avg) * 100),
+      pnl: sum('pnl'), pnl_gross: sum('pnl_gross'), fees: sum('fees'),
+      pct: sum('pct'), pct_gross: sum('pct_gross'),
       trades: cells.reduce((a, c) => a + c.trades, 0),
     }
   }
@@ -1196,7 +1198,12 @@ const DASHBOARD_SUMMARY = (() => {
     equity: balance, balance, realized_pnl: net, realized_pnl_gross: gross, unrealized_pnl: 0,
     total_pnl: net, total_pnl_gross: gross,
     fees: { total: fees, trades_with_fee: days.length, trades_without_fee: 0, since: '2026-09-11' },
-    net_deposits: 1800, pct_base: 1800,
+    net_deposits: 1800,
+    returns: {
+      daily: { pct: 0.42, pct_gross: 0.47 }, weekly: { pct: 1.18, pct_gross: 1.31 },
+      monthly: { pct: r2((net / 1800) * 100), pct_gross: r2((gross / 1800) * 100) },
+      all: { pct: r2((net / 1800) * 100), pct_gross: r2((gross / 1800) * 100) },
+    },
     equity_curve: days.map(([date, d]) => ({ date, equity: r2(d.start_balance + d.total), equity_gross: r2(d.start_balance + d.total_gross) })),
     metrics: {
       net_pnl: net, gross_pnl: gross, fees,
@@ -1272,17 +1279,16 @@ function sampleTrackRecord() {
   const series = []
   let seed = 7
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  let roc = 0
-  let growth = 1
+  let total = 0
   const day0 = Date.UTC(2026, 5, 1)
   for (let d = 0; d < 170; d += 1) {
     if (rand() < 0.35) continue
-    const pct = Math.round((rand() - 0.42) * 2.4 * 1000) / 1000
-    growth *= 1 + pct / 100
-    roc += pct * 0.8
+    const pct = Math.round((rand() - 0.42) * 2.4 * 100) / 100
+    total += pct
     series.push({
       date: new Date(day0 + d * 864e5).toISOString().slice(0, 10),
-      pct, cumulative: Math.round((growth - 1) * 100000) / 1000, roc: Math.round(roc * 1000) / 1000,
+      // The days ADDED, like the API since 2026-12-01.
+      pct, cumulative: Math.round(total * 100) / 100,
       trades: 1 + Math.floor(rand() * 3), assets: [{ symbol: 'LTCUSDT', pct, trades: 1 }],
     })
   }
@@ -1292,9 +1298,9 @@ function sampleTrackRecord() {
   const mean = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null)
   const closedAt = (daysAgo, h) => new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 11) + `${String(h).padStart(2, '0')}:14:00Z`
   return {
-    success: true, available: true, exchange: 'all', exchanges: ['binance'], symbols: [], excluded_symbols: ['ALGOUSDT', 'BTCUSDT'], timezone: 'Asia/Manila',
+    success: true, available: true, exchange: 'all', exchanges: ['binance'], symbols: [], excluded_symbols: ['ALGOUSDT', 'BTCUSDT'], timezone: 'UTC', method: 'daily_added',
     stats: {
-      return_on_capital_pct: Math.round(roc * 100) / 100, total_pnl_pct: Math.round((growth - 1) * 10000) / 100,
+      total_pnl_pct: Math.round(total * 100) / 100,
       win_rate: Math.round((wins.length / pcts.length) * 1000) / 10, trades: series.reduce((a, p) => a + p.trades, 0),
       avg_daily_pct: mean(pcts), avg_win_pct: mean(wins), avg_loss_pct: mean(losses), trading_days: pcts.length,
       winning_days: wins.length, losing_days: losses.length,
@@ -1383,6 +1389,8 @@ const GET = {
       date: `2026-11-${String(2 + i * 2).padStart(2, '0')}`, pct, pnl: pct * 30, trades: pct === 0 ? 0 : 2,
     })),
   },
+  // The trader's open positions (Positions page): none, in the sample.
+  '/binance/positions': { success: true, exchange: 'all', positions: [] },
   // The trader's own closes (Strategy Analysis card + /dashboard/strategies/:key).
   '/binance/past-positions': {
     success: true,
@@ -1390,6 +1398,8 @@ const GET = {
       id: i + 1, symbol: t.symbol, side: i % 3 ? 'LONG' : 'SHORT', strategy: t.strategy,
       exchange: 'binance', realized_pnl: t.realized_pnl, exchange_fee: t.exchange_fee,
       fee_source: 'actual', closed_at: t.closed_at, exit_price: 1.5, position_amt: 100,
+      // What the trade added to its day's % (invented: P&L over a made-up 3,000).
+      pct: Math.round((Number(t.realized_pnl) / 3000) * 10000) / 100,
     })),
   },
   '/auth/me': (user) => ({ success: true, user }),

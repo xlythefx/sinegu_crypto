@@ -33,7 +33,7 @@ export function toActiveRow(p: AdminOpenPosition): ActivePosition {
 }
 
 /** Admin past trade → Closed Positions table row. */
-export function toClosedRow(t: AdminPastTrade, pctBase: number): ClosedTrade {
+export function toClosedRow(t: AdminPastTrade): ClosedTrade {
   return {
     ticker: displaySymbol(t.symbol),
     side: closedTradeSide(t.position_side, t.side),
@@ -43,7 +43,8 @@ export function toClosedRow(t: AdminPastTrade, pctBase: number): ClosedTrade {
     strategy: t.strategy ?? 'Manual',
     exchange: brokerToExchange(t.broker),
     pnl: t.realized_pnl,
-    pnlPct: pctBase > 0 ? (t.realized_pnl / pctBase) * 100 : 0,
+    // What the trade added to its day's % (the API's; null = no balance on record).
+    pnlPct: t.pct ?? null,
     fee: t.exchange_fee,
     feeSource: t.fee_source,
     positions: 1,
