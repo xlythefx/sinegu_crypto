@@ -448,6 +448,19 @@ paragraph below describes another method, this section wins.
   reads the API's day); recaps print 2 dp. The close message divides by
   the trade's `entry_balance` (wallet only for an untagged position).
   `creatives:weekly-recap` runs Saturdays 00:20 UTC.
+- **Max drawdown % is on the same curve** (`ReturnCalculator::maxDrawdown`,
+  mirrored by `lib/periodReturn.maxDrawdownOfPcts`): the deepest fall of the
+  days' % added (a coin: its trades' day shares) from its high, in % points
+  — dashboard `metrics.max_drawdown` (negative), Analytics
+  `risk.max_drawdown_pct`, asset-performance `max_drawdown_pct`, the
+  filtered Positions cards. Admin → Trading Positions (pooled) shows $ only.
+  The strategy compare's `return_pct` (P&L over today's balance) is gone.
+  Admin P&L calendars follow the fee switch like the trader's.
+- **A new build is announced to open tabs** (`NewVersionPrompt`,
+  `hooks/useNewVersion`, `lib/appVersion`): every 5 min and on focus it reads
+  the live `index.html` (no-cache) and compares the entry bundle's hash with
+  the one the tab loaded; "Reload now" / "Later" (15 min). Production builds
+  only. Born of Dima reading a Total Return from a tab older than the fix.
 - **Pinned by `tests/Feature/OneReturnTest.php`**: one customer (entry
   balance, no entry balance, a withdrawal, an idle second venue) and the
   master read the same % off every screen. A new screen with a % joins it.

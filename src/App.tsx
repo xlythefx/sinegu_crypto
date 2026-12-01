@@ -7,6 +7,7 @@ import { FeeBasisProvider } from './context/FeeBasisContext'
 import ProdApiBadge from './components/ui/ProdApiBadge'
 import CookieConsent from './components/ui/CookieConsent'
 import VisitTracker from './components/visits/VisitTracker'
+import NewVersionPrompt from './components/ui/NewVersionPrompt'
 import Landing from './pages/Landing'
 import LandingClassic from './pages/LandingClassic'
 import LandingV2 from './pages/LandingV2'
@@ -166,6 +167,7 @@ function App() {
           <ProdApiBadge />
           <CookieConsent />
           <VisitTracker />
+          <NewVersionPrompt />
         </PortalSwitchProvider>
       </BrowserRouter>
     </ThemeProvider>

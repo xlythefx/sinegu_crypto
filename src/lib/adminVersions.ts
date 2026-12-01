@@ -14,6 +14,42 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'new-version-prompt',
+    date: '2026-12-01',
+    kind: 'new',
+    area: 'Website',
+    title: 'The site says when a new version is out, with a "Reload now" button',
+    summary:
+      'A browser tab left open keeps running the version of the site it opened with, so after an update it can show old figures (on 1 Dec an open tab still showed the Total Return from before the fix). Now an open tab notices the update and asks to reload.',
+    howItWorks: [
+      'Every 5 minutes, and each time you come back to the tab, the page checks whether the site has been updated since it was opened.',
+      'If it has, a box says "A new version of Pixel Alpha is ready" with "Reload now" and "Later". "Later" hides it for 15 minutes, because reloading loses anything typed and not saved yet; it keeps coming back until the page is reloaded.',
+      'It starts working from the next update after this one: a tab opened before this version does not have the check yet.',
+    ],
+    technical: [
+      'lib/appVersion (entry bundle /assets/index-<hash>.js read off index.html), hooks/useNewVersion (fetch /index.html?v=… no-store every 5 min + on focus/visibility, production builds only, stops once seen; snooze 15 min), components/ui/NewVersionPrompt (ConfirmModal), mounted in App. index.html is already served no-cache by nginx.',
+    ],
+  },
+  {
+    id: 'max-drawdown-on-the-return',
+    date: '2026-12-01',
+    kind: 'improved',
+    area: 'Performance',
+    title: 'Max drawdown is measured on the same return as Total Return; admin calendars follow the fee switch',
+    summary:
+      'Every "Max drawdown %" (dashboard, Performance Analytics, Positions, Asset Performance) is now the biggest drop of the account\'s return from its high, in the same percentage points as Total Return beside it. Before, each screen divided a dollar drop by a different balance, one of them today\'s.',
+    howItWorks: [
+      'Example: days of +3%, −1%, −2%, +5%. The return adds up to 3%, 2%, 0%, 5%. The biggest drop from a high is 3 points (from 3% down to 0%), so Max drawdown reads 3%.',
+      'Deposits and withdrawals can no longer move it, because nothing is divided by a balance.',
+      'Asset Performance shows each coin\'s own drawdown on the coin\'s return. Admin → Trading Positions, which adds up everyone\'s trades, shows the drawdown in dollars only: a % of several people\'s money together describes nobody.',
+      'The P&L calendars in the admin pages (a user\'s profile, the master card, the platform view) now follow the "Profit shown: After fees / Before fees" switch, like the customer\'s own calendar. Hover a day for both.',
+    ],
+    technical: [
+      'ReturnCalculator::maxDrawdown (running sum of the days\' % / a coin\'s trade day shares, peak to trough, % points) feeds summary metrics.max_drawdown(_net) (negative), Analytics risk.max_drawdown_pct (positive, over the days in view), asset-performance max_drawdown_pct (both bases); lib/periodReturn.maxDrawdownOfPcts mirrors it for the filtered Positions cards. UserStatsService::maxDrawdownPct removed. AdminInsights strategy compare: return_pct (P&L over today\'s balance, never shown) removed. AdminPnlCalendar reads total/pct vs total_gross/pct_gross from useFeeBasis.',
+    ],
+    links: [{ label: 'Performance Analytics', href: '/dashboard/analytics' }],
+  },
+  {
     id: 'one-return-percent-everywhere',
     date: '2026-12-01',
     kind: 'improved',
