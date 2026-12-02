@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'user-trades-utc-times',
+    date: '2026-12-02',
+    kind: 'fixed',
+    area: 'User Management',
+    title: 'A user\'s trade list shows close times in UTC, the same days the date filters use',
+    summary:
+      'On a user\'s Positions tab and in "Trades in this view", the close time is now shown in UTC. The date filters (like every daily figure on the site) count days in UTC, but the list showed your own time zone, so a trade could appear under one date and be filtered under another.',
+    howItWorks: [
+      'Example: a trade closed at 4:15 PM UTC on 31 October. In Manila that is 12:15 AM on 1 November, so the list used to say "Nov 1" while the trade sat in an "Oct 1 – Oct 31" filter. It now says "Oct 31, 04:15 PM" under the column "Closed At (UTC)".',
+      'A trade with no strategy now reads "Untagged" in the list, the same word the strategy filter and Performance Analytics use (it said "Manual").',
+      'The note under the list now says "matching their exchange account" on the admin page, not "your".',
+      'The customers\' own Positions page is unchanged.',
+    ],
+    technical: [
+      'lib/format fmtDateTimeUtc (timeZone UTC); admin user-detail adapters.toClosedRow uses it and strategyKey; ClosedPositionsTable takes whose ("your" | "their") and closedAtLabel, defaults unchanged for the trader page.',
+    ],
+  },
+  {
     id: 'user-trades-and-one-date-range',
     date: '2026-12-02',
     kind: 'improved',

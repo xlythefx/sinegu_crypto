@@ -141,7 +141,13 @@ export default function UserTradesCard({
                 <span className="min-w-0">{OUTSIDE_CLOSE_EXPLAINED}</span>
               </p>
             )}
-            <ClosedPositionsTable trades={closed} page={page} onPageChange={setPage} />
+            <ClosedPositionsTable
+              trades={closed}
+              page={page}
+              onPageChange={setPage}
+              whose="their"
+              closedAtLabel="Closed At (UTC)"
+            />
           </>
         )}
       </div>

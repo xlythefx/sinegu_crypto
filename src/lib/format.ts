@@ -146,6 +146,24 @@ export function fmtDateTime(dt: string): string {
   })
 }
 
+/**
+ * fmtDateTime in UTC: "Oct 31, 04:15 PM". For lists filtered by DAY, which
+ * the API cuts in UTC: in the reader's zone a trade closed at 16:15 UTC on
+ * Oct 31 reads "Nov 1" in Manila, yet sits in an Oct 1–31 view. The caller
+ * says "UTC" once (a column header), not on every row.
+ */
+export function fmtDateTimeUtc(dt: string): string {
+  const date = parseUtc(dt)
+  if (!date) return dt
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  })
+}
+
 /** fmtDateTime with the year: "Sep 9, 2026, 11:30 AM" in the reader's zone. */
 export function fmtDateTimeYear(dt: string): string {
   const date = parseUtc(dt)

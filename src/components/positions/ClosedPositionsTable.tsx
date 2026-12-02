@@ -18,6 +18,14 @@ interface Props {
   trades: ClosedTrade[]
   page: number
   onPageChange: (next: number) => void
+  /**
+   * Whose trades these are, for the footer: 'your' on the trader's own page,
+   * 'their' when an admin reads one user's (the admin profile, 2026-12-02 —
+   * it said "matching your exchange account" to the admin).
+   */
+  whose?: 'your' | 'their'
+  /** The time column's header ("Closed At"; the admin profile shows UTC). */
+  closedAtLabel?: string
 }
 
 function tickerInitials(ticker: string) {
@@ -30,6 +38,8 @@ export default function ClosedPositionsTable({
   trades,
   page,
   onPageChange,
+  whose = 'your',
+  closedAtLabel = 'Closed At',
 }: Props) {
   const totalPages = Math.max(1, Math.ceil(trades.length / ITEMS_PER_PAGE))
   const start = (page - 1) * ITEMS_PER_PAGE
@@ -46,7 +56,7 @@ export default function ClosedPositionsTable({
               <th className={TH}>Strategy</th>
               <th className={TH}>P&L</th>
               <th className={TH}>Sizing</th>
-              <th className={`${TH} max-[900px]:hidden`}>Closed At</th>
+              <th className={`${TH} max-[900px]:hidden`}>{closedAtLabel}</th>
             </tr>
           </thead>
           <tbody>
@@ -129,7 +139,7 @@ export default function ClosedPositionsTable({
             of {trades.length}
             <span className="block pt-1">
               P&amp;L is shown after exchange fees (commission and funding),
-              matching your exchange account. Fees marked est. are estimated
+              matching {whose} exchange account. Fees marked est. are estimated
               until the exchange&apos;s receipts are matched.
             </span>
           </span>

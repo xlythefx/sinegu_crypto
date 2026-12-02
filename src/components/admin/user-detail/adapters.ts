@@ -2,8 +2,9 @@
  *  `src/components/positions/` tables render. No React here. */
 
 import { displaySymbol } from '../../../lib/chart'
-import { fmtDateTime } from '../../../lib/format'
+import { fmtDateTimeUtc } from '../../../lib/format'
 import { closedTradeSide, openPositionSide } from '../../../lib/tradeSide'
+import { strategyKey } from '../../../lib/tradeScope'
 import type { AdminOpenPosition, AdminPastTrade } from '../../../types/admin'
 import type { ActivePosition, ClosedTrade, Exchange } from '../../positions/types'
 
@@ -40,7 +41,8 @@ export function toClosedRow(t: AdminPastTrade): ClosedTrade {
     qty: t.position_amt,
     entryPrice: t.entry_price ?? null,
     exitPrice: t.price,
-    strategy: t.strategy ?? 'Manual',
+    // "Untagged", the name the strategy filter and Analytics give it.
+    strategy: strategyKey(t.strategy),
     exchange: brokerToExchange(t.broker),
     pnl: t.realized_pnl,
     // What the trade added to its day's % (the API's; null = no balance on record).
@@ -49,7 +51,9 @@ export function toClosedRow(t: AdminPastTrade): ClosedTrade {
     fee: t.exchange_fee,
     feeSource: t.fee_source,
     positions: 1,
-    closedAt: fmtDateTime(t.closed_at),
+    // In UTC, labelled: the date filters cut UTC days, so a local time
+    // would put a late trade on the next day beside an Oct 1–31 filter.
+    closedAt: fmtDateTimeUtc(t.closed_at),
     closeSource: t.close_source ?? null,
     streak: t.streak ?? null,
   }
