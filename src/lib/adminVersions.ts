@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'user-trades-and-one-date-range',
+    date: '2026-12-02',
+    kind: 'improved',
+    area: 'User Management',
+    title: 'A user\'s trades are listed under their Performance Analytics, and the page has one set of dates',
+    summary:
+      'On a user\'s profile, Performance Analytics now ends with "Trades in this view": the open positions and closed trades behind the figures above, following the same filters. The Positions tab gets filters too (coin, strategy, dates). And the dates in the chart\'s "Date Range" box now filter the whole page. Before, they changed only that box, so the cards below seemed to ignore them.',
+    howItWorks: [
+      'Example: on Performance Analytics, set the dates to 1–30 November and pick LTC under Tickers. Every card shows November\'s LTC figures, and "Trades in this view" at the bottom lists exactly those LTC trades.',
+      'The "Date Range" box and the Filters box at the top show the same dates. Change either one (typing a date, "Quick ranges" or "Between transfers") and every card follows. The ✕ clears them back to all time.',
+      'An empty date box now says what it means ("From the start", "Up to today"). Safari used to show today\'s date in grey there, which looked like a filter that was set when it was not.',
+      'The date change is on the customers\' own Performance Analytics page as well. The trades list is admin-only.',
+      'Positions tab: filter by coin, strategy and the day a trade closed. The bar at the top counts the trades shown and their profit after fees, and the filters stay in the link, so a copied link opens on the same trades.',
+      'Dates and strategy narrow closed trades. Open positions follow the exchange and coin only: they have not closed yet, and get a strategy only when they do.',
+      'Under Performance Analytics the list shows the accounts that are still connected, because the figures count only those. If a disconnected account traded in that view, a line says so; the Positions tab lists those trades too.',
+    ],
+    technical: [
+      'PerformanceChartCard: from/to/onRangeChange props from AnalyticsView (no local dates; empty = first day of daily_capital/daily_flows … today; "All time" preset clears). components/ui/OpenDateInput (empty-label overlay) in both. lib/tradeScope mirrors AnalyticsController\'s filters (UTC close day, trimmed symbol, Untagged strategy). UserTradesCard shared by UserPositionsTab (useUrlFilters coin/strategy/date/from/to) and UserAnalyticsTrades (AnalyticsView renderTrades; GET /admin/users/{id}/positions once, connected accounts only). Full admins only (positions read is admin-only). Frontend only.',
+    ],
+  },
+  {
     id: 'new-version-prompt',
     date: '2026-12-01',
     kind: 'new',

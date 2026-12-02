@@ -1,0 +1,91 @@
+/**
+ * Which of a user's positions and closed trades fall inside a filter view —
+ * the client-side twin of the Performance Analytics filters
+ * (`AnalyticsController`: exchange, close date, ticker chips, strategy chips),
+ * so a list of trades shown beside the page's figures holds exactly the trades
+ * those figures were computed from. Pure — no React.
+ *
+ * Rules copied from the API, so the two cannot drift:
+ * - a close's DAY is the first 10 characters of `closed_at` (a UTC string),
+ *   both ends inclusive, '' = open-ended;
+ * - a ticker matches on the trimmed symbol, exactly;
+ * - a trade with no strategy is "Untagged", so it can be picked too;
+ * - an empty chip selection passes everything, whatever its mode.
+ */
+import type { AdminOpenPosition, AdminPastTrade } from '../types/admin'
+import type { ChipMode } from '../types/analytics'
+
+/** The strategy key of a trade with none (`AnalyticsController::UNTAGGED`). */
+export const UNTAGGED_STRATEGY = 'Untagged'
+
+export interface TradeScope {
+  /** 'all' or an exchange key ('binance', 'mexc', 'bybit'). */
+  exchange: string
+  /** 'YYYY-MM-DD' or '' (no lower bound). */
+  from: string
+  /** 'YYYY-MM-DD' or '' (no upper bound). */
+  to: string
+  symbols: string[]
+  symbolMode: ChipMode
+  strategies: string[]
+  strategyMode: ChipMode
+}
+
+export const OPEN_SCOPE: TradeScope = {
+  exchange: 'all',
+  from: '',
+  to: '',
+  symbols: [],
+  symbolMode: 'include',
+  strategies: [],
+  strategyMode: 'include',
+}
+
+export function strategyKey(raw: string | null | undefined): string {
+  const key = (raw ?? '').trim()
+  return key === '' ? UNTAGGED_STRATEGY : key
+}
+
+function passes(selected: string[], mode: ChipMode, value: string): boolean {
+  if (selected.length === 0) return true
+  const has = selected.includes(value)
+  return mode === 'include' ? has : !has
+}
+
+function inExchange(scope: TradeScope, exchange: string | undefined): boolean {
+  return scope.exchange === 'all' || (exchange ?? 'binance') === scope.exchange
+}
+
+/** One closed trade against every facet of the view. */
+export function tradeInScope(t: AdminPastTrade, scope: TradeScope): boolean {
+  const day = (t.closed_at ?? '').slice(0, 10)
+  return (
+    inExchange(scope, t.exchange) &&
+    (scope.from === '' || day >= scope.from) &&
+    (scope.to === '' || day <= scope.to) &&
+    passes(scope.symbols, scope.symbolMode, (t.symbol ?? '').trim()) &&
+    passes(scope.strategies, scope.strategyMode, strategyKey(t.strategy))
+  )
+}
+
+/**
+ * One OPEN position against the view. Dates do not apply (it is open now),
+ * and neither does a strategy: an open position carries no strategy until it
+ * closes — the same reason the API leaves unrealized P&L out of a chip view.
+ */
+export function positionInScope(p: AdminOpenPosition, scope: TradeScope): boolean {
+  return inExchange(scope, p.exchange) && passes(scope.symbols, scope.symbolMode, (p.symbol ?? '').trim())
+}
+
+/** A stable string for a scope — a React key, or a "did the view change" test. */
+export function scopeKey(scope: TradeScope): string {
+  return [
+    scope.exchange,
+    scope.from,
+    scope.to,
+    scope.symbolMode,
+    [...scope.symbols].sort().join(','),
+    scope.strategyMode,
+    [...scope.strategies].sort().join(','),
+  ].join('|')
+}

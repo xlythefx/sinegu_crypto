@@ -456,7 +456,39 @@ function buildProfile() {
     },
   }
 
-  return { analytics, invoices, dailyPnl, detail, summary }
+  // Every close behind the figures, one row per trade (the day's figures
+  // split evenly), newest first — the Positions tab and "Trades in this view".
+  const pick = seeded(11)
+  const PRICES = { LTCUSDT: 92.4, RENDERUSDT: 7.12, SOLUSDT: 151.3 }
+  const pastTrades = []
+  let tradeId = 5000
+  for (const x of days) {
+    for (let k = 0; k < x.trades; k++) {
+      const r = pick()
+      const symbol = r < 0.6 ? 'LTCUSDT' : r < 0.85 ? 'RENDERUSDT' : 'SOLUSDT'
+      const long = pick() < 0.6
+      const price = PRICES[symbol]
+      pastTrades.push({
+        id: tradeId++, exchange: 'binance', account_id: 11, account_name: 'Main', account_balance: r2(balance),
+        symbol, price, entry_price: r2(price * (long ? 0.99 : 1.01)),
+        realized_pnl: r2(x.net / x.trades), exchange_fee: r2(x.fee / x.trades), fee_source: 'actual',
+        position_side: long ? 'LONG' : 'SHORT', side: long ? 'SELL' : 'BUY', strategy: 'ABCD-v1',
+        closed_at: `${x.day} ${String(6 + k * 5).padStart(2, '0')}:15:00`, position_amt: symbol === 'LTCUSDT' ? 14 : 120,
+        close_source: 'bot', pct: null, pct_gross: null, streak: null, broker: 'Binance',
+      })
+    }
+  }
+  pastTrades.reverse()
+  const positions = {
+    positions: [{
+      id: 70, exchange: 'binance', account_id: 11, account_name: 'Main', account_balance: r2(balance),
+      symbol: 'LTCUSDT', position_side: 'LONG', position_amt: 14, price: 93.1, entry_price: 92.2,
+      unrealized_pnl: unrealized, broker: 'Binance',
+    }],
+    trades: pastTrades,
+  }
+
+  return { analytics, invoices, dailyPnl, detail, summary, positions }
 }
 const PROFILE = buildProfile()
 
@@ -469,7 +501,7 @@ function userProfile(path) {
     case 'daily-pnl': return { success: true, days: PROFILE.dailyPnl }
     case 'analytics': return { success: true, analytics: PROFILE.analytics }
     case 'invoices': return { success: true, invoices: PROFILE.invoices }
-    case 'positions': return { success: true, positions: [], trades: [] }
+    case 'positions': return { success: true, ...PROFILE.positions }
     case 'timeline': return { success: true, events: sampleTimeline() }
     case 'signals': return { success: true, ...sampleSignals() }
     default: return undefined

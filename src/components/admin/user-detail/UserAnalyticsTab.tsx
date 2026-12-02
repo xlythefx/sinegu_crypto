@@ -1,10 +1,12 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AnalyticsView from '../../analytics/AnalyticsView'
+import UserAnalyticsTrades from './UserAnalyticsTrades'
 import { useApiData } from '../../../hooks/useApiData'
-import { getAdminUserInvoices } from '../../../services/admin'
+import { getAdminUserInvoices, getAdminUserPositions } from '../../../services/admin'
 import type { AnalyticsFilters } from '../../../services/analytics'
 import type { Analytics } from '../../../types/analytics'
+import type { AdminPositionsData, AdminUserAccount } from '../../../types/admin'
 import type { Invoice } from '../../../lib/billing'
 
 interface UserAnalyticsTabProps {
@@ -16,6 +18,12 @@ interface UserAnalyticsTabProps {
    * (403), so the monthly table simply has no billing column for them.
    */
   withInvoices: boolean
+  /**
+   * The user's exchange accounts, for the "Trades in this view" list under
+   * the figures. Undefined for a read-only collaborator: the API refuses them
+   * positions (403), so there is no list.
+   */
+  accounts?: AdminUserAccount[]
 }
 
 /**
@@ -30,8 +38,17 @@ export default function UserAnalyticsTab({
   user,
   fetchAnalytics,
   withInvoices,
+  accounts,
 }: UserAnalyticsTabProps) {
   const navigate = useNavigate()
+  // Every exchange and every row once; the list narrows them to the view.
+  const withTrades = accounts !== undefined
+  const fetchTrades = useCallback(
+    (): Promise<AdminPositionsData | null> =>
+      withTrades ? getAdminUserPositions(uniId, 'all') : Promise.resolve(null),
+    [uniId, withTrades],
+  )
+  const trades = useApiData(fetchTrades, [fetchTrades])
   // Every exchange: the analytics view narrows them to its own exchange filter.
   const fetchInvoices = useCallback(
     (): Promise<Invoice[] | null> =>
@@ -55,6 +72,21 @@ export default function UserAnalyticsTab({
               navigate(`/admin/invoices/${inv.id}`, {
                 state: { backLabel: `Back to ${user.name || 'the profile'}` },
               })
+          : undefined
+      }
+      renderTrades={
+        accounts
+          ? (scope, measuredTrades) => (
+              <UserAnalyticsTrades
+                data={trades.data}
+                loading={trades.loading}
+                error={trades.error}
+                onRetry={trades.reload}
+                accounts={accounts}
+                scope={scope}
+                measuredTrades={measuredTrades}
+              />
+            )
           : undefined
       }
     />

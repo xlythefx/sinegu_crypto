@@ -9,6 +9,7 @@ import {
   fmtSignedPct,
 } from '../../lib/format'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import OpenDateInput from '../ui/OpenDateInput'
 import RangePresetMenu from './RangePresetMenu'
 import TransferSegmentsModal from './TransferSegmentsModal'
 import PeriodReturnModal from './PeriodReturnModal'
@@ -28,6 +29,9 @@ type Tab = 'cumulative' | 'daily' | 'capital' | 'range'
 type Period = 'Daily' | 'Weekly' | 'Monthly' | 'All Time'
 
 const PERIODS: Period[] = ['Daily', 'Weekly', 'Monthly', 'All Time']
+
+const RANGE_DATE_INPUT =
+  'h-[42px] border border-border rounded-nav bg-surface2 text-text px-3 font-mono text-[13px] [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]'
 
 /** How many trailing buckets each period keeps ('All Time' keeps everything). */
 const PERIOD_LIMIT: Record<Period, number> = {
@@ -152,12 +156,24 @@ interface PerformanceChartCardProps {
   baseline: number
   /** Set when some of the days carry no fee on record. */
   feesSince: string | null
+  /** The PAGE's date filter ('YYYY-MM-DD', '' = open-ended)… */
+  from: string
+  to: string
+  /** …and the way to change it: the Date Range tab's dates ARE the page's. */
+  onRangeChange: (from: string, to: string) => void
 }
 
 /** "Performance Analytics" — cumulative / daily P&L charts plus a date-range
  *  summary, with a time-period filter menu. Drawn on the basis the "Profit
  *  shown" switch picks (after fees by default); hovering a point reads out
- *  the other basis beside it. */
+ *  the other basis beside it.
+ *
+ *  The Date Range tab has no dates of its own (2026-12-02, Dima: "when I
+ *  filter dates the data below is not changing"). It used to keep a private
+ *  From / To, so picking dates there moved its three tiles and nothing else
+ *  on the page. It now shows and sets the page's date filter: a date, a
+ *  quick range or a stretch between transfers narrows every card, and the
+ *  filter panel's dates show here. Empty = the account's first day / today. */
 export default function PerformanceChartCard({
   dailyPnl,
   dailyPnlNet,
@@ -172,6 +188,9 @@ export default function PerformanceChartCard({
   refreshing = false,
   baseline,
   feesSince,
+  from,
+  to,
+  onRangeChange,
 }: PerformanceChartCardProps) {
   const [tab, setTab] = useState<Tab>('cumulative')
   const [period, setPeriod] = useState<Period>('Daily')
@@ -199,16 +218,21 @@ export default function PerformanceChartCard({
     [entries, afterFees],
   )
 
-  // The range the tab opens on (the 30 days up to the last trade), kept so
-  // the clear button returns to exactly it.
-  const [defaultRange] = useState(() => {
-    const last = entries[entries.length - 1]?.[0] ?? todayIso()
-    const d = new Date(`${last}T00:00:00`)
-    d.setDate(d.getDate() - 30)
-    return { from: d.toISOString().slice(0, 10), to: last }
-  })
-  const [fromDate, setFromDate] = useState(defaultRange.from)
-  const [toDate, setToDate] = useState(defaultRange.to)
+  // The account's first day with a trade or a transfer. Read off the
+  // all-time series (`daily_capital`, `daily_flows`), never `dailyPnl` alone,
+  // which the page's own date filter has already narrowed.
+  const firstDay = useMemo(() => {
+    let first: string | null = entries[0]?.[0] ?? null
+    for (const day of [...Object.keys(dailyCapital), ...Object.keys(dailyFlows)]) {
+      if (first === null || day < first) first = day
+    }
+    return first
+  }, [entries, dailyCapital, dailyFlows])
+  // The window the Date Range tab measures: the page's filter, an open end
+  // reading as the first day / today.
+  const today = todayIso()
+  const fromDate = from || firstDay || today
+  const toDate = to || today
 
   const view = useMemo(() => {
     const all = bucketize(chartEntries, period)
@@ -487,31 +511,21 @@ export default function PerformanceChartCard({
   // Re-keys the tiles' light sweep, so it replays on every range change.
   const sheenKey = `${fromDate}|${toDate}|${filtered ? 1 : 0}`
 
-  const firstTradeDay = entries[0]?.[0] ?? null
-  const presets = useMemo(() => {
-    const today = todayIso()
-    const firstFlow = Object.keys(dailyFlows).sort()[0] ?? null
-    const firstDay =
-      firstTradeDay && firstFlow
-        ? firstTradeDay < firstFlow
-          ? firstTradeDay
-          : firstFlow
-        : (firstTradeDay ?? firstFlow)
-    return {
+  const presets = useMemo(
+    () => ({
       quick: quickPresets(firstDay, today),
-      segments: transferSegments(
-        dailyFlows,
-        firstTradeDay,
-        today,
-        fmtShortDate,
-        fmtSignedMoney,
-      ),
-    }
-  }, [dailyFlows, firstTradeDay])
+      // firstDay is a trade day whenever it comes before the first transfer,
+      // which is the only case the "Before …" stretch is offered for.
+      segments: transferSegments(dailyFlows, firstDay, today, fmtShortDate, fmtSignedMoney),
+    }),
+    [dailyFlows, firstDay, today],
+  )
 
+  // Every shortcut sets the PAGE's dates. "All time" clears them rather than
+  // pinning today's date, so the view stays open-ended tomorrow.
   const applyPreset = (p: RangePreset) => {
-    setFromDate(p.from)
-    setToDate(p.to)
+    if (p.id === 'all') onRangeChange('', '')
+    else onRangeChange(p.from, p.to)
   }
   const isActive = (p: RangePreset) => p.from === fromDate && p.to === toDate
   const activeSegment = presets.segments.find(isActive)
@@ -726,15 +740,12 @@ export default function PerformanceChartCard({
               activeId={presets.quick.find(isActive)?.id ?? null}
               onPick={applyPreset}
             />
-            {(fromDate !== defaultRange.from || toDate !== defaultRange.to) && (
+            {(from !== '' || to !== '') && (
               <button
                 type="button"
                 aria-label="Clear the date range"
-                title="Back to the last 30 days"
-                onClick={() => {
-                  setFromDate(defaultRange.from)
-                  setToDate(defaultRange.to)
-                }}
+                title="Back to all time (clears the page's dates)"
+                onClick={() => onRangeChange('', '')}
                 className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-btn border border-border bg-surface2 text-muted cursor-pointer transition-colors hover:text-text hover:border-accent-line"
               >
                 <X size={15} />
@@ -949,25 +960,31 @@ export default function PerformanceChartCard({
               <span className="text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
                 From date
               </span>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="h-[42px] border border-border rounded-nav bg-surface2 text-text px-3 font-mono text-[13px] [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
+              <OpenDateInput
+                value={from}
+                max={to || undefined}
+                onChange={(next) => onRangeChange(next, to)}
+                emptyLabel={firstDay ? `From the start (${fmtMediumDate(firstDay)})` : 'From the start'}
+                className={RANGE_DATE_INPUT}
               />
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
                 To date
               </span>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="h-[42px] border border-border rounded-nav bg-surface2 text-text px-3 font-mono text-[13px] [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]"
+              <OpenDateInput
+                value={to}
+                min={from || undefined}
+                onChange={(next) => onRangeChange(from, next)}
+                emptyLabel="Up to today"
+                className={RANGE_DATE_INPUT}
               />
             </label>
           </div>
+          {/* Say it once, plainly: these are the page's dates. */}
+          <p className="-mt-1.5 text-[11.5px] text-muted">
+            These dates filter the whole page — every card follows them.
+          </p>
 
           <div className="relative overflow-hidden border border-accent-line bg-[linear-gradient(160deg,var(--accentSoft),var(--surface))] rounded-rail py-[18px] px-5 animate-[fadeup_0.4s_ease-out_both]">
             <Sheen key={sheenKey} />

@@ -1,30 +1,35 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import DataState from '../../dashboard/DataState'
 import PnlOverview from '../../positions/PnlOverview'
-import ActivePositionsTable from '../../positions/ActivePositionsTable'
-import ClosedPositionsTable from '../../positions/ClosedPositionsTable'
-import CloseSourceChip, { OUTSIDE_CLOSE_EXPLAINED } from '../positions/CloseSourceChip'
-import { toActiveRow, toClosedRow } from './adapters'
+import UserTradesCard from './UserTradesCard'
+import {
+  ActiveFilters,
+  DateRangeFilter,
+  FilterGroup,
+  FilterPanel,
+  FilterSelect,
+  type ActiveFilterItem,
+  type FilterSelectOption,
+} from '../../ui/filters'
 import { useApiData } from '../../../hooks/useApiData'
-import { matchesClosedBy, type ClosedByFilter } from '../../../lib/adminPositionRows'
+import { useUrlFilters } from '../../../hooks/useUrlFilters'
 import { getAdminUserPositions } from '../../../services/admin'
+import { displaySymbol } from '../../../lib/chart'
+import { DATE_PRESETS, dateRangeLabel, rangeFor, type DatePreset } from '../../../lib/dateRange'
+import { fmtSignedMoney } from '../../../lib/format'
+import {
+  OPEN_SCOPE,
+  positionInScope,
+  scopeKey,
+  strategyKey,
+  tradeInScope,
+  type TradeScope,
+} from '../../../lib/tradeScope'
 import type { AdminUserSummary } from '../../../types/admin'
 import type { ExchangePillValue } from './ExchangeFilterPill'
 
-type Tab = 'active' | 'closed'
-
-const SEG = 'flex gap-[3px] rounded-seg border border-hair bg-surface2 p-1'
-const SEG_BTN = 'font-body rounded-btn border py-[7px] px-[13px] text-[12.5px]'
-const SEG_ON = 'bg-surface border-border text-text font-bold'
-const SEG_OFF = 'border-transparent bg-transparent text-muted font-semibold'
-const COUNT =
-  'ml-2 inline-flex h-[18px] min-w-5 items-center justify-center rounded-pill border border-accent-line bg-accent-soft px-[5px] font-mono text-[10.5px] font-semibold text-accent'
-
-const CLOSED_BY: { value: ClosedByFilter; label: string; title?: string }[] = [
-  { value: 'all', label: 'All', title: 'Every closed trade, including older ones that were never judged' },
-  { value: 'outside', label: 'Outside the bot', title: OUTSIDE_CLOSE_EXPLAINED },
-  { value: 'bot', label: 'By the bot', title: 'Closed by the bot: a TradingView exit, a retry or an admin’s manual close' },
-]
+const ROW = 'flex w-full flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-3.5'
+const DEFAULTS = { coin: 'all', strategy: 'all', date: 'all', from: '', to: '' }
 
 interface UserPositionsTabProps {
   uniId: string
@@ -32,13 +37,32 @@ interface UserPositionsTabProps {
   summary: AdminUserSummary | null
 }
 
+/** "LTCUSDT (12)" options, most-traded first, after an "All" entry. */
+function countOptions(
+  values: string[],
+  allLabel: string,
+  label: (v: string) => string = (v) => v,
+): FilterSelectOption[] {
+  const counts = new Map<string, number>()
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
+  return [
+    { value: 'all', label: allLabel },
+    ...[...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([value, count]) => ({ value, label: label(value), count })),
+  ]
+}
+
 /**
- * Positions tab: P&L tiles + Active/Closed switcher reusing the shared
- * positions tables (closed side paginated 10/page).
+ * Positions tab: P&L tiles, a filter bar (coin, strategy, dates — 2026-12-02,
+ * Dima could not find a user's trades) and the Active / Closed lists.
  *
  * The exchange pill is sent to the API rather than applied to the rows: the
  * server reads only that venue's tables, so the tiles (from the summary,
- * fetched under the same scope) and the lists describe the same money.
+ * fetched under the same scope) and the lists describe the same money. The
+ * coin / strategy / date filters narrow the rows already loaded, with the
+ * same rules as Performance Analytics (`lib/tradeScope`), and live in the URL.
+ * Dates and strategy narrow CLOSED trades; an open position follows the coin.
  */
 export default function UserPositionsTab({
   uniId,
@@ -53,27 +77,42 @@ export default function UserPositionsTab({
     fetchPositions,
   ])
 
-  const [tab, setTab] = useState<Tab>('active')
-  const [page, setPage] = useState(1)
-  const [closedBy, setClosedBy] = useState<ClosedByFilter>('all')
+  const f = useUrlFilters(DEFAULTS, { allowed: { date: DATE_PRESETS.map((p) => p.value) } })
+  const v = f.filters
+  const preset = v.date as DatePreset
+  const range = rangeFor(preset, { from: v.from, to: v.to })
 
+  const scope = useMemo<TradeScope>(
+    () => ({
+      ...OPEN_SCOPE,
+      from: range.from,
+      to: range.to,
+      symbols: v.coin === 'all' ? [] : [v.coin],
+      strategies: v.strategy === 'all' ? [] : [v.strategy],
+    }),
+    [range.from, range.to, v.coin, v.strategy],
+  )
 
-  const active = useMemo(
-    () => (data?.positions ?? []).map(toActiveRow),
+  const positions = useMemo(
+    () => (data?.positions ?? []).filter((p) => positionInScope(p, scope)),
+    [data, scope],
+  )
+  const trades = useMemo(
+    () => (data?.trades ?? []).filter((t) => tradeInScope(t, scope)),
+    [data, scope],
+  )
+
+  const coinOptions = useMemo(
+    () =>
+      countOptions(
+        [...(data?.trades ?? []), ...(data?.positions ?? [])].map((t) => t.symbol.trim()),
+        'All coins',
+        displaySymbol,
+      ),
     [data],
   )
-  // The shared trader table has no slot for a per-row tag, so "who closed
-  // it" is a filter here: "Outside the bot" lists exactly those trades.
-  const closed = useMemo(
-    () =>
-      (data?.trades ?? [])
-        .filter((t) => matchesClosedBy(t, closedBy))
-        .map(toClosedRow),
-    [data, closedBy],
-  )
-  const closedTotal = data?.trades.length ?? 0
-  const outsideCount = useMemo(
-    () => (data?.trades ?? []).filter((t) => t.close_source === 'outside').length,
+  const strategyOptions = useMemo(
+    () => countOptions((data?.trades ?? []).map((t) => strategyKey(t.strategy)), 'All strategies'),
     [data],
   )
 
@@ -88,6 +127,20 @@ export default function UserPositionsTab({
     )
   }
 
+  const chips: ActiveFilterItem[] = []
+  if (v.coin !== 'all') chips.push({ key: 'coin', label: `Coin: ${displaySymbol(v.coin)}`, onRemove: () => f.reset('coin') })
+  if (v.strategy !== 'all') chips.push({ key: 'strategy', label: `Strategy: ${v.strategy}`, onRemove: () => f.reset('strategy') })
+  if (v.date !== 'all') {
+    chips.push({
+      key: 'date',
+      label: dateRangeLabel(preset, v.from, v.to),
+      onRemove: () => f.setMany({ date: 'all', from: '', to: '' }),
+    })
+  }
+  const narrowed = chips.length > 0
+  // realized_pnl is after fees (the exchange's own figure for the trade).
+  const pnl = trades.reduce((sum, t) => sum + (t.realized_pnl ?? 0), 0)
+
   return (
     <>
       {summary && (
@@ -99,86 +152,57 @@ export default function UserPositionsTab({
         />
       )}
 
-      <div className="rounded-card border border-border bg-surface px-5 py-[18px]">
-        <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
-          {/* who closed it — Closed tab only (an open position has no closer) */}
-          {tab === 'closed' && (
-            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-faint">
-                Closed by
-              </span>
-              <div
-                className={`${SEG} max-w-full overflow-x-auto`}
-                role="group"
-                aria-label="Filter by who closed the trade"
-              >
-                {CLOSED_BY.map(({ value, label, title }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`${SEG_BTN} whitespace-nowrap ${closedBy === value ? SEG_ON : SEG_OFF}`}
-                    title={title}
-                    aria-pressed={closedBy === value}
-                    onClick={() => {
-                      setClosedBy(value)
-                      setPage(1)
-                    }}
-                  >
-                    {label}
-                    {value === 'outside' && <span className={COUNT}>{outsideCount}</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className={`${SEG} ml-auto`}>
-            {(
-              [
-                ['active', 'Active Positions', active.length],
-                ['closed', 'Closed Positions', closedTotal],
-              ] as const
-            ).map(([key, label, count]) => (
-              <button
-                key={key}
-                type="button"
-                className={`${SEG_BTN} ${tab === key ? SEG_ON : SEG_OFF}`}
-                onClick={() => {
-                  setTab(key)
-                  setPage(1)
-                }}
-              >
-                {label}
-                <span className={COUNT}>{count}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* keyed re-mount replays the reveal on tab / filter / page switch */}
-        <div
-          key={`${tab}-${closedBy}-${page}`}
-          className="animate-[fadeup_0.35s_ease-out]"
+      <div className="mb-stack flex flex-col gap-3">
+        <FilterPanel
+          activeCount={chips.length}
+          onClearAll={f.clear}
+          summary={
+            narrowed
+              ? `${trades.length.toLocaleString()} of ${data.trades.length.toLocaleString()} closed trades · ${fmtSignedMoney(pnl)} after fees`
+              : `${data.trades.length.toLocaleString()} closed trades · ${fmtSignedMoney(pnl)} after fees`
+          }
         >
-          {tab === 'active' ? (
-            <ActivePositionsTable rows={active} />
-          ) : (
-            <>
-              {closedBy === 'outside' && closed.length > 0 && (
-                <p className="mb-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[12.5px] text-muted">
-                  <CloseSourceChip source="outside" />
-                  <span className="min-w-0">{OUTSIDE_CLOSE_EXPLAINED}</span>
-                </p>
-              )}
-              <ClosedPositionsTable
-                trades={closed}
-                page={page}
-                onPageChange={setPage}
+          <div className={ROW}>
+            <FilterGroup label="Coin">
+              <FilterSelect value={v.coin} onChange={(x) => f.set('coin', x)} options={coinOptions} ariaLabel="Coin" />
+            </FilterGroup>
+            <FilterGroup label="Strategy">
+              <FilterSelect
+                value={v.strategy}
+                onChange={(x) => f.set('strategy', x)}
+                options={strategyOptions}
+                ariaLabel="Strategy"
               />
-            </>
-          )}
-        </div>
+            </FilterGroup>
+          </div>
+          <div className={ROW}>
+            <FilterGroup label="Closed">
+              <DateRangeFilter
+                preset={preset}
+                from={v.from}
+                to={v.to}
+                onChange={(d) =>
+                  f.setMany(d.preset === 'custom' ? { date: d.preset, from: d.from, to: d.to } : { date: d.preset, from: '', to: '' })
+                }
+              />
+            </FilterGroup>
+          </div>
+        </FilterPanel>
+        {narrowed && <ActiveFilters items={chips} onClearAll={f.clear} />}
       </div>
+
+      <UserTradesCard
+        positions={positions}
+        trades={trades}
+        viewKey={`${exchange}|${scopeKey(scope)}`}
+        // A link that arrives with dates is about closed trades.
+        initialTab={v.date !== 'all' ? 'closed' : 'active'}
+        note={
+          v.date !== 'all' || v.strategy !== 'all'
+            ? 'Dates and strategy narrow closed trades. Open positions follow the coin only: they have not closed yet, and carry no strategy until they do.'
+            : undefined
+        }
+      />
     </>
   )
 }

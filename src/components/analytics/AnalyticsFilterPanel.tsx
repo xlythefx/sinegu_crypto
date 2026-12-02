@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CalendarRange, Layers, SlidersHorizontal, X } from 'lucide-react'
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
 import ChipFilterPanel, { type ChipOption } from './ChipFilterPanel'
+import OpenDateInput from '../ui/OpenDateInput'
 import { fmtMediumDate } from '../../lib/format'
 import type { ChipMode } from '../../types/analytics'
 
@@ -293,24 +294,26 @@ export default function AnalyticsFilterPanel({
                 <span className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
                   <CalendarRange size={12} /> From
                 </span>
-                <input
-                  type="date"
+                <OpenDateInput
                   value={filters.from}
                   max={filters.to || undefined}
-                  onChange={(e) => onFrom(e.target.value)}
-                  className={`${DATE_INPUT} min-w-[150px]`}
+                  onChange={onFrom}
+                  emptyLabel="From the start"
+                  className={DATE_INPUT}
+                  wrapperClassName="min-w-[150px]"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
                 <span className="text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
                   To
                 </span>
-                <input
-                  type="date"
+                <OpenDateInput
                   value={filters.to}
                   min={filters.from || undefined}
-                  onChange={(e) => onTo(e.target.value)}
-                  className={`${DATE_INPUT} min-w-[150px]`}
+                  onChange={onTo}
+                  emptyLabel="Up to today"
+                  className={DATE_INPUT}
+                  wrapperClassName="min-w-[150px]"
                 />
               </label>
               <button

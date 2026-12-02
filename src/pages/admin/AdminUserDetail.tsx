@@ -319,6 +319,7 @@ export default function AdminUserDetail() {
               user={{ name: user.name || null, email: user.email || null }}
               fetchAnalytics={fetchAnalytics}
               withInvoices={!readOnly}
+              accounts={readOnly ? undefined : (user.accounts ?? [])}
             />
           ) : tab === 'invoices' ? (
             <UserInvoicesTab

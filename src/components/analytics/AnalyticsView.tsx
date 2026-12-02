@@ -29,6 +29,7 @@ import { displaySymbol } from '../../lib/chart'
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
 import type { Analytics, ChipMode, DayExtreme } from '../../types/analytics'
 import type { Invoice } from '../../lib/billing'
+import type { TradeScope } from '../../lib/tradeScope'
 
 /** Toggle one value in a Set, returning a new Set (never mutate state). */
 function toggle(set: Set<string>, value: string): Set<string> {
@@ -71,6 +72,12 @@ interface AnalyticsViewProps {
   invoices?: Invoice[]
   /** Opens one invoice's "how this bill was worked out". */
   onOpenInvoice?: (invoice: Invoice) => void
+  /**
+   * Renders the list of trades behind the figures at the bottom of the page
+   * (the admin's read of one user, 2026-12-02), given the view the filters
+   * pick and how many closed trades the API measured in it.
+   */
+  renderTrades?: (scope: TradeScope, measuredTrades: number) => ReactNode
 }
 
 /** The best and worst day AFTER fees — the API picks them before fees, and on
@@ -100,6 +107,7 @@ export default function AnalyticsView({
   adminView = false,
   invoices,
   onOpenInvoice,
+  renderTrades,
 }: AnalyticsViewProps) {
   /** Wrap one card in the screenshot control — only when `capture` is set. */
   const cap = (title: string, card: ReactNode) =>
@@ -150,6 +158,19 @@ export default function AnalyticsView({
   const strategyKey = useMemo(
     () => [...strategies].sort().join('|'),
     [strategies],
+  )
+  // The same view as one value, for the trades list under the figures.
+  const scope = useMemo<TradeScope>(
+    () => ({
+      exchange: filters.exchange,
+      from: filters.from,
+      to: filters.to,
+      symbols: symbolKey ? symbolKey.split('|') : [],
+      symbolMode,
+      strategies: strategyKey ? strategyKey.split('|') : [],
+      strategyMode,
+    }),
+    [filters, symbolKey, symbolMode, strategyKey, strategyMode],
   )
 
   const { data, loading, error, reload } = useApiData(
@@ -331,6 +352,9 @@ export default function AnalyticsView({
                   refreshing={refreshing}
                   baseline={data.baseline}
                   feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
+                  from={filters.from}
+                  to={filters.to}
+                  onRangeChange={(from, to) => setFilters((f) => ({ ...f, from, to }))}
                 />,
               )}
             </Dimmable>
@@ -406,6 +430,7 @@ export default function AnalyticsView({
               )}
             </Dimmable>
           </div>
+          {renderTrades?.(scope, data.fees.trades_with_fee + data.fees.trades_without_fee)}
         </div>
       ) : loading ? (
         <AnalyticsSkeleton />
