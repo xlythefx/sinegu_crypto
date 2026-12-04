@@ -1111,7 +1111,20 @@ def _run_account(
                     "retryable": retryable,
                     "sizing": sizing,
                     **({"leverage_refused": leverage_refused} if leverage_refused else {}),
+                    # What the look-up after an unanswered order found
+                    # (trading_handler.confirm_entry): not_placed | unknown.
+                    **({"entry_check": result["entry_check"]} if result and result.get("entry_check") else {}),
                 }
+
+            # No answer arrived, but the look-up found the order filled
+            # (confirm_entry): from here it is an ordinary fill, of what the
+            # exchange says executed — so the position, the entry's tag (the
+            # balance it was sized on) and the stack depth are all recorded.
+            confirmed_late = bool(result.get("confirmed_late"))
+            if confirmed_late and result.get("quantity") and float(result["quantity"]) != quantity:
+                # A partial fill: the sizing block keeps the planned size.
+                quantity = float(result["quantity"])
+                sizing["quantity_filled"] = quantity
 
             # The order's real executed price beats TradingView's `close` for the
             # snapshot: `price` is what the strategy saw, not what we paid. Still
@@ -1145,6 +1158,9 @@ def _run_account(
                 "max_increments": int(max_increments) or None,
                 # Shrunk to fit the exchange's position limit (the hourly email lists these).
                 **({"shrunk_by_limit": True} if limit["action"] == "shrink" else {}),
+                # The exchange did not answer in time; a look-up confirmed the
+                # fill (Signal Log pill). `late_error` is what the order call said.
+                **({"confirmed_late": True, "late_error": result.get("late_error")} if confirmed_late else {}),
             }
 
         # --- EXIT_LONG / EXIT_SHORT ------------------------------------------

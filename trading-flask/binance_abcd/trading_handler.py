@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from typing import Any, Dict, Optional
 
 from binance_abcd.binance_api import (
@@ -23,6 +24,8 @@ from binance_abcd.binance_api import (
 )
 from binance_abcd.exchange_api import ExchangeClient, mode_key, want_hedge  # noqa: F401 - want_hedge re-exported
 from binance_abcd.hooks import (
+    ENTRY_CONFIRM_ATTEMPTS,
+    ENTRY_CONFIRM_SECONDS,
     EXIT_RETRY_ATTEMPTS,
     EXIT_RETRY_SECONDS,
     FILL_SUMMARY_ATTEMPTS,
@@ -137,19 +140,106 @@ def _failure_dict(result: Any, ticker: str) -> Dict[str, Any]:
     return {"result": None, "error": "No response", "exchange_response": "", "symbol": ticker, "transient": True}
 
 
+# --- Entry confirmation --------------------------------------------------------
+# What a look-up after an unanswered entry concluded (confirm_entry).
+ENTRY_LANDED = "landed"          # the venue holds a fill under our id
+ENTRY_NOT_PLACED = "not_placed"  # the venue says no such order, or it ended unfilled
+ENTRY_UNKNOWN = "unknown"        # the look-up itself failed — nothing is known
+
+# Order states that will not change any more. A market order normally ends
+# FILLED; EXPIRED / CANCELED can still carry a partial fill, which is a position.
+_ORDER_DONE = frozenset({"FILLED", "CANCELED", "EXPIRED", "EXPIRED_IN_MATCH", "REJECTED"})
+
+# Appended to the failure's error so the Signal Log, the admin alert and the
+# hourly email say what the look-up found. No "balance"/"margin"/"api key" in
+# them: SignalHealth::classify files a failure by such words.
+_CHECK_TEXT = {
+    ENTRY_NOT_PLACED: "checked with the exchange afterwards: the order was NOT placed",
+    ENTRY_UNKNOWN: "could not check with the exchange whether it went through: look at this account on the exchange",
+}
+
+
+def new_entry_order_id() -> str:
+    """Our id for one entry order: `pa-e-` + 24 hex (29 chars; Binance allows
+    36 of [.A-Z:/a-z0-9_-]). Unique per order, so a look-up finds only it."""
+    return f"pa-e-{uuid.uuid4().hex[:24]}"
+
+
+def confirm_entry(api: ExchangeClient, ticker: str, client_order_id: str) -> tuple[str, Optional[dict]]:
+    """After an entry whose answer never arrived: did the venue take it?
+
+    (ENTRY_LANDED, found) with the venue's own order, or (ENTRY_NOT_PLACED |
+    ENTRY_UNKNOWN, found-or-None). Asks up to ENTRY_CONFIRM_ATTEMPTS times,
+    waiting ENTRY_CONFIRM_SECONDS × attempt first — a request that timed out
+    may still be inside the exchange, so "no such order" is only believed once
+    it is still the answer at the end, and an order still working is asked
+    about again. Never re-places anything: that is what makes it safe, where
+    replaying an entry blind would turn one signal into two positions.
+    """
+    verdict, last = ENTRY_UNKNOWN, None
+    attempts = max(1, ENTRY_CONFIRM_ATTEMPTS)
+    for attempt in range(1, attempts + 1):
+        time.sleep(ENTRY_CONFIRM_SECONDS * attempt)
+        found = api.find_order(ticker.upper(), client_order_id)
+        if found is None:
+            verdict = ENTRY_UNKNOWN
+            continue
+        if not found.get("found"):
+            verdict, last = ENTRY_NOT_PLACED, None
+            continue
+        last = found
+        executed = float(found.get("executed_qty") or 0)
+        if found.get("status") in _ORDER_DONE:
+            return (ENTRY_LANDED if executed > 0 else ENTRY_NOT_PLACED), found
+        # NEW / PARTIALLY_FILLED: still working. Whatever has filled is real.
+        verdict = ENTRY_LANDED if executed > 0 else ENTRY_UNKNOWN
+    return verdict, last
+
+
 def handle_entry(api: ExchangeClient, ticker: str, side: str, quantity: float, price: Optional[float]) -> Optional[Dict[str, Any]]:
-    """BUY or SELL entry — market order opening/stacking the position."""
+    """BUY or SELL entry — market order opening/stacking the position.
+
+    The order carries our own id. When it fails IN TRANSIT (a timeout, 408, a
+    5xx — `transient`), the venue is asked about that id before the entry is
+    called failed: on 3 Dec 2026 a RENDER buy read "Read timed out" and had in
+    fact filled, so the Signal Log and the admin chat reported a failure that
+    never happened and the trade's bookkeeping was skipped. A refusal, a
+    rate-limit backoff (nothing was sent) or a venue without ORDER_LOOKUP is
+    reported exactly as before.
+    """
     side = side.upper()
     log.info("[%s] %s %s qty=%s", api.exchange, side, ticker, quantity)
     pm_err = ensure_position_mode(api, ticker)
     if pm_err is not None:
         return pm_err
-    result = api.place_market_entry(ticker.upper(), side, quantity)
+    client_order_id = new_entry_order_id()
+    result = api.place_market_entry(ticker.upper(), side, quantity, client_order_id=client_order_id)
     if _order_failed(result):
         skip = _not_listed(api, ticker)
         if skip is not None:
             return skip
         failure = _failure_dict(result, ticker)
+        # `is True`: only a venue that declares it (a stand-in object answering
+        # any attribute must not start a look-up).
+        if failure.get("transient") and not failure.get("rate_limited") and getattr(api, "ORDER_LOOKUP", False) is True:
+            verdict, found = confirm_entry(api, ticker, client_order_id)
+            if verdict == ENTRY_LANDED and found:
+                executed = float(found.get("executed_qty") or 0)
+                log.warning(
+                    "[%s] %s %s: no answer (%s) but the order DID fill — %s of %s (%s, id %s)",
+                    api.exchange, side, ticker, failure["error"], executed, quantity,
+                    found.get("status"), client_order_id,
+                )
+                return {
+                    "result": found.get("order"),
+                    "symbol": ticker,
+                    "quantity": executed,
+                    "price": price,
+                    "confirmed_late": True,
+                    "late_error": failure["error"],
+                }
+            failure["entry_check"] = verdict
+            failure["error"] = f"{failure['error']} — {_CHECK_TEXT[verdict]}"
         log.error("[%s] %s failed for %s: %s", api.exchange, side, ticker, failure["error"])
         return failure
     return {"result": result, "symbol": ticker, "quantity": quantity, "price": price}

@@ -14,6 +14,7 @@ import logging
 from typing import Any, Dict, Optional
 
 from binance_abcd.binance_api import (
+    ORDER_DOES_NOT_EXIST,
     BinanceAPI,
     _quantize_to_step,
     invalidate_position_mode,
@@ -64,6 +65,9 @@ def position_row(position: dict) -> Optional[dict]:
 class BinanceAdapter:
     exchange = "binance"
     LEVERAGE_PER_ORDER = False
+    # An entry is sent with an id of ours and can be looked up by it after a
+    # timeout (find_order) — see trading_handler.confirm_entry.
+    ORDER_LOOKUP = True
 
     def __init__(self, api: BinanceAPI) -> None:
         self.api = api
@@ -152,10 +156,17 @@ class BinanceAdapter:
         return self.api.set_leverage(ticker.upper(), leverage)
 
     def _place_market_order_retry(
-        self, symbol: str, side: str, quantity: float, *, reduce_only: bool = False
+        self, symbol: str, side: str, quantity: float, *, reduce_only: bool = False,
+        client_order_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
-        """place_market_order; on -4061 re-sync hedge mode once and retry."""
-        result = self.api.place_market_order(symbol, side, quantity, reduce_only=reduce_only, position_mode=POSITION_MODE)
+        """place_market_order; on -4061 re-sync hedge mode once and retry.
+
+        The retry reuses `client_order_id`: -4061 is a refusal, so no order
+        holds that id, and a later look-up must find whichever one landed."""
+        extra = {"client_order_id": client_order_id} if client_order_id else {}
+        result = self.api.place_market_order(
+            symbol, side, quantity, reduce_only=reduce_only, position_mode=POSITION_MODE, **extra
+        )
         if isinstance(result, dict) and result.get("_error"):
             response = str(result.get("response", ""))
             if "-4061" in response and want_hedge():
@@ -165,13 +176,37 @@ class BinanceAdapter:
                 if ok:
                     mark_position_mode_verified(mode_key(self))
                     result = self.api.place_market_order(
-                        symbol, side, quantity, reduce_only=reduce_only, position_mode=POSITION_MODE
+                        symbol, side, quantity, reduce_only=reduce_only, position_mode=POSITION_MODE, **extra
                     )
         return result
 
-    def place_market_entry(self, ticker: str, side: str, coins: float) -> dict:
-        result = self._place_market_order_retry(ticker.upper(), side.upper(), coins)
+    def place_market_entry(
+        self, ticker: str, side: str, coins: float, client_order_id: Optional[str] = None
+    ) -> dict:
+        result = self._place_market_order_retry(
+            ticker.upper(), side.upper(), coins, client_order_id=client_order_id
+        )
         return result if result is not None else {"_error": True, "message": "No response", "response": "", "transient": True}
+
+    def find_order(self, ticker: str, client_order_id: str) -> Optional[dict]:
+        """Look an order up by OUR id: {"found": True, "status", "executed_qty",
+        "order"} / {"found": False} when Binance has no such order / None when
+        the read failed (nothing is known — never read as "not placed")."""
+        order = self.api.get_order(ticker.upper(), client_order_id)
+        if isinstance(order, dict):
+            try:
+                executed = float(order.get("executedQty") or 0)
+            except (TypeError, ValueError):
+                executed = 0.0
+            return {
+                "found": True,
+                "status": str(order.get("status") or "").upper(),
+                "executed_qty": executed,
+                "order": order,
+            }
+        if getattr(self.api, "last_read_code", None) == ORDER_DOES_NOT_EXIST:
+            return {"found": False}
+        return None
 
     def place_market_exit(self, ticker: str, position_side: str, coins: float) -> dict:
         close_side = "SELL" if position_side.upper() == "LONG" else "BUY"

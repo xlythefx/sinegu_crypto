@@ -124,6 +124,9 @@ class ExchangeClient(Protocol):
     # False: set_leverage() POSTs to the venue (Binance). True: it only
     # remembers the value and place_market_entry sends it on the order (MEXC).
     LEVERAGE_PER_ORDER: bool
+    # True: entries carry our own order id and find_order() can look one up
+    # after a timeout (Binance). False: a timed-out entry stays failed.
+    ORDER_LOOKUP: bool
 
     @property
     def api_key(self) -> str: ...
@@ -166,8 +169,19 @@ class ExchangeClient(Protocol):
         """Failure dict on error; anything else is success."""
         ...
 
-    def place_market_entry(self, ticker: str, side: str, coins: float) -> dict:
-        """Market BUY/SELL opening or stacking a position."""
+    def place_market_entry(
+        self, ticker: str, side: str, coins: float, client_order_id: Optional[str] = None
+    ) -> dict:
+        """Market BUY/SELL opening or stacking a position. `client_order_id` is
+        our id for the order; only a venue with ORDER_LOOKUP sends it."""
+        ...
+
+    def find_order(self, ticker: str, client_order_id: str) -> Optional[dict]:
+        """The order placed under OUR id, after its answer never arrived:
+        {"found": True, "status": "FILLED"|…, "executed_qty": coins, "order":
+        the raw order (avgPrice, orderId)} / {"found": False} when the venue has
+        no such order / None when the read failed or the venue cannot look one
+        up (ORDER_LOOKUP = False). None is "unknown", never "not placed"."""
         ...
 
     def place_market_exit(self, ticker: str, position_side: str, coins: float) -> dict:

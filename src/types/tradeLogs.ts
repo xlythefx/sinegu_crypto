@@ -111,6 +111,12 @@ export interface TradeLogDetail {
    * exchange's own answer. Null when the asked leverage was accepted.
    */
   leverageFallback: { asked: number | null; used: number; refused: string | null } | null
+  /**
+   * The exchange did not answer the entry order in time, and a look-up by the
+   * order's own id found it filled (engine, 2026-12-04). `lateError` is what the
+   * order call said. Null on an ordinary fill.
+   */
+  confirmedLate: { lateError: string | null } | null
   sizing: SizingDecision | null
   /** Stable reason key (`key_blocked`, `nothing_to_close`, …); null for a fill. */
   reasonKey: string | null

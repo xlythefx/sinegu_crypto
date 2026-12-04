@@ -149,6 +149,9 @@ def execution_gross_pnl(row: dict) -> Optional[float]:
 class BybitAdapter:
     exchange = "bybit"
     LEVERAGE_PER_ORDER = False
+    # No look-up by our own order id yet (Bybit has one — orderLinkId): an entry that
+    # timed out stays failed, as before (trading_handler.confirm_entry).
+    ORDER_LOOKUP = False
 
     def __init__(self, api: BybitFuturesAPI) -> None:
         self.api = api
@@ -350,7 +353,13 @@ class BybitAdapter:
             **extra,
         }
 
-    def place_market_entry(self, ticker: str, side: str, coins: float) -> dict:
+    def find_order(self, ticker: str, client_order_id: str) -> Optional[dict]:
+        return None  # ORDER_LOOKUP is False: nothing is known
+
+    def place_market_entry(
+        self, ticker: str, side: str, coins: float, client_order_id: Optional[str] = None
+    ) -> dict:
+        # client_order_id is accepted for the protocol and not sent (ORDER_LOOKUP).
         try:
             symbol = self.ticker_to_symbol(ticker)
         except ValueError as exc:

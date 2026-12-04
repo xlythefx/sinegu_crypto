@@ -833,8 +833,11 @@ def notify_account_failures(
         head = "🔴 <b>EXIT FAILED — MANUAL ACTION REQUIRED</b>"
         sub = "positions may still be OPEN — check/close manually on:"
     else:
-        head = "⚠️ <b>ENTRY REJECTED</b>"
-        sub = "order not placed (out of sync with the rest) on:"
+        # Not "order not placed": an entry the exchange never answered is
+        # looked up first (trading_handler.confirm_entry), and a look-up that
+        # failed cannot say. Each line carries its own verdict.
+        head = "⚠️ <b>ENTRY FAILED</b>"
+        sub = "out of sync with the rest — what happened is on each line:"
     lines = [head, f"{_esc(ticker)} ({_esc(action)}) — {sub}"]
     for failure in failures[:20]:
         error = failure[1] if len(failure) > 1 else "unknown"
@@ -969,6 +972,8 @@ def _test_result_line(name: Any, result: dict) -> str:
         sizing = result.get("sizing") or {}
         if sizing.get("streak_step"):
             text += f" · streak {int(sizing.get('streak_run') or 0):+d} step {sizing['streak_step']}"
+        if result.get("confirmed_late"):
+            text += " · confirmed after a slow reply"
     elif status == "skipped":
         text = f"skipped: {result.get('reason') or 'no reason given'}"
     else:

@@ -2380,6 +2380,21 @@ for the overlay's `position: fixed` and trap it inside.
     announce=)` carries the right to publish: a retry inherits it only when the
     live run filled nothing, and the queue clears it once any run fills. One
     close, one message.
+  - **An unanswered ENTRY is LOOKED UP, never replayed (2026-12-04).** On
+    3 Dec a RENDER buy read "Read timed out" and was logged failed ("ENTRY
+    REJECTED — order not placed") though it had filled; its position row and
+    `entry_balance` tag were skipped. Every entry now carries our own
+    `newClientOrderId` (`trading_handler.new_entry_order_id`, `pa-e-…`), and a
+    `transient` failure (not a rate-limit backoff) on a venue with
+    `ORDER_LOOKUP` (Binance only) runs `confirm_entry`: GET `/fapi/v1/order`
+    by that id, `ENTRY_CONFIRM_ATTEMPTS` (3) × `ENTRY_CONFIRM_SECONDS` (2) ×
+    attempt. Three answers kept apart: filled → the normal fill path with
+    `confirmed_late` (Signal Log pill, executed qty on a partial); `-2013`
+    still at the last look → `entry_check: not_placed`; a failed look-up →
+    `unknown`, never read as not placed. Both are appended to the error
+    (no "balance"/"margin"/"api key" words — SignalHealth files by words).
+    Still never retried: a look-up re-places nothing. MEXC (`externalOid`)
+    and Bybit (`orderLinkId`) have `ORDER_LOOKUP = False` until wired.
   - **A coin the network does not list is a SKIP that names the network**
     (2026-10-11): `"not listed on MEXC Demo"` / `"… Production"`. MEXC's
     futures testnet lists ~155 contracts and no LTC_USDT, so the demo MEXC

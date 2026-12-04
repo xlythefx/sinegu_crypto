@@ -14,6 +14,28 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'entry-confirmed-after-slow-reply',
+    date: '2026-12-04',
+    kind: 'fixed',
+    area: 'Signal Log',
+    title: 'When Binance is slow to answer, the bot checks whether a trade went through before calling it failed',
+    summary:
+      'If Binance does not reply to a buy or sell in time, the bot now asks Binance about that exact order before deciding. A trade that did go through is recorded as a normal trade, with a "Confirmed after a slow reply" label in the Signal Log, instead of a failure. The admin chat no longer says "order not placed" when that is not known.',
+    howItWorks: [
+      'Example: on 3 December at 12:15 UTC, a RENDER buy for one customer got no reply from Binance within 15 seconds. The Signal Log said "failed" and the admin chat said "ENTRY REJECTED — order not placed". But the trade had gone through: an hour later the bot closed two buys on that account, the same as everyone else.',
+      'Now every buy or sell gets its own reference number. If Binance does not answer, the bot waits a few seconds and asks Binance about that number (up to 3 times, about 12 seconds in all).',
+      'Binance has the trade: it counts as a normal fill, with its real price, and the Signal Log shows "Confirmed after a slow reply".',
+      'Binance has no such order: it stays failed, and the message says "the order was NOT placed".',
+      'Binance cannot be reached even for the check: it stays failed, and the message says to look at the account on Binance, because nobody can know yet.',
+      'The bot never sends the order a second time on its own. Doing that blind could open two trades from one signal.',
+      'Binance only for now. MEXC and Bybit work as before.',
+    ],
+    technical: [
+      'trading_handler.handle_entry sends newClientOrderId (pa-e-<24 hex>); on a transient failure (not a rate-limit backoff) with ORDER_LOOKUP, confirm_entry GETs /fapi/v1/order?origClientOrderId= (weight 1) ENTRY_CONFIRM_ATTEMPTS × (ENTRY_CONFIRM_SECONDS × attempt). -2013 (BinanceAPI.last_read_code) = not placed; a failed read = unknown.',
+      'Landed → the webhook fill path (position upsert, open-strategies tag with entry_balance), detail confirmed_late + late_error; a partial fill records the executed qty (sizing.quantity_filled). Not landed → detail entry_check not_placed | unknown, text appended to the error. Admin alert header "ENTRY FAILED".',
+    ],
+  },
+  {
     id: 'user-trades-utc-times',
     date: '2026-12-02',
     kind: 'fixed',

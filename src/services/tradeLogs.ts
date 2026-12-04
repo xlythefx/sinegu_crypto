@@ -69,6 +69,8 @@ interface ApiDetail {
     open_usd: number | null
   } | null
   leverage_fallback?: { asked: number | null; used: number; refused: string | null } | null
+  confirmed_late?: boolean | null
+  late_error?: string | null
   sizing: ApiSizing | null
   reason_key?: string | null
   reason_label?: string | null
@@ -209,6 +211,7 @@ function mapDetail(d: ApiDetail): TradeLogDetail {
         }
       : null,
     leverageFallback: d.leverage_fallback ?? null,
+    confirmedLate: d.confirmed_late ? { lateError: d.late_error ?? null } : null,
     sizing: mapSizing(d.sizing),
     reasonKey: d.reason_key ?? null,
     reasonLabel: d.reason_label ?? null,

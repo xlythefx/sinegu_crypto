@@ -362,6 +362,16 @@ function AccountRow({
               Shrunk to fit Binance’s limit
             </span>
           )}
+          {detail.confirmedLate && (
+            <span
+              className="rounded-pill bg-accent-soft px-2 py-0.5 text-[10.5px] font-bold text-accent"
+              title={`The exchange did not answer in time${
+                detail.confirmedLate.lateError ? ` (${detail.confirmedLate.lateError})` : ''
+              }. The bot then looked the order up and found it filled, so it counts as a normal fill.`}
+            >
+              Confirmed after a slow reply
+            </span>
+          )}
           {detail.leverageFallback && (
             <span
               className="rounded-pill bg-accent-soft px-2 py-0.5 text-[10.5px] font-bold text-accent"

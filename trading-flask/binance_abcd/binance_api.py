@@ -49,6 +49,11 @@ _DEFAULT_BACKOFF_418 = 300.0
 # -2019 margin, -4164 notional) will be rejected identically next time.
 _TRANSIENT_HTTP = frozenset({408, 500, 502, 503, 504})
 
+# GET /fapi/v1/order's answer for an id Binance has no order under. After an
+# entry timed out, this is "the order was NOT placed" — as opposed to a failed
+# read, which says nothing (BinanceAPI.last_read_code tells the two apart).
+ORDER_DOES_NOT_EXIST = -2013
+
 
 def set_rate_limit_alert_hook(hook: Callable[[str], None]) -> None:
     """Called once per backoff window with a human-readable message."""
@@ -230,6 +235,9 @@ class BinanceAPI:
         # Why the last GET failed (read_failure_text) — what turns "could not
         # read positions" into the cause. Reset by every GET.
         self.last_read_error: Optional[str] = None
+        # Binance's own error code for that failed GET (-2013 = no such
+        # order), or None for a timeout / an answer with no code. Reset by every GET.
+        self.last_read_code: Optional[int] = None
 
     def _handle_rate_limit(self, response: requests.Response | None) -> None:
         if response is not None and response.status_code in (418, 429):
@@ -260,6 +268,7 @@ class BinanceAPI:
         """`account_scoped=False` for public data (exchangeInfo): such a call
         succeeds with any key, so it must never clear a blocked flag."""
         self.last_read_error = None
+        self.last_read_code = None
         if not _check_clear():
             self.last_read_error = f"GET {path}: not sent — rate-limit backoff in force"
             return None
@@ -282,6 +291,8 @@ class BinanceAPI:
             if response is not None and response.text:
                 log.error("[Binance] response: %.500s", response.text)
             parsed = _parse_binance_error_body(response.text or "") if response is not None else None
+            code = (parsed or {}).get("code")
+            self.last_read_code = code if isinstance(code, int) else None
             self.last_read_error = read_failure_text(
                 path,
                 http_status=response.status_code if response is not None else None,
@@ -605,9 +616,13 @@ class BinanceAPI:
         reduce_only: bool = False,
         position_mode: str = "hedge",
         new_order_resp_type: str = "RESULT",
+        client_order_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """POST /fapi/v1/order MARKET. Hedge mode: reduce_only + SELL closes LONG,
-        reduce_only + BUY closes SHORT."""
+        reduce_only + BUY closes SHORT.
+
+        `client_order_id` is sent as `newClientOrderId`, so an order whose
+        answer never arrived can be looked up afterwards (get_order)."""
         symbol = symbol.upper()
         side = side.upper()
         if position_mode == "hedge":
@@ -640,4 +655,18 @@ class BinanceAPI:
         }
         if reduce_only and position_mode != "hedge":
             params["reduceOnly"] = "true"
+        if client_order_id:
+            params["newClientOrderId"] = client_order_id
         return self._request_post("/fapi/v1/order", params)
+
+    def get_order(self, symbol: str, client_order_id: str) -> Optional[Dict[str, Any]]:
+        """GET /fapi/v1/order by the id WE gave the order (weight 1).
+
+        The order dict (status, executedQty, avgPrice, orderId — the same keys
+        the order POST answers with), or None. None is two different answers:
+        `last_read_code == ORDER_DOES_NOT_EXIST` means Binance has no such
+        order; anything else means the read failed and nothing is known."""
+        result = self._request_get(
+            "/fapi/v1/order", {"symbol": symbol.upper(), "origClientOrderId": client_order_id}
+        )
+        return result if isinstance(result, dict) else None

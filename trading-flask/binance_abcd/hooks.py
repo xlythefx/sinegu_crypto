@@ -329,6 +329,16 @@ RETRY_MAX_ATTEMPTS = _env_int("RETRY_MAX_ATTEMPTS", 5)
 EXIT_RETRY_ATTEMPTS = _env_int("EXIT_RETRY_ATTEMPTS", 2)
 EXIT_RETRY_SECONDS = _env_float("EXIT_RETRY_SECONDS", 1.5)
 
+# --- Entry confirmation (after an unanswered order) ---------------------------
+# An entry is NEVER re-placed blind (one signal would become two positions), but
+# a timeout does not mean "not placed": on 3 Dec 2026 a RENDER buy read
+# "Read timed out" and had filled. So an entry that failed in transit is LOOKED
+# UP by the id we gave it (trading_handler.confirm_entry), up to
+# ENTRY_CONFIRM_ATTEMPTS times, waiting ENTRY_CONFIRM_SECONDS × attempt before
+# each (2 + 4 + 6 s by default). The worker is held for it, like an exit retry.
+ENTRY_CONFIRM_ATTEMPTS = _env_int("ENTRY_CONFIRM_ATTEMPTS", 3)
+ENTRY_CONFIRM_SECONDS = _env_float("ENTRY_CONFIRM_SECONDS", 2.0)
+
 # --- Sizing -------------------------------------------------------------------
 REFERENCE_BALANCE = _env_float("REFERENCE_BALANCE", 1000.0)
 # Entries are refused below this much total deposited capital (initial_deposit
