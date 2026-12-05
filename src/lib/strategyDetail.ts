@@ -8,6 +8,7 @@
  *  here follows the basis. */
 
 import type { PastPosition } from '../types/dashboard'
+import { strategyKey } from './tradeScope'
 import {
   computeStrategyStats,
   tradePnlOn,
@@ -63,7 +64,7 @@ function parseClosedAt(closedAt: string): Date {
 
 /**
  * Map the user's raw closed positions to StrategyTrade rows, bucketing a
- * null/empty strategy tag as "Manual", sorted ascending by close date so the
+ * null/empty strategy tag as "Untagged", sorted ascending by close date so the
  * cumulative equity curve reads left→right.
  */
 export function pastPositionsToStrategyTrades(
@@ -71,7 +72,8 @@ export function pastPositionsToStrategyTrades(
 ): StrategyTrade[] {
   return rows
     .map((r) => ({
-      strategy: (r.strategy ?? '').trim() || 'Manual',
+      // "Untagged", the filter chips' word for it (it said "Manual").
+      strategy: strategyKey(r.strategy),
       symbol: r.symbol,
       realized_pnl: r.realized_pnl ?? 0,
       exchange_fee: r.exchange_fee,

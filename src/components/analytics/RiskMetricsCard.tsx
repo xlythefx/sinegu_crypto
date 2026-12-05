@@ -5,17 +5,22 @@ import type { RiskStats } from '../../types/analytics'
 
 interface RiskMetricsCardProps {
   risk: RiskStats
-  totalReturnAbs: number
+  /** CLOSED-trade P&L in view, on the basis in view — the same trades the
+   *  drawdown is measured on. */
+  realizedPnl: number
 }
 
 /** "Risk-Adjusted Performance" — drawdown, Sharpe/Sortino, volatility tiles
  *  with hover tooltips explaining each metric. */
 export default function RiskMetricsCard({
   risk,
-  totalReturnAbs,
+  realizedPnl,
 }: RiskMetricsCardProps) {
   const ddAbs = Math.abs(risk.max_drawdown_abs)
-  const recovery = ddAbs > 0 ? totalReturnAbs / ddAbs : null
+  // Closed profit over the closed-trade drawdown (2026-12-05). It divided
+  // closed + OPEN P&L by a drawdown of closed trades, so an open loss pulled
+  // it down (0.07 for a customer whose closed trades read 0.18).
+  const recovery = ddAbs > 0 ? realizedPnl / ddAbs : null
 
   return (
     <section
@@ -55,9 +60,9 @@ export default function RiskMetricsCard({
           label="Recovery Factor"
           value={recovery === null ? '—' : recovery.toFixed(2)}
           tone={recovery === null ? '' : recovery >= 1 ? 'pos' : 'neg'}
-          sub="Net profit ÷ drawdown"
+          sub="Closed profit ÷ drawdown"
           icon={RefreshCw}
-          tooltip="Total P&L divided by max drawdown. Above 1 means profits exceed worst losses; above 3 is strong."
+          tooltip="Profit from closed trades divided by the max drawdown of those trades. Above 1 means profits exceed the worst losing stretch; above 3 is strong."
         />
         <MetricTile
           label="Sharpe Ratio"
@@ -72,7 +77,7 @@ export default function RiskMetricsCard({
                   : ''
           }
           icon={Gauge}
-          tooltip="Annualized return per unit of total volatility. >1 is good, >2 excellent."
+          tooltip="Average daily return per unit of its ups and downs, annualized — measured on the same daily % as Total Return. >1 is good, >2 excellent."
         />
         <MetricTile
           label="Sortino Ratio"
@@ -94,7 +99,7 @@ export default function RiskMetricsCard({
           value={risk.volatility === null ? '—' : `${risk.volatility.toFixed(2)}%`}
           sub="Annualized"
           icon={Activity}
-          tooltip="Standard deviation of daily returns, annualized. Measures how much equity swings around its average."
+          tooltip="How much the daily % (the days Total Return adds up) swings around its average, annualized."
         />
         <MetricTile
           label="Risk Score"

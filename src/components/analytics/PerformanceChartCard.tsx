@@ -33,7 +33,9 @@ const PERIODS: Period[] = ['Daily', 'Weekly', 'Monthly', 'All Time']
 const RANGE_DATE_INPUT =
   'h-[42px] border border-border rounded-nav bg-surface2 text-text px-3 font-mono text-[13px] [color-scheme:dark] [[data-theme=light]_&]:[color-scheme:light]'
 
-/** How many trailing buckets each period keeps ('All Time' keeps everything). */
+/** How many trailing BARS the Daily P&L tab draws ('All Time' keeps
+ *  everything). Bars only: the cumulative line takes every day in view, and
+ *  a capped bar chart says so under it. */
 const PERIOD_LIMIT: Record<Period, number> = {
   Daily: 30,
   Weekly: 26,
@@ -153,7 +155,11 @@ interface PerformanceChartCardProps {
   filtered?: boolean
   /** The payload is being refetched (a filter change) — tiles shimmer. */
   refreshing?: boolean
+  /** Kept for an older API's Date Range fallback only — never a chart level. */
   baseline: number
+  /** The exchange's balance now (`current_capital`): the Date Range card's
+   *  balance for a range that ends today. Absent = the walk's own figure. */
+  currentCapital?: number
   /** Set when some of the days carry no fee on record. */
   feesSince: string | null
   /** The PAGE's date filter ('YYYY-MM-DD', '' = open-ended)… */
@@ -187,6 +193,7 @@ export default function PerformanceChartCard({
   filtered = false,
   refreshing = false,
   baseline,
+  currentCapital,
   feesSince,
   from,
   to,
@@ -236,29 +243,27 @@ export default function PerformanceChartCard({
 
   const view = useMemo(() => {
     const all = bucketize(chartEntries, period)
-    const windowed = all.slice(
-      Math.max(0, all.length - PERIOD_LIMIT[period]),
-    )
-    // Seed the cumulative curve so windowed views stay continuous
-    const skipped = all.length - windowed.length
-    let seed = baseline
-    let seedNet = baseline
-    for (let i = 0; i < skipped; i++) {
-      seed += all[i].pnl
-      seedNet += all[i].pnlNet
-    }
+    // Bars keep the trailing PERIOD_LIMIT buckets; the line keeps them all.
+    const windowed = all.slice(Math.max(0, all.length - PERIOD_LIMIT[period]))
+    const hidden = all.length - windowed.length
 
-    // ----- cumulative series (basis in view drawn; the other carried) -----
-    let acc = seed
-    let accNet = seedNet
-    const series = [seed, ...windowed.map((b) => (acc += b.pnl))]
-    const seriesNet = [seedNet, ...windowed.map((b) => (accNet += b.pnlNet))]
+    // ----- cumulative P&L from $0 (basis in view drawn; the other carried) -----
+    // Profit since the first day in view, nothing else (2026-12-05). It was
+    // drawn on top of "Deposit amount" = deposits − withdrawals EVER, so the
+    // master's May started at $7,877 when the account held ~$1,000, and June
+    // picked on its own still started there. A level that ignores later
+    // transfers is never a real balance; starting at $0 reads exactly as
+    // "what trading made", with the dashed line at break-even.
+    let acc = 0
+    let accNet = 0
+    const series = [0, ...all.map((b) => (acc += b.pnl))]
+    const seriesNet = [0, ...all.map((b) => (accNet += b.pnlNet))]
     if (series.length === 1) {
-      series.push(seed) // flat line when no data
-      seriesNet.push(seedNet)
+      series.push(0) // flat line when no data
+      seriesNet.push(0)
     }
-    let min = Math.min(...series)
-    let max = Math.max(...series)
+    let min = Math.min(0, ...series)
+    let max = Math.max(0, ...series)
     if (min === max) {
       min -= 1
       max += 1
@@ -272,19 +277,19 @@ export default function PerformanceChartCard({
     const cumulative = {
       line: `M${points.join(' L')}`,
       area: `M${points.join(' L')} L${W},${H} L0,${H} Z`,
-      baselineY: baseline >= min && baseline <= max ? yCum(baseline) : null,
+      baselineY: yCum(0),
     }
     const cumMarks: Mark[] =
-      windowed.length === 0
+      all.length === 0
         ? []
         : series.map((v, i) => ({
             xFrac: (i * step) / W,
             yFrac: yCum(v) / H,
-            label: i === 0 ? 'Start' : bucketLabel(windowed[i - 1].key, period),
+            label: i === 0 ? 'Start' : bucketLabel(all[i - 1].key, period),
             cum: v,
             cumNet: seriesNet[i],
-            pnl: i === 0 ? null : windowed[i - 1].pnl,
-            pnlNet: i === 0 ? null : windowed[i - 1].pnlNet,
+            pnl: i === 0 ? null : all[i - 1].pnl,
+            pnlNet: i === 0 ? null : all[i - 1].pnlNet,
           }))
 
     // ----- daily (per-bucket P&L) BARS, zero at the centre -----
@@ -320,8 +325,8 @@ export default function PerformanceChartCard({
         xFrac: (i * slot + slot / 2) / W,
         yFrac: yOf(b.pnl) / H,
         label: bucketLabel(b.key, period),
-        cum: series[i + 1],
-        cumNet: seriesNet[i + 1],
+        cum: series[hidden + i + 1],
+        cumNet: seriesNet[hidden + i + 1],
         pnl: b.pnl,
         pnlNet: b.pnlNet,
       }))
@@ -333,9 +338,14 @@ export default function PerformanceChartCard({
       bars,
       zeroY,
       dailyMarks,
+      cumLabels: axisLabels(all, period),
       labels: axisLabels(windowed, period),
+      /** Buckets in view the bars leave out, and how many there are in all. */
+      hidden,
+      total: all.length,
+      firstKey: all[0]?.key ?? null,
     }
-  }, [chartEntries, period, baseline])
+  }, [chartEntries, period])
 
   /**
    * Money in and out: one BAR per transfer day, deposits up in green,
@@ -352,10 +362,15 @@ export default function PerformanceChartCard({
    * The zero line sits where the data puts it (largest deposit above, largest
    * withdrawal below), so an account that only ever deposited uses the whole
    * height instead of leaving the lower half empty.
+   *
+   * Only the transfers inside the page's dates (2026-12-05): it drew every
+   * transfer ever whatever the dates said, under a card that says "every
+   * card follows them". The hover's balance is the account's balance at the
+   * end of that day (the walk), not a running sum of transfers.
    */
   const capital: CapitalView = useMemo(() => {
     const flows = Object.entries(dailyFlows)
-      .filter(([, amount]) => amount !== 0)
+      .filter(([date, amount]) => amount !== 0 && date >= fromDate && date <= toDate)
       .sort(([a], [b]) => a.localeCompare(b))
     const empty: CapitalView = {
       bars: [], zeroY: 0, marks: [], labels: [],
@@ -366,7 +381,7 @@ export default function PerformanceChartCard({
     let running = 0
     const totals = flows.map(([date, amount]) => {
       running += amount
-      return { date, amount, total: running }
+      return { date, amount, total: dailyBalance?.[date] ?? null }
     })
     const up = Math.max(0, ...flows.map(([, a]) => a))
     const down = Math.max(0, ...flows.map(([, a]) => -a))
@@ -394,12 +409,12 @@ export default function PerformanceChartCard({
         xFrac: (i * slot + slot / 2) / W,
         yFrac: yOf(t.amount) / H,
         label: fmtMediumDate(t.date),
-        cum: t.total,
-        cumNet: t.total,
+        cum: t.total ?? 0,
+        cumNet: t.total ?? 0,
         pnl: null,
         pnlNet: null,
         delta: t.amount,
-        total: t.total,
+        total: t.total ?? undefined,
       })),
       labels: axisLabels(
         flows.map(([key, a]) => ({ key, pnl: a, pnlNet: a })),
@@ -409,7 +424,7 @@ export default function PerformanceChartCard({
       withdrawals: flows.reduce((sum, [, a]) => sum + (a < 0 ? -a : 0), 0),
       net: running,
     }
-  }, [dailyFlows])
+  }, [dailyFlows, dailyBalance, fromDate, toDate])
 
   /**
    * The window's figures. The percentage is the saved daily percentages
@@ -471,8 +486,17 @@ export default function PerformanceChartCard({
       }
       return last ?? initialDeposit ?? 0
     }
-    const endBalance = balanceOn(toDate)
+    const walkedEnd = balanceOn(toDate)
     const startBalance = balanceOn(dayBefore(fromDate))
+    // A range that ends TODAY prints the exchange's own balance (2026-12-05).
+    // The walk is rebuilt from trades and transfers and drifts from it by
+    // whatever the exchange never reported as either (funding, fee
+    // differences): the master's page read $109,400.96 here beside Current
+    // Capital's $109,082.37. The difference gets its own line, so the card
+    // still adds up. Past dates keep the walk — no other record exists.
+    const endsToday = toDate >= today && currentCapital !== undefined && walkedEnd !== null
+    const endBalance = endsToday ? currentCapital : walkedEnd
+    const otherChanges = endsToday ? currentCapital - (walkedEnd ?? 0) : 0
 
     return {
       realized: inRange,
@@ -483,6 +507,7 @@ export default function PerformanceChartCard({
       startBalance,
       flowsInRange,
       unrecordedFees,
+      otherChanges,
       period,
     }
   }, [
@@ -498,6 +523,8 @@ export default function PerformanceChartCard({
     dailyBalance,
     dailyUnrecordedFees,
     initialDeposit,
+    currentCapital,
+    today,
   ])
 
   // Display-only glides: a new range makes each figure travel to its value.
@@ -594,9 +621,11 @@ export default function PerformanceChartCard({
                 {(hovered.delta ?? 0) < 0 ? 'withdrawn' : 'deposited'}
               </span>
             </div>
-            <div className="font-mono text-[11px] text-muted whitespace-nowrap">
-              ${fmtNum(hovered.total ?? 0)} in the account after it
-            </div>
+            {hovered.total !== undefined && (
+              <div className="font-mono text-[11px] text-muted whitespace-nowrap">
+                ${fmtNum(hovered.total)} balance at the end of the day
+              </div>
+            )}
           </>
         ) : tab === 'cumulative' ? (
           <>
@@ -814,10 +843,12 @@ export default function PerformanceChartCard({
           {readout}
           </div>
           <div className="font-mono text-[10px] text-faint tracking-[0.4px] mt-1.5">
-            Deposit amount · ${fmtNum(baseline)}
+            {view.firstKey
+              ? `Profit since ${fmtMediumDate(view.firstKey.length === 7 ? `${view.firstKey}-01` : view.firstKey)} · dashed line = $0`
+              : 'No closed trades in this view'}
           </div>
           <div className="font-mono flex text-[10.5px] text-faint mt-1.5 [&>span]:flex-1 [&>span]:text-center">
-            {view.labels.map((m, i) => (
+            {view.cumLabels.map((m, i) => (
               <span key={`${m}-${i}`}>{m}</span>
             ))}
           </div>
@@ -874,6 +905,14 @@ export default function PerformanceChartCard({
             <span>
               <i className="w-2 h-2 rounded-full inline-block bg-red" /> Losing day
             </span>
+            {/* The bars stop at the last PERIOD_LIMIT buckets — say so, or a
+                30-day chart reads as the whole history (2026-12-05). */}
+            {view.hidden > 0 && (
+              <span className="ml-auto font-mono text-[10.5px] text-faint">
+                Last {view.total - view.hidden} of {view.total}{' '}
+                {period === 'Weekly' ? 'weeks' : 'days'} · ⋮ All Time shows every day
+              </span>
+            )}
           </div>
           <div className="font-mono flex text-[10.5px] text-faint mt-1.5 [&>span]:flex-1 [&>span]:text-center">
             {view.labels.map((m, i) => (
@@ -887,7 +926,9 @@ export default function PerformanceChartCard({
         <div className="animate-[fadeup_0.35s_ease-out]">
           {capital.bars.length === 0 ? (
             <p className="text-[13px] text-muted py-10 text-center">
-              No deposits or withdrawals on record for the accounts in scope.
+              {from !== '' || to !== ''
+                ? 'No deposits or withdrawals in these dates.'
+                : 'No deposits or withdrawals on record for the accounts in scope.'}
             </p>
           ) : (
             <>
@@ -1025,6 +1066,14 @@ export default function PerformanceChartCard({
                     Est. fees{feesSince ? ` before ${fmtShortDate(feesSince)}` : ''}{' '}
                     <span className="text-red">
                       {fmtSignedMoney(-range.unrecordedFees)}
+                    </span>
+                  </span>
+                )}
+                {Math.abs(range.otherChanges) >= 0.005 && (
+                  <span title="Today's balance is the exchange's own figure. It differs from the trades and transfers on record by this much: funding payments, fee differences, anything the exchange did not report as a trade or a transfer.">
+                    Other changes{' '}
+                    <span className={range.otherChanges < 0 ? 'text-red' : 'text-green'}>
+                      {fmtSignedMoney(range.otherChanges)}
                     </span>
                   </span>
                 )}

@@ -456,6 +456,18 @@ paragraph below describes another method, this section wins.
   filtered Positions cards. Admin → Trading Positions (pooled) shows $ only.
   The strategy compare's `return_pct` (P&L over today's balance) is gone.
   Admin P&L calendars follow the fee switch like the trader's.
+- **Analytics audit (2026-12-05) — three rules every per-user read keeps:**
+  `UserStatsService::displayAccounts` applies `realMoneyFirst` (a demo
+  account is dropped from "All" when any real-money account is in scope; it
+  still shows on its own venue, or when every account is demo — so the
+  dashboard's 'mixed' card no longer arises). Sharpe / Sortino / Volatility
+  are `ReturnCalculator::ratios(daily %)` on Analytics AND the dashboard (no
+  dollar curve). A transfer counts as money only when
+  `UserStatsService::isDollarTransfer` (USDT/USDC/USD/FDUSD/BUSD or blank):
+  BNB / MX top-ups stay out of baseline, flows and `flowsByDay`. Analytics
+  filters live in the URL (`venue, since, until, coins, coinMode, strats,
+  stratMode` — NOT `from`/`to`/`coin`, which the admin Positions tab owns);
+  the trader page ties the exchange to the top-bar pills.
 - **A new build is announced to open tabs** (`NewVersionPrompt`,
   `hooks/useNewVersion`, `lib/appVersion`): every 5 min and on focus it reads
   the live `index.html` (no-cache) and compares the entry bundle's hash with

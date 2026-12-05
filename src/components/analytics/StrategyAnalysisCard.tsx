@@ -13,7 +13,9 @@ import { fmtSignedMoney } from '../../lib/format'
 import { linePath } from '../../lib/chart'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
+import type { ExchangeFilter } from '../../context/ExchangeFilterContext'
 import { basisLabel } from '../../lib/feeBasis'
+import { OPEN_SCOPE, tradeInScope, type TradeScope } from '../../lib/tradeScope'
 
 const NO_EXCLUDE = new Set<string>()
 
@@ -63,22 +65,33 @@ function Sparkline({ stats, afterFees }: { stats: StrategyStats; afterFees: bool
  * strategy's headline stats with a link to its in-depth detail page — on the
  * basis the "Profit shown" switch picks (after fees by default), win rate and
  * profit factor included.
+ *
+ * It follows the page's filters (`scope`: exchange, dates, ticker and
+ * strategy chips — 2026-12-05). It used to list every trade ever whatever
+ * the filters said: with November picked it still read "289 trades".
  */
-export default function StrategyAnalysisCard() {
-  const { data, loading, error } = useApiData(getPastPositions)
+export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: TradeScope }) {
+  // Asked per exchange: on "All" the API leaves a demo account out when real
+  // money exists, so a demo venue's trades only come back when it is picked.
+  const venue = (scope.exchange || 'all') as ExchangeFilter
+  const { data, loading, error } = useApiData(() => getPastPositions(venue), [venue])
   const [filter, setFilter] = useState<string>('all')
   const { basis, afterFees, label } = useFeeBasis()
 
   const strategies = useMemo(() => {
-    const trades = pastPositionsToStrategyTrades(data ?? [])
+    const trades = pastPositionsToStrategyTrades(
+      (data ?? []).filter((r) => tradeInScope(r, scope)),
+    )
     const grouped = groupTradesByStrategy(trades)
     return Array.from(grouped.entries())
       .map(([key, list]) => computeStrategyStats(key, list, NO_EXCLUDE, basis))
       .sort((a, b) => leadTotal(b, afterFees) - leadTotal(a, afterFees))
-  }, [data, basis, afterFees])
+  }, [data, basis, afterFees, scope])
 
+  // A pill whose strategy has no trades in the new view falls back to All.
+  const active = strategies.some((s) => s.key === filter) ? filter : 'all'
   const visible =
-    filter === 'all' ? strategies : strategies.filter((s) => s.key === filter)
+    active === 'all' ? strategies : strategies.filter((s) => s.key === active)
 
   return (
     <section
@@ -109,8 +122,9 @@ export default function StrategyAnalysisCard() {
         </p>
       ) : strategies.length === 0 ? (
         <p className="text-[13px] text-muted pt-[18px] px-0.5 pb-1.5 leading-[1.6]">
-          No strategy-tagged trades yet. Once your bots close positions, each
-          strategy’s performance will appear here.
+          {(data ?? []).length > 0
+            ? 'No closed trades in this view. Widen the dates or clear a filter above.'
+            : 'No strategy-tagged trades yet. Once your bots close positions, each strategy’s performance will appear here.'}
         </p>
       ) : (
         <>
@@ -118,7 +132,7 @@ export default function StrategyAnalysisCard() {
             <div className="flex flex-wrap gap-[7px] mb-3.5">
               <button
                 type="button"
-                className={`text-[12px] font-bold py-1.5 px-3 rounded-pill cursor-pointer font-body border ${filter === 'all' ? 'bg-accent border-accent text-on-accent' : 'border-border bg-surface2 text-muted hover:border-accent-line hover:text-text'}`}
+                className={`text-[12px] font-bold py-1.5 px-3 rounded-pill cursor-pointer font-body border ${active === 'all' ? 'bg-accent border-accent text-on-accent' : 'border-border bg-surface2 text-muted hover:border-accent-line hover:text-text'}`}
                 onClick={() => setFilter('all')}
               >
                 All
@@ -127,7 +141,7 @@ export default function StrategyAnalysisCard() {
                 <button
                   key={s.key}
                   type="button"
-                  className={`text-[12px] font-bold py-1.5 px-3 rounded-pill cursor-pointer font-body border ${filter === s.key ? 'bg-accent border-accent text-on-accent' : 'border-border bg-surface2 text-muted hover:border-accent-line hover:text-text'}`}
+                  className={`text-[12px] font-bold py-1.5 px-3 rounded-pill cursor-pointer font-body border ${active === s.key ? 'bg-accent border-accent text-on-accent' : 'border-border bg-surface2 text-muted hover:border-accent-line hover:text-text'}`}
                   onClick={() => setFilter((f) => (f === s.key ? 'all' : s.key))}
                 >
                   {s.key}

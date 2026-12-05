@@ -24,6 +24,7 @@ import {
   computeStrategyDetail,
   pastPositionsToStrategyTrades,
 } from '../lib/strategyDetail'
+import { strategyKey } from '../lib/tradeScope'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../lib/format'
 import { displaySymbol } from '../lib/chart'
 import type { PastPosition } from '../types/dashboard'
@@ -70,7 +71,7 @@ const PAGER_BTN =
 type SortKey = 'closed_at' | 'realized_pnl' | 'symbol'
 
 function strategyOf(r: PastPosition): string {
-  return (r.strategy ?? '').trim() || 'Manual'
+  return strategyKey(r.strategy)
 }
 
 function num(v: string | null): number {

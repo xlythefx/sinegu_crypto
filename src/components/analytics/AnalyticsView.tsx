@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import DataState from '../dashboard/DataState'
 import AnalyticsFilterPanel, {
@@ -23,6 +23,7 @@ import FeeBasisSwitch from '../ui/FeeBasisSwitch'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { periodReturnOfDays } from '../../lib/periodReturn'
 import { useApiData } from '../../hooks/useApiData'
+import { useUrlFilters } from '../../hooks/useUrlFilters'
 import type { AnalyticsFilters as AnalyticsQuery } from '../../services/analytics'
 import { ApiError } from '../../services/api'
 import { displaySymbol } from '../../lib/chart'
@@ -31,12 +32,37 @@ import type { Analytics, ChipMode, DayExtreme } from '../../types/analytics'
 import type { Invoice } from '../../lib/billing'
 import type { TradeScope } from '../../lib/tradeScope'
 
-/** Toggle one value in a Set, returning a new Set (never mutate state). */
-function toggle(set: Set<string>, value: string): Set<string> {
-  const next = new Set(set)
-  if (!next.delete(value)) next.add(value)
-  return next
+/** Toggle one value in a list, returning a new sorted list. */
+function toggle(list: string[], value: string): string[] {
+  const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
+  return next.sort()
 }
+
+/**
+ * Every filter lives in the page address (2026-12-05), so a reload, Back from
+ * a strategy page or a link sent to a colleague lands on the same view — they
+ * were component state and a reload dropped them. Own key names, because the
+ * admin profile's Positions tab already keeps `from` / `to` / `coin` in the
+ * same address. Coins are joined with "," (tickers never hold one), strategy
+ * names with "|" (they are free text).
+ */
+const URL_DEFAULTS = {
+  venue: 'all',
+  since: '',
+  until: '',
+  coins: '',
+  coinMode: 'include',
+  strats: '',
+  stratMode: 'include',
+}
+const URL_ALLOWED = {
+  venue: ['all', ...EXCHANGE_ORDER],
+  coinMode: ['include', 'exclude'],
+  stratMode: ['include', 'exclude'],
+}
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+const day = (raw: string) => (ISO_DAY.test(raw) ? raw : '')
+const list = (raw: string, sep: string) => (raw === '' ? [] : raw.split(sep).filter(Boolean))
 
 /** 'mexc' -> 'MEXC'; 'all' -> 'any exchange'. */
 function activeExchangeLabel(exchange: string): string {
@@ -51,6 +77,15 @@ interface AnalyticsViewProps {
   sourceKey?: string
   /** Strategy Analysis self-fetches the SIGNED-IN user's trades, so only their own page shows it. */
   showStrategyCard?: boolean
+  /**
+   * The exchange in view, when the page owns it — the trader's top-bar pills
+   * (2026-12-05: they sat above this page and changed nothing). With both
+   * set, the pills and the Filters card's chips are one setting. Absent, the
+   * exchange is kept in the address like every other filter (the admin's
+   * read of one user, where the profile's own pill is hidden on this tab).
+   */
+  exchange?: string
+  onExchangeChange?: (exchange: string) => void
   /**
    * Adds a "Download as PNG" button to every card, footed with this name
    * (the admin's read of one user). Absent on the trader's own page, which
@@ -103,6 +138,8 @@ export default function AnalyticsView({
   fetchAnalytics,
   sourceKey = '',
   showStrategyCard = true,
+  exchange: pageExchange,
+  onExchangeChange,
   capture,
   adminView = false,
   invoices,
@@ -121,65 +158,62 @@ export default function AnalyticsView({
 
   const { afterFees } = useFeeBasis()
 
-  const [filters, setFilters] = useState<AnalyticsFilters>({
-    exchange: 'all',
-    from: '',
-    to: '',
-  })
+  const url = useUrlFilters(URL_DEFAULTS, { allowed: URL_ALLOWED })
+  const u = url.filters
+  const exchange = pageExchange ?? u.venue
+  const setExchange = (next: string) =>
+    onExchangeChange ? onExchangeChange(next) : url.set('venue', next)
+  const filters = useMemo<AnalyticsFilters>(
+    () => ({ exchange, from: day(u.since), to: day(u.until) }),
+    [exchange, u.since, u.until],
+  )
   // Both chip filters open on INCLUDE: picking a ticker reads as "show me
   // this one", which is what a chip looks like it does. Exclude is the
   // deliberate second choice, one click away. (Either way no chip is selected
   // on load, so the mode changes nothing until one is.)
-  const [symbols, setSymbols] = useState<Set<string>>(new Set())
-  const [symbolMode, setSymbolMode] = useState<ChipMode>('include')
-  const [strategies, setStrategies] = useState<Set<string>>(new Set())
-  const [strategyMode, setStrategyMode] = useState<ChipMode>('include')
+  const symbolList = useMemo(() => list(u.coins, ','), [u.coins])
+  const strategyList = useMemo(() => list(u.strats, '|'), [u.strats])
+  const symbols = useMemo(() => new Set(symbolList), [symbolList])
+  const strategies = useMemo(() => new Set(strategyList), [strategyList])
+  const symbolMode = u.coinMode as ChipMode
+  const strategyMode = u.stratMode as ChipMode
 
   // Switching mode clears the selection: the same chips would silently flip
   // meaning from "hide these three" to "show only these three".
-  const changeSymbolMode = (mode: ChipMode) => {
-    setSymbolMode(mode)
-    setSymbols(new Set())
-  }
-  const changeStrategyMode = (mode: ChipMode) => {
-    setStrategyMode(mode)
-    setStrategies(new Set())
-  }
+  const changeSymbolMode = (mode: ChipMode) => url.setMany({ coinMode: mode, coins: '' })
+  const changeStrategyMode = (mode: ChipMode) => url.setMany({ stratMode: mode, strats: '' })
+  const setDates = (from: string, to: string) => url.setMany({ since: from, until: to })
 
   const clearAll = () => {
-    setFilters({ exchange: 'all', from: '', to: '' })
-    setSymbols(new Set())
-    setStrategies(new Set())
+    url.setMany({ since: '', until: '', coins: '', strats: '' })
+    setExchange('all')
   }
 
   // Stable primitives so the fetch only re-runs when the selection really
-  // changed — a Set's identity changes on every toggle, sorted keys don't.
-  const symbolKey = useMemo(() => [...symbols].sort().join('|'), [symbols])
-  const strategyKey = useMemo(
-    () => [...strategies].sort().join('|'),
-    [strategies],
-  )
+  // changed — the address holds them sorted, so equal views read equal.
+  const symbolKey = symbolList.join('|')
+  const strategyKey = strategyList.join('|')
   // The same view as one value, for the trades list under the figures.
   const scope = useMemo<TradeScope>(
     () => ({
       exchange: filters.exchange,
       from: filters.from,
       to: filters.to,
-      symbols: symbolKey ? symbolKey.split('|') : [],
+      symbols: symbolList,
       symbolMode,
-      strategies: strategyKey ? strategyKey.split('|') : [],
+      strategies: strategyList,
       strategyMode,
     }),
-    [filters, symbolKey, symbolMode, strategyKey, strategyMode],
+    [filters, symbolList, symbolMode, strategyList, strategyMode],
   )
 
   const { data, loading, error, reload } = useApiData(
     () =>
       fetchAnalytics({
         ...filters,
-        symbols: [...symbols],
+        symbols: symbolList,
         symbolMode,
-        strategies: [...strategies],
+        strategies: strategyList,
         strategyMode,
       }),
     [sourceKey, filters, symbolKey, symbolMode, strategyKey, strategyMode],
@@ -247,22 +281,22 @@ export default function AnalyticsView({
       <FeeBasisSwitch className="-mb-1" />
       <AnalyticsFilterPanel
         filters={filters}
-        onExchange={(exchange) => setFilters((f) => ({ ...f, exchange }))}
-        onFrom={(from) => setFilters((f) => ({ ...f, from }))}
-        onTo={(to) => setFilters((f) => ({ ...f, to }))}
-        onClearDates={() => setFilters((f) => ({ ...f, from: '', to: '' }))}
+        onExchange={setExchange}
+        onFrom={(from) => setDates(from, filters.to)}
+        onTo={(to) => setDates(filters.from, to)}
+        onClearDates={() => setDates('', '')}
         symbolOptions={symbolOptions}
         symbols={symbols}
         symbolMode={symbolMode}
-        onSymbolToggle={(value) => setSymbols((s) => toggle(s, value))}
+        onSymbolToggle={(value) => url.set('coins', toggle(symbolList, value).join(','))}
         onSymbolMode={changeSymbolMode}
-        onSymbolsClear={() => setSymbols(new Set())}
+        onSymbolsClear={() => url.set('coins', '')}
         strategyOptions={strategyOptions}
         strategies={strategies}
         strategyMode={strategyMode}
-        onStrategyToggle={(value) => setStrategies((s) => toggle(s, value))}
+        onStrategyToggle={(value) => url.set('strats', toggle(strategyList, value).join('|'))}
         onStrategyMode={changeStrategyMode}
-        onStrategiesClear={() => setStrategies(new Set())}
+        onStrategiesClear={() => url.set('strats', '')}
         onClearAll={clearAll}
       />
 
@@ -351,10 +385,11 @@ export default function AnalyticsView({
                   filtered={data.filters.filtered}
                   refreshing={refreshing}
                   baseline={data.baseline}
+                  currentCapital={data.current_capital}
                   feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
                   from={filters.from}
                   to={filters.to}
-                  onRangeChange={(from, to) => setFilters((f) => ({ ...f, from, to }))}
+                  onRangeChange={setDates}
                 />,
               )}
             </Dimmable>
@@ -385,7 +420,7 @@ export default function AnalyticsView({
               'Risk-Adjusted Performance',
               <RiskMetricsCard
                 risk={risk ?? data.risk}
-                totalReturnAbs={afterFees ? data.total_return_abs_net : data.total_return_abs}
+                realizedPnl={afterFees ? data.total_realized_net : data.total_realized}
               />,
             )}
           </Dimmable>
@@ -442,8 +477,9 @@ export default function AnalyticsView({
           label="analytics"
         />
       )}
-      {/* Self-fetches the user's trades; independent of the analytics payload. */}
-      {showStrategyCard && <StrategyAnalysisCard />}
+      {/* Self-fetches the user's trades, then narrows them to the same view
+          as every card above. */}
+      {showStrategyCard && <StrategyAnalysisCard scope={scope} />}
     </div>
   )
 }

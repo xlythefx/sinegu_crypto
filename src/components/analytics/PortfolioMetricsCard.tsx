@@ -31,7 +31,10 @@ export default function PortfolioMetricsCard({
   feesSince,
   afterFees = false,
 }: PortfolioMetricsCardProps) {
-  const totalTrades = quality.wins + quality.losses
+  // Every closed trade: wins + losses alone dropped the ones that closed at
+  // exactly $0 (284 here against 289 everywhere else for the master).
+  const totalTrades = quality.trades ?? quality.wins + quality.losses
+  const even = quality.even ?? 0
   const pnlShown = afterFees ? totalReturnAbsNet : totalReturnAbs
   const pctShown = afterFees ? totalReturnPctNet : totalReturnPct
 
@@ -60,7 +63,7 @@ export default function PortfolioMetricsCard({
           label="Winrate"
           value={totalTrades > 0 ? `${quality.win_rate.toFixed(1)}%` : '—'}
           tone={totalTrades > 0 ? 'pos' : ''}
-          sub={`${quality.wins}W / ${quality.losses}L`}
+          sub={`${quality.wins}W / ${quality.losses}L${even > 0 ? ` / ${even} at $0` : ''}`}
         />
         <MetricTile
           label="Profit Factor"

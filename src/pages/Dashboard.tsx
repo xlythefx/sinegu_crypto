@@ -49,7 +49,8 @@ export default function Dashboard() {
       : data.accounts > 0
     : true
   // Gold for real money; silver when every account in view trades test
-  // funds; real pooled with demo (the "All" view) stays gold and says so.
+  // funds. Since 2026-12-05 "All" leaves a demo account out when real money
+  // exists, so 'mixed' only comes from an API older than that rule.
   const demoAccounts = data?.demo_accounts ?? 0
   const equityMode: EquityMode =
     !data || demoAccounts === 0 ? 'live' : demoAccounts >= data.accounts ? 'demo' : 'mixed'

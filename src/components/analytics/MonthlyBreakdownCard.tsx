@@ -67,13 +67,20 @@ function nextMonth(key: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
 }
 
+/** 'YYYY-MM' of the month before `key`. */
+function prevMonth(key: string): string {
+  const y = Number(key.slice(0, 4))
+  const m = Number(key.slice(5, 7))
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+}
+
 /** 'YYYY-MM' of today, UTC — billing months are UTC. */
 function currentMonthKey(): string {
   return new Date().toISOString().slice(0, 7)
 }
 
-/** "Monthly Performance Breakdown" — P&L for every month (Jan–Dec) of the
- *  target year, with empty months shown as zero bars. Bars are BEFORE
+/** "Monthly Performance Breakdown" — P&L for the 12 months ending on the
+ *  newest month in view, with empty months shown as zero bars. Bars are BEFORE
  *  exchange fees on the trader's page and AFTER them on the admin's read;
  *  hovering one reads out all three figures, and the year's fees are
  *  totalled under the chart. */
@@ -86,15 +93,16 @@ export default function MonthlyBreakdownCard({
 }: MonthlyBreakdownCardProps) {
   const [hover, setHover] = useState<number | null>(null)
 
-  // Anchor on the most recent year present in the data (else this year).
-  const year =
-    monthly.length > 0
-      ? Number(monthly[monthly.length - 1].month.slice(0, 4))
-      : new Date().getFullYear()
+  // The 12 months ENDING on the newest month in view (2026-12-05). It drew
+  // Jan–Dec of the newest year, so on 1 January a whole year of history
+  // would have dropped to one bar. Newest month = the data's, else this one.
+  const lastKey = monthly.length > 0 ? monthly[monthly.length - 1].month : currentMonthKey()
+  const keys: string[] = [lastKey]
+  while (keys.length < 12) keys.unshift(prevMonth(keys[0]))
 
   const byMonth = new Map(monthly.map((m) => [m.month, m]))
-  const months = MONTH_LABELS.map((label, i) => {
-    const key = `${year}-${String(i + 1).padStart(2, '0')}`
+  const months = keys.map((key) => {
+    const label = MONTH_LABELS[Number(key.slice(5, 7)) - 1] ?? key.slice(5, 7)
     const stat = byMonth.get(key)
     const pnl = stat?.pnl ?? 0
     const pnlNet = stat?.pnl_net ?? 0
@@ -110,7 +118,13 @@ export default function MonthlyBreakdownCard({
     }
   })
 
-  const yearLabel = String(year)
+  // "Jan – Dec 2026", or "Jul 2026 – Jun 2027" across a new year.
+  const firstY = keys[0].slice(0, 4)
+  const lastY = keys[11].slice(0, 4)
+  const yearLabel =
+    firstY === lastY
+      ? `${months[0].label} – ${months[11].label} ${lastY}`
+      : `${months[0].label} ${firstY} – ${months[11].label} ${lastY}`
   const yearFees = months.reduce((s, m) => s + m.fees, 0)
 
   const max = Math.max(...months.map((m) => m.shown), 0)
@@ -139,7 +153,7 @@ export default function MonthlyBreakdownCard({
             Monthly Performance Breakdown
           </div>
           <div className="text-[12px] text-muted mt-px">
-            P&L by month for {yearLabel} · {afterFees ? 'after fees' : 'before fees'}
+            P&L by month, {yearLabel} · {afterFees ? 'after fees' : 'before fees'}
           </div>
         </div>
       </div>
@@ -208,7 +222,7 @@ export default function MonthlyBreakdownCard({
         {hovered && (
           <BarReadout
             xFrac={hoverX}
-            title={`${hovered.label} ${yearLabel} · ${hovered.trades} trade${hovered.trades === 1 ? '' : 's'}`}
+            title={`${hovered.label} ${hovered.key.slice(0, 4)} · ${hovered.trades} trade${hovered.trades === 1 ? '' : 's'}`}
             gross={hovered.pnl}
             net={hovered.pnlNet}
           />
@@ -222,7 +236,7 @@ export default function MonthlyBreakdownCard({
             : `Hover a month for the ${afterFees ? 'before-fees' : 'after-fees'} figure`}
         </span>
         <span>
-          Exchange fees in {yearLabel} ·{' '}
+          Exchange fees, {yearLabel} ·{' '}
           <span className="text-text font-bold">
             {yearFees === 0 ? '$0.00' : `−${fmtMoney(yearFees)}`}
           </span>

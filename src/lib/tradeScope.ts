@@ -56,8 +56,14 @@ function inExchange(scope: TradeScope, exchange: string | undefined): boolean {
   return scope.exchange === 'all' || (exchange ?? 'binance') === scope.exchange
 }
 
+/** The fields of a closed trade the view filters on — an admin row and the
+ *  trader's own `PastPosition` both carry them. */
+export type ScopedTrade = Pick<AdminPastTrade, 'closed_at' | 'symbol' | 'strategy'> & {
+  exchange?: string
+}
+
 /** One closed trade against every facet of the view. */
-export function tradeInScope(t: AdminPastTrade, scope: TradeScope): boolean {
+export function tradeInScope(t: ScopedTrade, scope: TradeScope): boolean {
   const day = (t.closed_at ?? '').slice(0, 10)
   return (
     inExchange(scope, t.exchange) &&

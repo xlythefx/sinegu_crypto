@@ -14,6 +14,36 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'analytics-audit-fixes',
+    date: '2026-12-05',
+    kind: 'fixed',
+    area: 'Performance Analytics',
+    title: 'Performance Analytics: eight wrong figures corrected, and every filter now works and is remembered',
+    summary:
+      'We checked Performance Analytics against a copy of the live data and fixed what was wrong. Demo (play) money no longer mixes into a real account\'s figures, the risk figures use the same daily % as every other screen, trades that ended at exactly $0 are counted, and coin transfers (like BNB) are no longer read as dollars. The exchange buttons at the top of the page, the Transfers tab and Strategy Analysis now follow the filters, and the filters stay put after a reload.',
+    howItWorks: [
+      'Demo money: on "All", an account on an exchange\'s demo network is left out when the person also has real money. Before, a play-money balance of about $100,000 could be added to a real $10,000, so Current Capital and every % looked wrong. Pick that exchange at the top to see the demo account on its own. This applies to the dashboard, the calendar and the admin\'s view of a user too.',
+      'Risk figures: Sharpe, Sortino and Volatility are now worked out from the same daily % as the calendar and Total Return. A big deposit or withdrawal no longer moves them. The dashboard\'s Sharpe uses the same formula.',
+      'Recovery Factor is now closed profit divided by the biggest closed drop. It used to mix in open trades.',
+      'Total Trades counts every closed trade, including ones that closed at exactly $0 (they show as "at $0" beside wins and losses).',
+      'Coin transfers: a transfer of BNB or MX (for example a fee top-up) is listed in its own coin and is no longer counted as dollars in deposits, the balance or the daily %.',
+      'Cumulative P&L chart now starts at $0 and shows profit since the first day, with a dashed $0 line. Before, it started at a balance that ignored later deposits, so the line was never a real balance.',
+      'Date Range card: when the range ends today, the balance is the one the exchange reports. Anything the trades and transfers cannot explain (funding, small fees) shows on its own "Other changes" line, so the sum adds up.',
+      'Monthly chart shows the last 12 months, so January no longer starts from an empty chart.',
+      'The coin donut shows every coin, not only the top 12.',
+      'The exchange buttons at the top of the page and the exchange chips in the Filters card are now one setting. Before, the top buttons changed nothing on this page.',
+      'The Transfers tab and the Strategy Analysis card follow the page dates and filters. Example: with November picked, Strategy Analysis lists November\'s trades, not every trade ever.',
+      'Trades with no strategy say "Untagged" everywhere (some places said "Manual").',
+      'The Daily P&L chart says when it only shows the last 30 days ("Last 30 of 149 days").',
+      'Every filter (dates, coins, strategies, include/exclude) is kept in the page address. A reload, Back, or a link sent to a colleague opens the same view.',
+    ],
+    technical: [
+      'UserStatsService::displayAccounts → realMoneyFirst (demo dropped when any demo = 0 account is in scope). ReturnCalculator::ratios(daily pcts): sample sd, downside deviation, √252; AnalyticsController::risk and the dashboard summary Sharpe use it (sharpeFromCurve removed).',
+      'UserStatsService::isDollarTransfer (USDT/USDC/USD/FDUSD/BUSD or blank) gates flowsByDay, baseline and flows; quality.trades / quality.even; by_symbol no longer sliced to 12.',
+      'AnalyticsView: useUrlFilters keys venue, since, until, coins (","), coinMode, strats ("|"), stratMode; the trader page passes exchange/onExchangeChange from ExchangeFilterContext. StrategyAnalysisCard takes scope and fetches past positions per exchange.',
+    ],
+  },
+  {
     id: 'entry-confirmed-after-slow-reply',
     date: '2026-12-04',
     kind: 'fixed',

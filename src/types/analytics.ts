@@ -89,8 +89,12 @@ export interface CapitalFlows {
 }
 
 export interface TradeQuality {
+  /** Every closed trade, $0 ones included; absent on an older API. */
+  trades?: number
   wins: number
   losses: number
+  /** Trades that closed at exactly $0; absent on an older API. */
+  even?: number
   win_rate: number
   profit_factor: number | null
   avg_win: number
