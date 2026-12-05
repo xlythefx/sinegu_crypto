@@ -1415,8 +1415,10 @@ hourly. Kinds and where they are raised:
   `kill_switch` (KillSwitch trip), `key_refused` (master/sub-master key
   turning blocked in `keyStatus`; closes itself when ok again),
   `assets_unavailable` (a rejected row with that reason, not the test feed),
-  `engine_down` (`engine:watch`, odd minutes, 2 misses; email only, closes
-  itself; on where `ENGINE_HEALTH_WATCH`, default production).
+  `engine_down` (`engine:watch`, every 5 min at :01 / :06 since 2026-12-05 —
+  every odd minute crowded three jobs into one; its own process, never a
+  `Schedule::call`; 2 misses; email only, closes itself; on where
+  `ENGINE_HEALTH_WATCH`, default production).
 A new serious failure = a new kind here, never a second mailer.
 
 ## Developer error bot — @errorpixel_bot (2026-11-22)

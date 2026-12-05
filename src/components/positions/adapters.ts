@@ -5,6 +5,7 @@ import type { OpenPosition, PastPosition } from '../../types/dashboard'
 import type { ExchangeKind } from '../../types/exchanges'
 import { EXCHANGE_META } from '../exchanges/meta'
 import type { ActivePosition, ClosedTrade, Exchange } from './types'
+import { strategyKey } from '../../lib/tradeScope'
 
 const num = (v: string | null): number => (v === null ? 0 : Number(v))
 /** A price that may not be recorded — null stays null, never $0. */
@@ -47,7 +48,9 @@ export function toClosedTrade(p: PastPosition): ClosedTrade {
     qty: num(p.position_amt),
     entryPrice: price(p.entry_price),
     exitPrice: price(p.exit_price),
-    strategy: p.strategy ?? 'Manual',
+    // "Untagged", the word every other screen and filter uses (it said
+    // "Manual"; an empty tag also read blank and made a blank filter option).
+    strategy: strategyKey(p.strategy),
     exchange: exchangeLabel(p.exchange),
     pnl,
     // What the trade added to its day's % (the API's; null = no balance on record).

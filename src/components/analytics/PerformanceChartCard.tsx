@@ -457,13 +457,18 @@ export default function PerformanceChartCard({
       filtered,
       dailyPctFiltered,
     )
-    // Transfers that landed inside the window, and every one after it.
-    let flowsInRange = 0
-    let flowsAfter = 0
+    // Transfers that landed inside the window, and every one after it —
+    // added in whole cents, so the total equals Capital Flow's net flow to
+    // the cent (each day is already exact cents from the API).
+    let centsInRange = 0
+    let centsAfter = 0
     for (const [date, amount] of Object.entries(dailyFlows)) {
-      if (date > toDate) flowsAfter += amount
-      else if (date >= fromDate) flowsInRange += amount
+      const cents = Math.round(amount * 100)
+      if (date > toDate) centsAfter += cents
+      else if (date >= fromDate) centsInRange += cents
     }
+    const flowsInRange = centsInRange / 100
+    const flowsAfter = centsAfter / 100
     // Estimated commission on trades closed before fees were recorded. Those
     // trades keep their fee-free P&L, but the balance walk has the fee taken
     // off (it is what the exchange charged) — so it gets its own line, or the

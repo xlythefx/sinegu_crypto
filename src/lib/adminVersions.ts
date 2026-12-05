@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'transfers-to-the-cent-untagged-engine-check',
+    date: '2026-12-05',
+    kind: 'fixed',
+    area: 'Performance Analytics',
+    title: 'Transfer totals add up to the cent, "Untagged" on the Positions page, engine check moved',
+    summary:
+      'Three small fixes. Deposits, withdrawals and the net flow now always add up to the cent, and match the Date Range card. The customers\' Positions page says "Untagged" for a trade with no strategy, like every other screen. The automatic "is the bot engine answering?" check now runs every 5 minutes instead of every 2, so the server never starts three background jobs in the same minute.',
+    howItWorks: [
+      'Transfers: exchanges record amounts with more decimals than cents. Each total used to be rounded on its own, so a page could show $30,035.45 deposited and $22,157.73 withdrawn but a net flow of $7,877.71, while the Date Range card said $7,877.72. Now each transfer is rounded to the cent once, as the transfer list shows it, and every total adds those up, so all of them read $7,877.72.',
+      'Positions page: a trade with no strategy said "Manual" there and "Untagged" everywhere else, and a trade with an empty strategy showed a blank line in the strategy filter. Both now say "Untagged".',
+      'Engine check: it runs at :01, :06, :11 and so on. If the engine stops answering on two checks in a row, the high-risk email now goes out within 5 to 10 minutes (it was 2 to 4). The Telegram server watch and the error bot still notice a stopped engine sooner.',
+    ],
+    technical: [
+      'UserStatsService::transferCents (round once to 2 dp, integer cents); flowsByDay sums cents; AnalyticsController deposits / withdrawals / net_flow / baseline from cents; PerformanceChartCard sums daily_flows in cents.',
+      'positions/adapters toClosedTrade uses tradeScope.strategyKey.',
+      'routes/console.php engine:watch 1-59/2 → 1-59/5 (still its own process: in-process it segfaulted PHP on Windows on an unreachable engine). ScheduleSpreadTest checks a whole day, ignores Schedule::call (the heartbeat boots no process) and pins engine:watch.',
+    ],
+  },
+  {
     id: 'analytics-audit-fixes',
     date: '2026-12-05',
     kind: 'fixed',
