@@ -94,6 +94,22 @@ export function utcDay(raw: string): string {
   return d ? d.toISOString().slice(0, 10) : ''
 }
 
+/**
+ * The month the strategy calendar opens on: the month of the LATEST day with
+ * a close in `daily` (UTC day keys), as a local Date on the 1st — the value
+ * the calendar steps through. A page filtered to "Last month" used to open on
+ * an empty current month while the coin panel beside it showed last month
+ * (Dima, 2026-12-07: "the calendar cannot change month"). No closes → `now`'s
+ * month.
+ */
+export function calendarOpenMonth(daily: Record<string, number>, now: Date = new Date()): Date {
+  const days = Object.keys(daily).sort()
+  const last = days[days.length - 1]
+  const m = last ? /^(\d{4})-(\d{2})-\d{2}$/.exec(last) : null
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, 1)
+  return new Date(now.getFullYear(), now.getMonth(), 1)
+}
+
 export interface EquityPoint {
   index: number
   date: string

@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-calendar-opens-on-filter-month',
+    date: '2026-12-07',
+    kind: 'fixed',
+    area: 'Strategies',
+    title: 'A strategy’s calendar opens on the month you filtered to',
+    summary:
+      'On a strategy’s page, the "Heatmaps & Asset Performance" calendar always opened on the current month. Filter the page to "Last month" and it showed an empty December, while the coins beside it showed November’s results, so it looked stuck. It now opens on the month of the latest trade in the dates you chose.',
+    howItWorks: [
+      'Example: on 7 December, choose "Last month". The calendar now opens on November with its green and red days, matching the coin list beside it. The arrows still step back and forward a month at a time.',
+      'Changing any filter (a coin, an account, the dates) re-opens the calendar on the latest month in the new selection, instead of jumping back to the current month.',
+      'The coin panel and the "Best / worst days" strip now say "whole date range". They always covered every day in the filter, not just the month the calendar shows, and nothing said so before.',
+    ],
+    technical: [
+      'lib/strategyStats calendarOpenMonth(daily, now): the month of the latest UTC day key in stats.daily, else now’s month. HeatmapAssetsCard seeds its month state from it; Next stops at max(that month, the reader’s current month). Pinned in lib/strategyStats.test.ts.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'submaster-quantlab-own-name',
     date: '2026-12-07',
     kind: 'fixed',

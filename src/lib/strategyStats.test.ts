@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  calendarOpenMonth,
   computeStrategyDetail as computeAdminDetail,
   computeStrategyStats,
   utcDay,
@@ -67,5 +68,16 @@ describe('admin strategy heatmap: UTC days', () => {
     expect(dec1[0]).toMatchObject({ side: 'LONG', exchange: 'binance', fee: 0.5, pnlGross: 2.5, owner: 'Master', ownerRole: 'master', size: null })
     // The size arrives unsigned from the API; a signed or string one still reads as a size.
     expect(dec1[1]).toMatchObject({ side: 'SHORT', exchange: 'mexc', fee: null, symbol: 'LTCUSDT', size: 2.5 })
+  })
+
+  it('opens on the month of the latest close, not on today (a "Last month" page opened on an empty month)', () => {
+    const now = new Date(2026, 11, 7) // 7 Dec 2026
+    const nov = calendarOpenMonth({ '2026-11-30': 3, '2026-11-02': -1, '2026-10-15': 2 }, now)
+    expect([nov.getFullYear(), nov.getMonth(), nov.getDate()]).toEqual([2026, 10, 1])
+    const dec = calendarOpenMonth({ '2026-11-30': 3, '2026-12-01': 0 }, now)
+    expect([dec.getFullYear(), dec.getMonth()]).toEqual([2026, 11])
+    // No closes: today's month, as before.
+    const empty = calendarOpenMonth({}, now)
+    expect([empty.getFullYear(), empty.getMonth(), empty.getDate()]).toEqual([2026, 11, 1])
   })
 })

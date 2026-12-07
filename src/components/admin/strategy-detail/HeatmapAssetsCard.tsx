@@ -2,7 +2,12 @@ import { useMemo, useState } from 'react'
 import { Calendar, ChevronLeft, ChevronRight, Trophy, TrendingDown, TrendingUp } from 'lucide-react'
 import SignedBars from './SignedBars'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../../lib/format'
-import { masterFirst, type DetailTrade, type StrategyDetailStats } from '../../../lib/strategyStats'
+import {
+  calendarOpenMonth,
+  masterFirst,
+  type DetailTrade,
+  type StrategyDetailStats,
+} from '../../../lib/strategyStats'
 import { canSeeAdmin } from '../../../lib/roles'
 import { useSessionUser } from '../../../hooks/useSessionUser'
 import PnlBreakdown from '../../ui/PnlBreakdown'
@@ -116,7 +121,11 @@ interface Props {
  *  (bar chart, winners/losers tables, asset detail cards). */
 export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
   const now = new Date()
-  const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
+  // Opens on the month of the latest close in the page's filter, not on today's
+  // month: "Last month" opened on an empty current month. A filter change
+  // remounts this card (the page keys it on the filters), so it re-opens then.
+  const [openMonth] = useState(() => calendarOpenMonth(stats.daily, now))
+  const [month, setMonth] = useState(openMonth)
 
   const cells = useMemo(() => {
     const year = month.getFullYear()
@@ -162,8 +171,13 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
     month: 'long',
     year: 'numeric',
   })
-  const atCurrentMonth =
-    month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth()
+  // Forward stops at today's month — or at the opening month when a UTC day is
+  // already a month ahead of the reader's clock (west of UTC, on the 1st).
+  const newestMonth = Math.max(
+    openMonth.getTime(),
+    new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+  )
+  const atCurrentMonth = month.getTime() >= newestMonth
 
   const winners = stats.byAsset.filter((a) => a.totalPnl >= 0)
   const losers = [...stats.byAsset.filter((a) => a.totalPnl < 0)].reverse()
@@ -267,7 +281,7 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
 
           {/* Day-of-week strip */}
           <p className={`${PANEL_LABEL} mt-[18px] pt-4 border-t border-hair`}>
-            Best / worst days
+            Best / worst days · whole date range
           </p>
           <div className="grid grid-cols-7 gap-[5px]">
             {stats.dayOfWeek.map((d) => (
@@ -299,7 +313,7 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
         {/* RIGHT: asset performance */}
         <div className="flex flex-col">
           <p className={PANEL_LABEL}>
-            <Trophy size={13} /> Asset Performance
+            <Trophy size={13} /> Asset Performance · whole date range
           </p>
           {stats.byAsset.length === 0 ? (
             <div className={EMPTY}>No asset data available.</div>
