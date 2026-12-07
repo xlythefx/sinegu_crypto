@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { Calendar, ChevronLeft, ChevronRight, Trophy, TrendingDown, TrendingUp } from 'lucide-react'
 import SignedBars from './SignedBars'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../../lib/format'
-import type { DetailTrade, StrategyDetailStats } from '../../../lib/strategyStats'
+import { masterFirst, type DetailTrade, type StrategyDetailStats } from '../../../lib/strategyStats'
+import { canSeeAdmin } from '../../../lib/roles'
+import { useSessionUser } from '../../../hooks/useSessionUser'
 import PnlBreakdown from '../../ui/PnlBreakdown'
 import DayTradesModal, {
   type DayTradesModalDay,
@@ -72,7 +74,8 @@ function compact(n: number): string {
  *  a win is P&L ≥ 0 (the page's own W/L rule), and each row names its owner:
  *  a strategy day pools every account that traded it. Each row prints its
  *  closed size (null from an API older than the field = time alone). No %:
- *  a % pooled across people measures nobody. */
+ *  a % pooled across people measures nobody. The master's close leads, the
+ *  accounts that closed the same coin right under it (`masterFirst`). */
 function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrade> {
   const total = trades.reduce((s, t) => s + t.pnl, 0)
   const wins = trades.filter((t) => t.pnl >= 0).length
@@ -85,7 +88,7 @@ function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrad
     pct_gross: null,
     wins,
     losses: trades.length - wins,
-    trades: trades.map((t, i) => ({
+    trades: masterFirst(trades).map((t, i) => ({
       id: i,
       exchange: (t.exchange in EXCHANGE_META ? t.exchange : 'binance') as ExchangeKind,
       symbol: t.symbol,
@@ -147,6 +150,8 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
     return map
   }, [stats.trades])
   const [selected, setSelected] = useState<string | null>(null)
+  // The Signal Log is full-admin only; a collaborator gets no link to it.
+  const canOpenSignals = canSeeAdmin(useSessionUser()?.type)
   const selectedDay = useMemo(
     () => (selected && tradesByDay[selected] ? toModalDay(tradesByDay[selected]) : null),
     [selected, tradesByDay],
@@ -439,6 +444,9 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
         day={selectedDay}
         onClose={() => setSelected(null)}
         utcTimes
+        signalsHref={
+          canOpenSignals && selected ? `/admin/trade-logs?date=custom&from=${selected}&to=${selected}` : undefined
+        }
       />
     </section>
   )

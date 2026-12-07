@@ -261,6 +261,39 @@ function tradeSize(raw: StrategyTrade['position_amt']): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/**
+ * A day's trades in the order the day list reads them (2026-12-07, "did
+ * everyone follow?" at a glance): each MASTER close in time order, each one
+ * followed by the other accounts' closes of the same coin and side on the same
+ * exchange, every such close under the master close nearest to it in time (the
+ * Customers vs Master rule, without its 15-minute limit: this only orders a
+ * list); then whatever no master close explains, in time order. A day with no
+ * master close is simply time order.
+ */
+export function masterFirst(trades: DetailTrade[]): DetailTrade[] {
+  const at = (t: DetailTrade) => parseUtc(t.closed_at)?.getTime() ?? 0
+  const key = (t: DetailTrade) => `${t.exchange}|${coinKey(t.symbol)}|${t.side ?? ''}`
+  const byTime = (a: DetailTrade, b: DetailTrade) => at(a) - at(b)
+
+  const masters = trades.filter((t) => t.ownerRole === 'master').sort(byTime)
+  const followers = new Map<DetailTrade, DetailTrade[]>(masters.map((m) => [m, []]))
+  const unexplained: DetailTrade[] = []
+  for (const t of trades) {
+    if (t.ownerRole === 'master') continue
+    let lead: DetailTrade | null = null
+    for (const m of masters) {
+      if (key(m) !== key(t)) continue
+      if (!lead || Math.abs(at(m) - at(t)) < Math.abs(at(lead) - at(t))) lead = m
+    }
+    if (lead) followers.get(lead)!.push(t)
+    else unexplained.push(t)
+  }
+  return [
+    ...masters.flatMap((m) => [m, ...followers.get(m)!.sort(byTime)]),
+    ...unexplained.sort(byTime),
+  ]
+}
+
 export interface AssetStat {
   ticker: string
   display: string

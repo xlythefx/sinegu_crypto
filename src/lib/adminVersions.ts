@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-day-list-master-first',
+    date: '2026-12-07',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'Strategy day list: master first, a link to that day’s signals, shorter sizes',
+    summary:
+      'Click a day on a strategy’s calendar: the master’s trade now comes first, with the customers who closed the same coin right under it. A new link at the bottom opens that day in the Signal Log. Sizes are shorter and name the coin ("8.5 LTC" instead of "8.5000"), on the customers’ own calendar too.',
+    howItWorks: [
+      'Example: on 20 November the master closed LTC long at 09:15, and Alex and Mia closed it a few seconds later. The list now reads Master, Alex, Mia for LTC, then the master’s SANTOS close with the customers who closed SANTOS. Who followed the master, and with what size, is a glance. A close that matches no master trade (another coin, side or exchange) is listed after them, in time order.',
+      '"See this day’s signals" opens the Signal Log on the same UTC day. That is where you see why an account did not trade (stack full, a key problem, an unpaid invoice…). Only full admins see the link, because collaborators cannot open the Signal Log.',
+      'Sizes drop the padded zeros and say which coin: "15.5 LTC", "2,100 SANTOS". Customers see the same on their own P&L calendar. On a phone, a long size and its time now go on two lines instead of running off the edge.',
+    ],
+    technical: [
+      'lib/strategyStats masterFirst(trades): master closes by time, each followed by the closes with the same exchange + coinKey + side nearest to it in time (no 15-min cap: ordering only), then the rest by time; HeatmapAssetsCard toModalDay applies it. DayTradesModal: signalsHref prop (HeatmapAssetsCard passes /admin/trade-logs?date=custom&from=D&to=D when canSeeAdmin), size via lib/assetSizing fmtCoinSize (fmtQty 0–6 dp + baseCoin); the row\'s left side is flex-1 and the size/time pieces wrap. Pinned by lib/dayTradeOrder.test.ts.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'admin-date-filters-utc',
     date: '2026-12-07',
     kind: 'fixed',

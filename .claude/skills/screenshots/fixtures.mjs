@@ -1052,6 +1052,22 @@ const STRATEGY_TRADES = (() => {
     })
     n += 1
   }
+  // One invented day (20 Nov) where the customers closed with the master — the
+  // day list shows the master's close first, then who followed it.
+  for (const [owner, role, uni, symbol, side, at, gross, size] of [
+    ['Mia Santos', 'user', 's-mia', 'LTCUSDT', 'LONG', '09:15:40', 18.4, 9.2],
+    ['Master', 'master', 's-master', 'LTCUSDT', 'LONG', '09:15:05', 31.2, 15.5],
+    ['Alex Rivera', 'user', 's-alex', 'LTCUSDT', 'LONG', '09:15:12', 12.9, 6.4],
+    ['Alex Rivera', 'user', 's-alex', 'SANTOSUSDT', 'SHORT', '14:15:20', -3.1, 1250],
+    ['Master', 'master', 's-master', 'SANTOSUSDT', 'SHORT', '14:15:02', -4.8, 2100],
+  ]) {
+    rows.push({
+      strategy: 'VWMA-Reversion', symbol, side, exchange: 'binance', uni_id: uni,
+      owner_name: owner, owner_role: role,
+      realized_pnl: Math.round((gross - 0.6) * 100) / 100, exchange_fee: 0.6,
+      closed_at: `2026-11-20 ${at}`, increments: 1, position_amt: size,
+    })
+  }
   return rows.sort((a, b) => a.closed_at.localeCompare(b.closed_at))
 })()
 const STRATEGIES_BODY = { success: true, enabled: {}, trades: STRATEGY_TRADES }

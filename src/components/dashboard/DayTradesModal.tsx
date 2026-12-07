@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Pencil, Trash2, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, ChevronLeft, ChevronRight, Pencil, RadioTower, Trash2, X } from 'lucide-react'
 import { displaySymbol } from '../../lib/chart'
+import { fmtCoinSize } from '../../lib/assetSizing'
 import {
   fmtDateTime,
   fmtDateTimeUtc,
   fmtMediumDate,
   fmtMoney,
-  fmtNum,
   fmtSignedMoney,
   fmtSignedPct,
 } from '../../lib/format'
@@ -66,6 +67,10 @@ interface DayTradesModalProps<T extends DayTradesModalTrade> {
    *  days: in the reader's zone a 23:00 UTC close would read as the next day
    *  inside the cell it counts toward. */
   utcTimes?: boolean
+  /** Admin-only: where "See this day's signals" goes (the Signal Log on the
+   *  same UTC day) — why an account is missing from a close is there. Only
+   *  pass it to someone who may open the Signal Log. */
+  signalsHref?: string
 }
 
 /** Modal listing every trade closed on a given day (asset, side, P&L),
@@ -78,6 +83,7 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
   onEditTrade,
   onDeleteTrade,
   utcTimes = false,
+  signalsHref,
 }: DayTradesModalProps<T>) {
   const [page, setPage] = useState(0)
   // Re-locks on close and on switching day: `date` is the popup's identity.
@@ -175,7 +181,9 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
                 className="flex items-center justify-between gap-3 py-3 px-[14px] border border-hair rounded-row bg-surface2"
                 key={t.id ?? `${t.symbol}-${start + i}`}
               >
-                <div className="flex items-center gap-[9px] flex-wrap">
+                {/* flex-1 from a zero basis: this side gives way first, so
+                    the size line stays on one line whenever it fits. */}
+                <div className="flex flex-1 items-center gap-[9px] flex-wrap">
                   {/* The tap target. No affordance on purpose; select-none so
                       a burst of clicks does not highlight the text. */}
                   <span
@@ -221,11 +229,17 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2.5 flex-shrink-0">
+                {/* May shrink: on a phone "2,100 SANTOS @ Nov 20, 02:15 PM"
+                    is wider than the row, so size and time wrap apart. */}
+                <div className="flex items-center gap-2.5">
                   <div className="flex flex-col items-end gap-[3px]">
-                    <span className="text-[11px] text-faint whitespace-nowrap font-mono">
-                      {t.position_amt !== null && `${fmtNum(Math.abs(t.position_amt), 4)} @ `}
-                      {utcTimes ? fmtDateTimeUtc(t.closed_at) : fmtDateTime(t.closed_at)}
+                    <span className="flex flex-wrap justify-end gap-x-[0.6ch] text-right text-[11px] text-faint font-mono">
+                      {t.position_amt !== null && (
+                        <span className="whitespace-nowrap">{fmtCoinSize(t.position_amt, t.symbol)} @</span>
+                      )}
+                      <span className="whitespace-nowrap">
+                        {utcTimes ? fmtDateTimeUtc(t.closed_at) : fmtDateTime(t.closed_at)}
+                      </span>
                     </span>
                     <span
                       className={`text-[14px] font-extrabold font-mono ${t.realized_pnl < 0 ? 'text-red' : 'text-green'}`}
@@ -289,6 +303,25 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
               <ChevronRight size={14} />
             </button>
           </div>
+        )}
+
+        {signalsHref && (
+          <Link
+            to={signalsHref}
+            onClick={onClose}
+            className="mt-4 flex items-center justify-between gap-3 rounded-row border border-hair bg-surface2 px-[14px] py-3 text-[13px] font-semibold text-text no-underline transition-colors hover:border-accent hover:text-accent"
+          >
+            <span className="flex items-center gap-2.5">
+              <RadioTower size={15} className="flex-none text-muted" />
+              <span>
+                See this day&rsquo;s signals
+                <span className="block text-[11.5px] font-normal text-muted">
+                  Signal Log, same UTC day: why an account did or did not trade
+                </span>
+              </span>
+            </span>
+            <ArrowRight size={15} className="flex-none" />
+          </Link>
         )}
       </div>
     </div>,

@@ -42,6 +42,12 @@ export function baseCoin(ticker: string): string {
   return ticker.trim().toUpperCase().replace(/[_-]?(USDT|USDC|BUSD|USD)$/, '') || ticker
 }
 
+/** A closed size in its coin, no padded decimals: "8.5 LTC", "1,250 SANTOS",
+ *  "0.0015 BTC" (up to 6 decimals, so float noise never shows). */
+export function fmtCoinSize(amount: number, ticker: string): string {
+  return `${fmtQty(Math.abs(amount), 0, 6)} ${baseCoin(ticker)}`
+}
+
 /** Entries a max position size allows at a base size — the engine's derivation. null = not derivable. */
 export function entriesFor(max: number, base: number): number | null {
   if (!Number.isFinite(max) || !Number.isFinite(base) || max <= 0 || base <= 0) return null
