@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { computeStrategyStats, type StrategyTrade } from './strategyStats'
+import {
+  computeStrategyDetail as computeAdminDetail,
+  computeStrategyStats,
+  utcDay,
+  type StrategyTrade,
+} from './strategyStats'
 import { computeStrategyDetail, pastPositionsToStrategyTrades } from './strategyDetail'
 import { venueLabel } from '../components/exchanges/meta'
 import type { PastPosition } from '../types/dashboard'
@@ -37,5 +42,29 @@ describe('strategy stats: exchanges', () => {
     ] as unknown as PastPosition[]
     const detail = computeStrategyDetail('VWMA-Reversion', pastPositionsToStrategyTrades(rows), new Set())
     expect(venueLabel(detail.exchanges)).toBe('Binance, MEXC')
+  })
+})
+
+describe('admin strategy heatmap: UTC days', () => {
+  it('files a close under its UTC day whatever the reader zone (03:00 UTC went to the day before in Manila)', () => {
+    expect(utcDay('2026-12-01 03:00:00')).toBe('2026-12-01')
+    expect(utcDay('2026-12-01 23:59:59')).toBe('2026-12-01')
+    expect(utcDay('2026-12-01T03:00:00Z')).toBe('2026-12-01')
+    expect(utcDay('2026-12-01T03:00:00+08:00')).toBe('2026-11-30')
+    expect(utcDay('not a date')).toBe('')
+  })
+
+  it("keys the cell and the clicked day's trades by the same day", () => {
+    const detail = computeAdminDetail('VWMA-Reversion', [
+      trade({ closed_at: '2026-12-01 03:00:00', realized_pnl: 2, exchange_fee: 0.5, side: 'LONG', owner_name: 'Master', owner_role: 'master' }),
+      trade({ closed_at: '2026-12-01 23:30:00', realized_pnl: -1, side: 'SHORT', exchange: 'mexc', symbol: 'LTC_USDT' }),
+      trade({ closed_at: '2026-12-02 00:10:00', realized_pnl: 4 }),
+    ])
+    expect(detail.daily).toEqual({ '2026-12-01': 1, '2026-12-02': 4 })
+    const dec1 = detail.trades.filter((t) => t.day === '2026-12-01')
+    expect(dec1).toHaveLength(2)
+    expect(dec1.reduce((s, t) => s + t.pnl, 0)).toBe(detail.daily['2026-12-01'])
+    expect(dec1[0]).toMatchObject({ side: 'LONG', exchange: 'binance', fee: 0.5, pnlGross: 2.5, owner: 'Master', ownerRole: 'master' })
+    expect(dec1[1]).toMatchObject({ side: 'SHORT', exchange: 'mexc', fee: null, symbol: 'LTCUSDT' })
   })
 })

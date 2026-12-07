@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-calendar-day-trades',
+    date: '2026-12-07',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'Click a day on a strategy\'s P&L calendar to see that day\'s trades',
+    summary:
+      'On a strategy\'s page (Admin → Strategies → open a strategy), each day on the "Daily P&L Heatmap" can now be clicked. It opens the same trade list the customers get from their own dashboard calendar: every trade closed that day, with whose account it was. The calendar also now files each trade under the right day.',
+    howItWorks: [
+      'Click a coloured day. The list shows the day\'s total after fees, the total before fees, the exchange fees, and each trade: coin, long or short, whose account (the master\'s is marked "Master"), the exchange when it is not Binance, the close time and the P&L after fees. A busy day is shown 5 trades at a time.',
+      'Days are UTC days, like every other P&L calendar on the site, and the close times in the list are in UTC too, so a trade always sits under the day it counts toward.',
+      'Fixed on the way: the calendar used to move early-morning trades to the day before. Example: in Manila, a trade closed at 3:00 AM UTC on 1 December showed under 30 November. It now shows under 1 December. The best / worst weekday row was already right and has not changed.',
+      'The calendar follows the page\'s filters (coins, exchange, side, accounts, dates), so the list shows exactly the trades behind the coloured day.',
+    ],
+    technical: [
+      'lib/strategyStats utcDay (parseUtc → UTC date); computeStrategyDetail keys daily by it and DetailTrade carries day, side, exchange, fee. HeatmapAssetsCard groups stats.trades by day and opens components/dashboard/DayTradesModal (now generic: position_amt nullable, optional name / owner_role, utcTimes).',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'transfers-to-the-cent-untagged-engine-check',
     date: '2026-12-05',
     kind: 'fixed',

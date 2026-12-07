@@ -18,6 +18,7 @@
  *  counts the same on both bases. */
 
 import { coinKey, displaySymbol, seriesColor } from './chart'
+import { parseUtc } from './format'
 
 export interface StrategyTrade {
   strategy: string
@@ -75,6 +76,20 @@ export function parseTradeDate(raw: string): Date | null {
   if (!raw) return null
   const d = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'))
   return Number.isNaN(d.getTime()) ? null : d
+}
+
+/**
+ * The UTC calendar day a trade closed on, YYYY-MM-DD ('' when unreadable) —
+ * the day every P&L calendar on the platform files a trade under.
+ *
+ * Not `parseTradeDate(..).toISOString()`: the API sends UTC datetimes with no
+ * zone, which parseTradeDate reads as the reader's LOCAL time, so the
+ * strategy heatmap filed a 03:00 UTC close under the day before for anyone
+ * east of UTC (Manila: everything before 08:00 UTC).
+ */
+export function utcDay(raw: string): string {
+  const d = parseUtc(raw)
+  return d ? d.toISOString().slice(0, 10) : ''
 }
 
 export interface EquityPoint {
@@ -224,7 +239,15 @@ export interface DetailTrade {
   pnl: number
   /** Before fees (hover). */
   pnlGross: number
+  /** The fee already taken out of `pnl`; null when none is on record. */
+  fee: number | null
   closed_at: string
+  /** UTC day it closed on (`utcDay`) — the heatmap cell it counts toward. */
+  day: string
+  /** LONG / SHORT; null from an API older than the field. */
+  side: 'LONG' | 'SHORT' | null
+  /** Which venue's table the row came from. */
+  exchange: string
 }
 
 export interface AssetStat {
@@ -362,6 +385,7 @@ export function computeStrategyDetail(
   const pnlDates: string[] = []
 
   const daily: Record<string, number> = {}
+  const detailTrades: DetailTrade[] = []
   const assetMap = new Map<string, DetailTrade[]>()
   const dow: DowStat[] = DOW_LABELS.map((label) => ({
     label, pnl: 0, trades: 0, wins: 0, losses: 0,
@@ -397,22 +421,29 @@ export function computeStrategyDetail(
       maxLossStreak = Math.max(maxLossStreak, curLoss)
     }
 
-    const row = {
+    const day = utcDay(t.closed_at)
+    const row: DetailTrade = {
       symbol,
       owner: t.owner_name ?? null,
       ownerRole: t.owner_role ?? null,
       pnl,
       pnlGross: tradePnlGross(t),
+      fee: t.exchange_fee === null || t.exchange_fee === undefined ? null : tradeFee(t),
       closed_at: t.closed_at,
+      day,
+      side: t.side ?? null,
+      exchange: t.exchange ?? 'binance',
     }
+    detailTrades.push(row)
     const list = assetMap.get(symbol)
     if (list) list.push(row)
     else assetMap.set(symbol, [row])
 
+    if (day) daily[day] = (daily[day] ?? 0) + pnl
+    // Weekday / month read the bare UTC digits as local, so they already
+    // bucket by the UTC date — the same days as the calendar above.
     const d = parseTradeDate(t.closed_at)
     if (d) {
-      const iso = d.toISOString().slice(0, 10)
-      daily[iso] = (daily[iso] ?? 0) + pnl
       dow[d.getDay()].pnl += pnl
       dow[d.getDay()].trades += 1
       if (pnl >= 0) dow[d.getDay()].wins += 1
@@ -500,13 +531,6 @@ export function computeStrategyDetail(
     top3Share,
     rolling: computeRolling(pnlValues, pnlDates),
     tickers: byAsset.map((a) => a.ticker).sort((a, b) => a.localeCompare(b)),
-    trades: sorted.map((t) => ({
-      symbol: coinKey(t.symbol),
-      owner: t.owner_name ?? null,
-      ownerRole: t.owner_role ?? null,
-      pnl: tradePnl(t),
-      pnlGross: tradePnlGross(t),
-      closed_at: t.closed_at,
-    })),
+    trades: detailTrades,
   }
 }

@@ -1,9 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Calendar, ChevronLeft, ChevronRight, Trophy, TrendingDown, TrendingUp } from 'lucide-react'
 import SignedBars from './SignedBars'
-import { fmtMoney, fmtSignedMoney } from '../../../lib/format'
-import type { StrategyDetailStats } from '../../../lib/strategyStats'
+import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../../lib/format'
+import type { DetailTrade, StrategyDetailStats } from '../../../lib/strategyStats'
 import PnlBreakdown from '../../ui/PnlBreakdown'
+import DayTradesModal, {
+  type DayTradesModalDay,
+  type DayTradesModalTrade,
+} from '../../dashboard/DayTradesModal'
+import { EXCHANGE_META } from '../../exchanges/meta'
+import type { ExchangeKind } from '../../../types/exchanges'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -33,8 +39,9 @@ const HEAT: Record<string, string> = {
   n4: 'bg-red text-white',
 }
 
+/** A day cell; a day with trades is a button that opens them. */
 const CAL_CELL =
-  'aspect-square rounded-[7px] flex flex-col items-center justify-center gap-px transition-transform hover:scale-[1.08]'
+  'aspect-square rounded-[7px] flex flex-col items-center justify-center gap-px transition-transform enabled:cursor-pointer enabled:hover:scale-[1.08] disabled:cursor-default'
 const DOW_TILE =
   'w-full rounded-btn py-2 px-0.5 flex flex-col items-center gap-0.5'
 const WL_ROW =
@@ -58,6 +65,43 @@ function heatLevel(pnl: number, maxAbs: number): string {
 
 function compact(n: number): string {
   return Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(1)}k` : n.toFixed(0)
+}
+
+/** One heatmap day in the shape of the trader calendar's popup, so a click
+ *  opens the same list. After fees leads (the admin strategy page's basis),
+ *  a win is P&L ≥ 0 (the page's own W/L rule), and each row names its owner:
+ *  a strategy day pools every account that traded it. No size or %: the
+ *  strategy payload carries neither, and a % pooled across people measures
+ *  nobody. */
+function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrade> {
+  const total = trades.reduce((s, t) => s + t.pnl, 0)
+  const wins = trades.filter((t) => t.pnl >= 0).length
+  return {
+    total,
+    total_gross: trades.reduce((s, t) => s + t.pnlGross, 0),
+    fees: trades.reduce((s, t) => s + (t.fee ?? 0), 0),
+    start_balance: null,
+    pct: null,
+    pct_gross: null,
+    wins,
+    losses: trades.length - wins,
+    trades: trades.map((t, i) => ({
+      id: i,
+      exchange: (t.exchange in EXCHANGE_META ? t.exchange : 'binance') as ExchangeKind,
+      symbol: t.symbol,
+      position_side: t.side ?? '',
+      position_amt: null,
+      realized_pnl: t.pnl,
+      exchange_fee: t.fee,
+      fee_source: null,
+      exit_price: null,
+      side: t.side ?? '',
+      strategy: null,
+      closed_at: t.closed_at,
+      name: t.owner,
+      owner_role: t.ownerRole,
+    })),
+  }
 }
 
 interface Props {
@@ -90,6 +134,23 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
     () => Math.max(0, ...cells.filter(Boolean).map((c) => Math.abs(c!.pnl))),
     [cells],
   )
+
+  // The trades behind each cell, filed by the same UTC day as `stats.daily`.
+  const tradesByDay = useMemo(() => {
+    const map: Record<string, DetailTrade[]> = {}
+    for (const t of stats.trades) {
+      if (!t.day) continue
+      const list = map[t.day]
+      if (list) list.push(t)
+      else map[t.day] = [t]
+    }
+    return map
+  }, [stats.trades])
+  const [selected, setSelected] = useState<string | null>(null)
+  const selectedDay = useMemo(
+    () => (selected && tradesByDay[selected] ? toModalDay(tradesByDay[selected]) : null),
+    [selected, tradesByDay],
+  )
   const dowMaxAbs = Math.max(0, ...stats.dayOfWeek.map((d) => Math.abs(d.pnl)))
 
   const monthLabel = month.toLocaleDateString('en-US', {
@@ -115,7 +176,7 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
           <div>
             <div className={CARD_TITLE}>Heatmaps &amp; Asset Performance</div>
             <div className={CARD_SUB}>
-              Daily P&L calendar · winners &amp; losers by instrument
+              Daily P&L calendar · click a day for its trades · winners &amp; losers by instrument
             </div>
           </div>
         </div>
@@ -147,7 +208,7 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
         {/* LEFT: calendar */}
         <div>
           <p className={PANEL_LABEL}>
-            <Calendar size={13} /> Daily P&L Heatmap
+            <Calendar size={13} /> Daily P&L Heatmap · UTC days
           </p>
           <div
             key={month.getTime()}
@@ -161,17 +222,20 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
                 {wd}
               </div>
             ))}
-            {cells.map((cell, i) =>
-              cell === null ? (
-                <div key={i} className="aspect-square" />
-              ) : (
-                <div
+            {cells.map((cell, i) => {
+              if (cell === null) return <div key={i} className="aspect-square" />
+              const count = tradesByDay[cell.iso]?.length ?? 0
+              return (
+                <button
+                  type="button"
                   key={i}
                   className={`${CAL_CELL} ${HEAT[heatLevel(cell.pnl, calMaxAbs)]}`}
+                  disabled={count === 0}
+                  onClick={() => setSelected(cell.iso)}
                   title={
-                    cell.pnl !== 0
-                      ? `${cell.iso}: ${fmtSignedMoney(cell.pnl)}`
-                      : cell.iso
+                    count > 0
+                      ? `${fmtMediumDate(cell.iso)}: ${fmtSignedMoney(cell.pnl)} · ${count} trade${count === 1 ? '' : 's'}`
+                      : fmtMediumDate(cell.iso)
                   }
                 >
                   <span className="text-[10px] font-semibold leading-none">
@@ -183,9 +247,9 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
                       {compact(Math.abs(cell.pnl))}
                     </span>
                   )}
-                </div>
-              ),
-            )}
+                </button>
+              )
+            })}
           </div>
           <div className="flex items-center justify-end gap-1.5 mt-2.5 text-[10.5px] text-faint">
             <span className={`w-3 h-3 rounded-[3px] ${HEAT.n4}`} />
@@ -368,6 +432,14 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
           </div>
         </div>
       )}
+
+      {/* The trader calendar's popup: a cell is a UTC day, so are its times. */}
+      <DayTradesModal
+        date={selectedDay ? selected : null}
+        day={selectedDay}
+        onClose={() => setSelected(null)}
+        utcTimes
+      />
     </section>
   )
 }

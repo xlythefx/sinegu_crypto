@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Pencil, Trash2, X } from 'lucide-react'
 import { displaySymbol } from '../../lib/chart'
 import {
   fmtDateTime,
+  fmtDateTimeUtc,
   fmtMediumDate,
   fmtMoney,
   fmtNum,
@@ -13,7 +14,23 @@ import {
 import { useTapUnlock } from '../../hooks/useTapUnlock'
 import type { DayPnl, DayTrade } from '../../types/dashboard'
 import FeeLine from '../positions/FeeLine'
+import { Pill } from '../ui/Pill'
 import { EXCHANGE_META } from '../exchanges/meta'
+
+/** A trade the popup can list: the dashboard's own DayTrade, or a lighter row
+ *  from a page that pools several accounts and has no size for it (the admin
+ *  strategy page) — `name` / `owner_role` then say whose trade it was. */
+export type DayTradesModalTrade = Omit<DayTrade, 'position_amt'> & {
+  /** Null = no size on record; the line then shows the close time alone. */
+  position_amt: number | null
+  name?: string | null
+  owner_role?: string | null
+}
+
+/** The day the popup describes, with whichever trade shape the page has. */
+export type DayTradesModalDay<T extends DayTradesModalTrade> = Omit<DayPnl, 'trades'> & {
+  trades: T[]
+}
 
 /** Trades shown per page — a busy day can close 30+, which is unreadable in one list. */
 const PAGE_SIZE = 5
@@ -32,10 +49,10 @@ const rowBtn =
   'inline-grid place-items-center w-[30px] h-[30px] rounded-btn border border-border bg-surface text-muted cursor-pointer transition-colors hover:bg-surface2 hover:text-text'
 const rowBtnDanger = `${rowBtn} hover:!border-[color-mix(in_srgb,var(--red)_40%,transparent)] hover:!bg-[color-mix(in_srgb,var(--red)_12%,transparent)] hover:!text-red`
 
-interface DayTradesModalProps {
+interface DayTradesModalProps<T extends DayTradesModalTrade> {
   /** ISO date (YYYY-MM-DD) of the selected day, or null when closed. */
   date: string | null
-  day: DayPnl | null
+  day: DayTradesModalDay<T> | null
   onClose: () => void
   /** Admin-only: allow per-trade edit / delete. Both handlers are required
    *  with it — the icons appear here, inside the day's list, because a single
@@ -43,20 +60,25 @@ interface DayTradesModalProps {
    *  Allowed is not shown: the icons stay hidden until the tap gesture
    *  ({@link UNLOCK_TAPS}) unlocks them, and re-lock when the popup closes. */
   canManage?: boolean
-  onEditTrade?: (trade: DayTrade) => void
-  onDeleteTrade?: (trade: DayTrade) => void
+  onEditTrade?: (trade: T) => void
+  onDeleteTrade?: (trade: T) => void
+  /** Print close times in UTC and say so, for a calendar whose cells are UTC
+   *  days: in the reader's zone a 23:00 UTC close would read as the next day
+   *  inside the cell it counts toward. */
+  utcTimes?: boolean
 }
 
 /** Modal listing every trade closed on a given day (asset, side, P&L),
  *  paged {@link PAGE_SIZE} at a time. */
-export default function DayTradesModal({
+export default function DayTradesModal<T extends DayTradesModalTrade>({
   date,
   day,
   onClose,
   canManage = false,
   onEditTrade,
   onDeleteTrade,
-}: DayTradesModalProps) {
+  utcTimes = false,
+}: DayTradesModalProps<T>) {
   const [page, setPage] = useState(0)
   // Re-locks on close and on switching day: `date` is the popup's identity.
   const { unlocked, tap } = useTapUnlock(UNLOCK_TAPS, UNLOCK_WINDOW_MS, date)
@@ -126,6 +148,11 @@ export default function DayTradesModal({
                 {' · '}exchange fees {fmtSignedMoney(-day.fees)}
               </div>
             )}
+            {utcTimes && (
+              <div className="text-[11.5px] text-faint mt-[3px]">
+                UTC day · close times in UTC
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -157,19 +184,32 @@ export default function DayTradesModal({
                   >
                     {displaySymbol(t.symbol)}
                   </span>
-                  <span
-                    className={`font-mono text-[10px] font-semibold tracking-[0.06em] py-[2px] px-2 rounded-pill border ${
-                      short
-                        ? 'text-red border-[rgba(255,90,90,0.35)] bg-[rgba(255,90,90,0.08)]'
-                        : 'text-green border-[rgba(47,214,122,0.35)] bg-[rgba(47,214,122,0.08)]'
-                    }`}
-                  >
-                    {t.position_side}
-                  </span>
+                  {t.position_side && (
+                    <span
+                      className={`font-mono text-[10px] font-semibold tracking-[0.06em] py-[2px] px-2 rounded-pill border ${
+                        short
+                          ? 'text-red border-[rgba(255,90,90,0.35)] bg-[rgba(255,90,90,0.08)]'
+                          : 'text-green border-[rgba(47,214,122,0.35)] bg-[rgba(47,214,122,0.08)]'
+                      }`}
+                    >
+                      {t.position_side}
+                    </span>
+                  )}
                   {t.strategy && (
                     <span className="text-[11.5px] text-faint">
                       {t.strategy}
                     </span>
+                  )}
+                  {/* Only a list pooling several accounts names owners. */}
+                  {t.name && (
+                    <span className="text-[11.5px] font-semibold text-muted">
+                      {t.name}
+                    </span>
+                  )}
+                  {t.owner_role === 'master' && (
+                    <Pill tone="accent" size="xs">
+                      Master
+                    </Pill>
                   )}
                   {t.exchange && t.exchange !== 'binance' && (
                     <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-muted">
@@ -184,8 +224,8 @@ export default function DayTradesModal({
                 <div className="flex items-center gap-2.5 flex-shrink-0">
                   <div className="flex flex-col items-end gap-[3px]">
                     <span className="text-[11px] text-faint whitespace-nowrap font-mono">
-                      {fmtNum(Math.abs(t.position_amt), 4)} @{' '}
-                      {fmtDateTime(t.closed_at)}
+                      {t.position_amt !== null && `${fmtNum(Math.abs(t.position_amt), 4)} @ `}
+                      {utcTimes ? fmtDateTimeUtc(t.closed_at) : fmtDateTime(t.closed_at)}
                     </span>
                     <span
                       className={`text-[14px] font-extrabold font-mono ${t.realized_pnl < 0 ? 'text-red' : 'text-green'}`}
