@@ -9,16 +9,16 @@
  * - Coins are keyed by their letters and digits only, so Binance's `LTCUSDT`
  *   and MEXC's `LTC_USDT` are one coin (same rule as the landing page's
  *   track-record filter).
- * - Dates are the READER's calendar days (`lib/dateRange`), the convention of
- *   every admin filter bar.
+ * - Dates are UTC days (2026-12-07), like the page's P&L calendar: "Today"
+ *   is the UTC day, and a trade counts on the day its calendar cell shows.
+ *   Until then they were the reader's days, so from Manila a 03:00 UTC close
+ *   sat under one day in the filter and the day after in the calendar.
  * - Option counts are taken under the OTHER filters, so "SANTOS (12)" is what
  *   picking SANTOS will show with the exchange / accounts / dates already set.
  */
 import { coinKey, displaySymbol, seriesColor } from './chart'
-import { localIsoDate } from './capture'
-import { parseUtc } from './format'
 import { rangeFor, type DatePreset } from './dateRange'
-import type { StrategyTrade } from './strategyStats'
+import { utcDay, type StrategyTrade } from './strategyStats'
 
 /** Whose trades: everyone, a role group, or one account owner (`u:<uni_id>`). */
 export type OwnerFilter = 'all' | 'master' | 'customers' | 'testers' | 'submaster' | `u:${string}`
@@ -42,10 +42,9 @@ type Facet = 'coins' | 'exchange' | 'side' | 'owner' | 'date'
 
 export { coinKey }
 
-/** The calendar day (reader's zone) a trade closed on, '' when unreadable. */
+/** The UTC day a trade closed on (the calendar's day), '' when unreadable. */
 export function closedDay(t: StrategyTrade): string {
-  const d = parseUtc(t.closed_at)
-  return d ? localIsoDate(d) : ''
+  return utcDay(t.closed_at)
 }
 
 export function ownerMatches(t: StrategyTrade, owner: OwnerFilter): boolean {
@@ -73,7 +72,8 @@ export function filterStrategyTrades(
   now: Date = new Date(),
 ): StrategyTrade[] {
   const coins = skip === 'coins' ? null : f.coins.length ? new Set(f.coins) : null
-  const range = skip === 'date' ? { from: '', to: '' } : rangeFor(f.date, { from: f.from, to: f.to }, now)
+  const range =
+    skip === 'date' ? { from: '', to: '' } : rangeFor(f.date, { from: f.from, to: f.to }, now, { utc: true })
   return trades.filter((t) => {
     if (coins && !coins.has(coinKey(t.symbol))) return false
     if (skip !== 'exchange' && f.exchange !== 'all' && (t.exchange ?? 'binance') !== f.exchange) return false

@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-dates-utc-trade-sizes',
+    date: '2026-12-07',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'Strategy date filter uses UTC days; trade sizes in the day list',
+    summary:
+      'On the Strategies pages, the date filter ("This month", "Last 7 days", a custom range…) now counts UTC days, the same days as the P&L calendar. The list that opens when you click a calendar day now also shows how big each trade was.',
+    howItWorks: [
+      'Before, the date filter used your own computer\'s days while the calendar used UTC days, so near midnight the two could disagree. Example: in Manila at 6:00 AM on 2 December it is still 1 December in UTC. "Today" used to mean 2 December and left out the trades the calendar showed for 1 December. Now "Today" means 1 December UTC on both.',
+      'The filter is now labelled "Dates (UTC)", so it is clear which day a date means.',
+      'In the day list, each trade now starts with its size and the close time, for example "10 @ Dec 1, 03:00 AM" (10 coins). This makes it easy to compare the master\'s size with a customer\'s on the same close.',
+    ],
+    technical: [
+      'lib/dateRange rangeFor(preset, custom, now, { utc }) — UTC calendar option; DateRangeFilter takes utc (seeds Custom from the UTC window). lib/strategyFilters closedDay = utcDay and filterStrategyTrades passes utc: true; StrategyFilterBar labels "Dates (UTC)". API: AdminInsights::strategyTrades adds position_amt (abs, coins); DetailTrade.size → DayTradesModal position_amt.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'strategy-calendar-day-trades',
     date: '2026-12-07',
     kind: 'improved',

@@ -1046,6 +1046,8 @@ const STRATEGY_TRADES = (() => {
         owner_name: owner[0], owner_role: owner[1],
         realized_pnl: Math.round((gross - fee) * 100) / 100, exchange_fee: fee,
         closed_at: `2026-${month}-${day} ${String(2 + (i % 20)).padStart(2, '0')}:15:00`, increments: 1,
+        // Invented closed size in coins (unsigned, like the API).
+        position_amt: [12, 8.5, 25, 4.2][(n + i) % 4],
       })
     })
     n += 1

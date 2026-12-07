@@ -39,6 +39,8 @@ export interface StrategyTrade {
   owner_role?: string | null
   /** Stacked entries this close covered (`increments_closed`, 1 when unrecorded). */
   increments?: number
+  /** Closed quantity in coins, unsigned — admin payload only (2026-12-07). */
+  position_amt?: number | string | null
 }
 
 /** True when the trade was the MASTER account's — the strategy's own result. */
@@ -248,6 +250,15 @@ export interface DetailTrade {
   side: 'LONG' | 'SHORT' | null
   /** Which venue's table the row came from. */
   exchange: string
+  /** Closed quantity in coins; null when the payload carries none. */
+  size: number | null
+}
+
+/** The closed quantity as a plain unsigned number, or null when unknown. */
+function tradeSize(raw: StrategyTrade['position_amt']): number | null {
+  if (raw === null || raw === undefined || raw === '') return null
+  const n = Math.abs(Number(raw))
+  return Number.isFinite(n) ? n : null
 }
 
 export interface AssetStat {
@@ -433,6 +444,7 @@ export function computeStrategyDetail(
       day,
       side: t.side ?? null,
       exchange: t.exchange ?? 'binance',
+      size: tradeSize(t.position_amt),
     }
     detailTrades.push(row)
     const list = assetMap.get(symbol)

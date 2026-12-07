@@ -196,13 +196,15 @@ export default function StrategyFilterBar({
         </div>
 
         <div className={ROW}>
-          <FilterGroup label="Dates">
+          {/* UTC days, like the page's P&L calendar (lib/strategyFilters). */}
+          <FilterGroup label="Dates (UTC)">
             <DateRangeFilter
               preset={f.date}
               from={f.from}
               to={f.to}
               onChange={f.setDate}
               presets={MONTH_DATE_PRESETS}
+              utc
             />
           </FilterGroup>
         </div>

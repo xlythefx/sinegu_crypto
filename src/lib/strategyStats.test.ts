@@ -57,14 +57,15 @@ describe('admin strategy heatmap: UTC days', () => {
   it("keys the cell and the clicked day's trades by the same day", () => {
     const detail = computeAdminDetail('VWMA-Reversion', [
       trade({ closed_at: '2026-12-01 03:00:00', realized_pnl: 2, exchange_fee: 0.5, side: 'LONG', owner_name: 'Master', owner_role: 'master' }),
-      trade({ closed_at: '2026-12-01 23:30:00', realized_pnl: -1, side: 'SHORT', exchange: 'mexc', symbol: 'LTC_USDT' }),
+      trade({ closed_at: '2026-12-01 23:30:00', realized_pnl: -1, side: 'SHORT', exchange: 'mexc', symbol: 'LTC_USDT', position_amt: '-2.5' }),
       trade({ closed_at: '2026-12-02 00:10:00', realized_pnl: 4 }),
     ])
     expect(detail.daily).toEqual({ '2026-12-01': 1, '2026-12-02': 4 })
     const dec1 = detail.trades.filter((t) => t.day === '2026-12-01')
     expect(dec1).toHaveLength(2)
     expect(dec1.reduce((s, t) => s + t.pnl, 0)).toBe(detail.daily['2026-12-01'])
-    expect(dec1[0]).toMatchObject({ side: 'LONG', exchange: 'binance', fee: 0.5, pnlGross: 2.5, owner: 'Master', ownerRole: 'master' })
-    expect(dec1[1]).toMatchObject({ side: 'SHORT', exchange: 'mexc', fee: null, symbol: 'LTCUSDT' })
+    expect(dec1[0]).toMatchObject({ side: 'LONG', exchange: 'binance', fee: 0.5, pnlGross: 2.5, owner: 'Master', ownerRole: 'master', size: null })
+    // The size arrives unsigned from the API; a signed or string one still reads as a size.
+    expect(dec1[1]).toMatchObject({ side: 'SHORT', exchange: 'mexc', fee: null, symbol: 'LTCUSDT', size: 2.5 })
   })
 })

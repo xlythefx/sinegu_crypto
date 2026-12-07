@@ -56,6 +56,29 @@ describe('strategy filters', () => {
     expect(filterStrategyTrades(TRADES, { ...NONE, date: 'last_month' }, undefined, now)).toHaveLength(1)
   })
 
+  it('counts dates in UTC days, like the calendar (a Manila reader saw 03:00 UTC under the day before)', () => {
+    const early = trade({ closed_at: '2026-12-01 03:00:00' })
+    const late = trade({ closed_at: '2026-11-30 23:30:00' })
+    const dec1 = { ...NONE, date: 'custom' as const, from: '2026-12-01', to: '2026-12-01' }
+    expect(filterStrategyTrades([early, late], dec1)).toEqual([early])
+
+    // 20:00 UTC on 1 Dec is already 2 Dec east of UTC: "Today" stays 1 Dec.
+    const evening = new Date(Date.UTC(2026, 11, 1, 20, 0))
+    const today = filterStrategyTrades([early, late], { ...NONE, date: 'today' as const }, undefined, evening)
+    expect(today).toEqual([early])
+  })
+
+  it('works out UTC presets across month and year ends', () => {
+    const none = { from: '', to: '' }
+    const evening = new Date(Date.UTC(2026, 11, 1, 20, 0))
+    expect(rangeFor('today', none, evening, { utc: true })).toEqual({ from: '2026-12-01', to: '2026-12-01' })
+    expect(rangeFor('7d', none, evening, { utc: true })).toEqual({ from: '2026-11-25', to: '2026-12-01' })
+    expect(rangeFor('last_month', none, evening, { utc: true })).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    const newYear = new Date(Date.UTC(2027, 0, 1, 1, 0))
+    expect(rangeFor('last_month', none, newYear, { utc: true })).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(rangeFor('30d', none, newYear, { utc: true })).toEqual({ from: '2026-12-03', to: '2027-01-01' })
+  })
+
   it('counts each facet under the OTHER filters', () => {
     const f = { ...NONE, exchange: 'binance', coins: ['SANTOSUSDT'] }
     const coins = coinOptions(TRADES, f)

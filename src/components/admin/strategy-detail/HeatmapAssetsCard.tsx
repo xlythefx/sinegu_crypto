@@ -70,9 +70,9 @@ function compact(n: number): string {
 /** One heatmap day in the shape of the trader calendar's popup, so a click
  *  opens the same list. After fees leads (the admin strategy page's basis),
  *  a win is P&L ≥ 0 (the page's own W/L rule), and each row names its owner:
- *  a strategy day pools every account that traded it. No size or %: the
- *  strategy payload carries neither, and a % pooled across people measures
- *  nobody. */
+ *  a strategy day pools every account that traded it. Each row prints its
+ *  closed size (null from an API older than the field = time alone). No %:
+ *  a % pooled across people measures nobody. */
 function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrade> {
   const total = trades.reduce((s, t) => s + t.pnl, 0)
   const wins = trades.filter((t) => t.pnl >= 0).length
@@ -90,7 +90,7 @@ function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrad
       exchange: (t.exchange in EXCHANGE_META ? t.exchange : 'binance') as ExchangeKind,
       symbol: t.symbol,
       position_side: t.side ?? '',
-      position_amt: null,
+      position_amt: t.size,
       realized_pnl: t.pnl,
       exchange_fee: t.fee,
       fee_source: null,
