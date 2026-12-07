@@ -1,15 +1,17 @@
 /**
  * Date presets for the admin filter bar (`components/ui/filters/DateRangeFilter`).
  *
- * Every date is a 'YYYY-MM-DD' string on the READER's local calendar — the day
- * the admin looking at the screen calls "today" — unless the page asks for UTC
- * days (`RangeOptions.utc`), and '' means open-ended.
+ * Every date is a 'YYYY-MM-DD' string on the UTC calendar, and '' means
+ * open-ended. UTC because every page that filters by date files its rows under
+ * UTC days (the API's days: trades, signals, visits, activity, the P&L
+ * calendars), so "Today" is the same day as the rows and the calendar cell,
+ * wherever the reader sits. Until 2026-12-07 the presets used the READER's
+ * calendar, so from Manila before 08:00 "Today" asked for tomorrow's UTC day.
  * Only the PRESET is worth keeping in a URL: "Last 7 days" shared tomorrow
  * should still mean the last 7 days, so a page stores the preset and derives
  * the window with `rangeFor` when it asks the API. `from` / `to` are stored
  * only for 'custom'. Pure — no React.
  */
-import { localIsoDate } from './capture'
 import { fmtMediumDate } from './format'
 
 export type DatePreset = 'all' | 'today' | '24h' | '7d' | '30d' | 'month' | 'last_month' | 'custom'
@@ -51,46 +53,25 @@ export function isDatePreset(value: string): value is DatePreset {
   return (DATE_PRESET_VALUES as readonly string[]).includes(value)
 }
 
-export interface RangeOptions {
-  /**
-   * Count days on the UTC calendar instead of the reader's — for a page whose
-   * trades are filed under UTC days (the P&L calendars), so "Today" and the
-   * calendar cell it points at are the same day wherever the reader sits.
-   */
-  utc?: boolean
+/** The UTC date of a year / month (0-based) / day triple; overflowing days
+ *  and months roll over, as in `Date.UTC`. */
+function utcIso(y: number, m: number, d: number): string {
+  return new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10)
 }
 
-/** Year / month (0-based) / day of `now`, and the ISO date of any such triple
- *  (overflowing days and months roll over, as in `new Date(y, m, d)`). */
-interface Calendar {
-  parts: (now: Date) => [number, number, number]
-  iso: (y: number, m: number, d: number) => string
-}
-
-const LOCAL: Calendar = {
-  parts: (now) => [now.getFullYear(), now.getMonth(), now.getDate()],
-  iso: (y, m, d) => localIsoDate(new Date(y, m, d)),
-}
-
-const UTC: Calendar = {
-  parts: (now) => [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()],
-  iso: (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10),
+/** Today's UTC date, 'YYYY-MM-DD' — the upper end of an open-ended window. */
+export function utcToday(now: Date = new Date()): string {
+  return utcIso(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
 }
 
 /**
- * The window a preset covers, both ends inclusive. "Last 24 h" spans
- * yesterday and today because the API filters whole days.
+ * The window a preset covers, in UTC days, both ends inclusive. "Last 24 h"
+ * spans yesterday and today because the API filters whole days.
  */
-export function rangeFor(
-  preset: DatePreset,
-  custom: DateRange,
-  now: Date = new Date(),
-  opts: RangeOptions = {},
-): DateRange {
-  const cal = opts.utc ? UTC : LOCAL
-  const [y, m, d] = cal.parts(now)
-  const today = cal.iso(y, m, d)
-  const daysAgo = (days: number) => cal.iso(y, m, d - days)
+export function rangeFor(preset: DatePreset, custom: DateRange, now: Date = new Date()): DateRange {
+  const [y, m, d] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()]
+  const today = utcIso(y, m, d)
+  const daysAgo = (days: number) => utcIso(y, m, d - days)
   switch (preset) {
     case 'today':
       return { from: today, to: today }
@@ -101,9 +82,9 @@ export function rangeFor(
     case '30d':
       return { from: daysAgo(29), to: today }
     case 'month':
-      return { from: cal.iso(y, m, 1), to: today }
+      return { from: utcIso(y, m, 1), to: today }
     case 'last_month':
-      return { from: cal.iso(y, m - 1, 1), to: cal.iso(y, m, 0) }
+      return { from: utcIso(y, m - 1, 1), to: utcIso(y, m, 0) }
     case 'custom':
       return { from: custom.from, to: custom.to }
     case 'all':

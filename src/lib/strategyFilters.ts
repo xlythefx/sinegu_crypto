@@ -73,7 +73,7 @@ export function filterStrategyTrades(
 ): StrategyTrade[] {
   const coins = skip === 'coins' ? null : f.coins.length ? new Set(f.coins) : null
   const range =
-    skip === 'date' ? { from: '', to: '' } : rangeFor(f.date, { from: f.from, to: f.to }, now, { utc: true })
+    skip === 'date' ? { from: '', to: '' } : rangeFor(f.date, { from: f.from, to: f.to }, now)
   return trades.filter((t) => {
     if (coins && !coins.has(coinKey(t.symbol))) return false
     if (skip !== 'exchange' && f.exchange !== 'all' && (t.exchange ?? 'binance') !== f.exchange) return false

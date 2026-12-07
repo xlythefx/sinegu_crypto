@@ -176,7 +176,7 @@ export default function UserPositionsTab({
             </FilterGroup>
           </div>
           <div className={ROW}>
-            <FilterGroup label="Closed">
+            <FilterGroup label="Closed (UTC)">
               <DateRangeFilter
                 preset={preset}
                 from={v.from}

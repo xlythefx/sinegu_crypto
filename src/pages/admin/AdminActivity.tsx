@@ -97,7 +97,7 @@ export default function AdminActivity() {
             </FilterGroup>
           </div>
           <div className={ROW}>
-            <FilterGroup label="Dates">
+            <FilterGroup label="Dates (UTC)">
               <DateRangeFilter
                 preset={preset}
                 from={v.from}

@@ -50,7 +50,7 @@ describe('strategy filters', () => {
   it('filters by custom dates and by month presets, both ends inclusive', () => {
     const nov = { ...NONE, date: 'custom' as const, from: '2026-11-01', to: '2026-11-10' }
     expect(filterStrategyTrades(TRADES, nov)).toHaveLength(3)
-    const now = new Date(2026, 10, 23)
+    const now = new Date(Date.UTC(2026, 10, 23, 12, 0))
     expect(rangeFor('last_month', { from: '', to: '' }, now)).toEqual({ from: '2026-10-01', to: '2026-10-31' })
     expect(rangeFor('month', { from: '', to: '' }, now)).toEqual({ from: '2026-11-01', to: '2026-11-23' })
     expect(filterStrategyTrades(TRADES, { ...NONE, date: 'last_month' }, undefined, now)).toHaveLength(1)
@@ -71,12 +71,12 @@ describe('strategy filters', () => {
   it('works out UTC presets across month and year ends', () => {
     const none = { from: '', to: '' }
     const evening = new Date(Date.UTC(2026, 11, 1, 20, 0))
-    expect(rangeFor('today', none, evening, { utc: true })).toEqual({ from: '2026-12-01', to: '2026-12-01' })
-    expect(rangeFor('7d', none, evening, { utc: true })).toEqual({ from: '2026-11-25', to: '2026-12-01' })
-    expect(rangeFor('last_month', none, evening, { utc: true })).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(rangeFor('today', none, evening)).toEqual({ from: '2026-12-01', to: '2026-12-01' })
+    expect(rangeFor('7d', none, evening)).toEqual({ from: '2026-11-25', to: '2026-12-01' })
+    expect(rangeFor('last_month', none, evening)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
     const newYear = new Date(Date.UTC(2027, 0, 1, 1, 0))
-    expect(rangeFor('last_month', none, newYear, { utc: true })).toEqual({ from: '2026-12-01', to: '2026-12-31' })
-    expect(rangeFor('30d', none, newYear, { utc: true })).toEqual({ from: '2026-12-03', to: '2027-01-01' })
+    expect(rangeFor('last_month', none, newYear)).toEqual({ from: '2026-12-01', to: '2026-12-31' })
+    expect(rangeFor('30d', none, newYear)).toEqual({ from: '2026-12-03', to: '2027-01-01' })
   })
 
   it('counts each facet under the OTHER filters', () => {

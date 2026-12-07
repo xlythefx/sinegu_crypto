@@ -14,15 +14,14 @@ interface DateRangeFilterProps extends DateRangeValue {
   onChange: (next: DateRangeValue) => void
   /** Which presets to offer (default: DATE_PRESETS). */
   presets?: { value: DatePreset; label: string }[]
-  /** The page counts UTC days (`rangeFor`'s `utc`): Custom then starts from
-   *  the UTC window that was on screen. */
-  utc?: boolean
 }
 
 const DATE_INPUT = `${FILTER_FIELD} flex-1 cursor-pointer sm:flex-none [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 hover:[&::-webkit-calendar-picker-indicator]:opacity-100`
 
 /**
- * Preset windows plus, only under "Custom", a From / To pair.
+ * Preset windows plus, only under "Custom", a From / To pair. Every day is a
+ * UTC day (`lib/dateRange`), like the rows the page filters; label the group
+ * "Dates (UTC)" so the reader knows.
  *
  * A preset reports empty `from` / `to`: the page keeps just the preset (so a
  * shared "Last 7 days" stays relative) and asks the API for
@@ -36,11 +35,10 @@ export default function DateRangeFilter({
   to,
   onChange,
   presets = DATE_PRESETS,
-  utc = false,
 }: DateRangeFilterProps) {
   const pick = (next: DatePreset) => {
     if (next === preset) return
-    if (next === 'custom') onChange({ preset: next, ...rangeFor(preset, { from, to }, new Date(), { utc }) })
+    if (next === 'custom') onChange({ preset: next, ...rangeFor(preset, { from, to }) })
     else onChange({ preset: next, from: '', to: '' })
   }
 

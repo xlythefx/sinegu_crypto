@@ -24,8 +24,7 @@ import { useApiData } from '../../hooks/useApiData'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import { getVsMaster } from '../../services/admin'
 import { ApiError } from '../../services/api'
-import { MONTH_DATE_PRESETS, dateRangeLabel, rangeFor, type DatePreset } from '../../lib/dateRange'
-import { localIsoDate } from '../../lib/capture'
+import { MONTH_DATE_PRESETS, dateRangeLabel, rangeFor, utcToday, type DatePreset } from '../../lib/dateRange'
 import { fmtMediumDate } from '../../lib/format'
 import { showRow, summarize, type VsShow } from '../../lib/vsMaster'
 
@@ -61,9 +60,10 @@ export default function AdminVsMaster() {
   })
   const v = f.filters
   const preset = v.date as DatePreset
+  // UTC days, like the API's returns (MasterComparison).
   const range = rangeFor(preset, { from: v.from, to: v.to })
   const from = range.from || EPOCH
-  const to = range.to || localIsoDate()
+  const to = range.to || utcToday()
 
   const { data, loading, error, reload } = useApiData(
     () => getVsMaster({ exchange: v.exchange, from, to }),
@@ -135,7 +135,7 @@ export default function AdminVsMaster() {
             </FilterGroup>
           </div>
           <div className={ROW}>
-            <FilterGroup label="Dates">
+            <FilterGroup label="Dates (UTC)">
               <DateRangeFilter
                 preset={preset}
                 from={v.from}

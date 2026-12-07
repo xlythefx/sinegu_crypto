@@ -89,7 +89,7 @@ export default function AdminVisitors() {
         onClearAll={() => f.setMany({ date: '30d', from: '', to: '', day: '', day_to: '' })}
         summary={periodLabel}
       >
-        <FilterGroup label="Period">
+        <FilterGroup label="Period (UTC)">
           <DateRangeFilter
             preset={f.datePreset}
             from={f.from}

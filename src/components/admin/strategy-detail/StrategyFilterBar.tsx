@@ -204,7 +204,6 @@ export default function StrategyFilterBar({
               to={f.to}
               onChange={f.setDate}
               presets={MONTH_DATE_PRESETS}
-              utc
             />
           </FilterGroup>
         </div>

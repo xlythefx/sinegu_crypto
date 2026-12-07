@@ -263,7 +263,7 @@ export default function TradeLogToolbar({
               />
             </FilterGroup>
           )}
-          <FilterGroup label="Dates">
+          <FilterGroup label="Dates (UTC)">
             <DateRangeFilter
               preset={f.datePreset}
               from={f.from}

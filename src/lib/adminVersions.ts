@@ -14,6 +14,29 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'admin-date-filters-utc',
+    date: '2026-12-07',
+    kind: 'fixed',
+    area: 'Admin pages',
+    title: 'Every admin date filter counts the same days as its figures',
+    summary:
+      'The date buttons ("Today", "Last 7 days", "This month"…) on the Signal Log, Visitors, Activity, Customers vs Master and a customer\'s Positions tab now count UTC days, the same days the figures on those pages are counted in. Each one is labelled "(UTC)".',
+    howItWorks: [
+      'Every number on these pages is filed under UTC days, but the date buttons used your own computer\'s days. In Manila before 8:00 AM the two are a day apart. Example: at 7:00 AM on 1 December in Manila it is still 30 November in UTC, so "Today" asked for 1 December and showed an empty page, and "This month" already showed December.',
+      'Now "Today" means the UTC day on every page, so it shows the same trades, signals and visits as the P&L calendar and the rest of the admin. The Strategies pages already worked this way since this morning.',
+      'Times inside the lists are still shown in your own time, so a trade at 7:00 AM Manila on 1 December is listed under 30 November (UTC). The "(UTC)" label on each filter is there to make that clear.',
+    ],
+    technical: [
+      'lib/dateRange rangeFor is UTC-only (the { utc } option and the local calendar are gone; utcToday() added). Callers: useTradeLogFilters, useVisitorFilters, AdminActivity, AdminVsMaster (open "to" = utcToday, was localIsoDate), UserPositionsTab, strategyFilters. DateRangeFilter lost its utc prop. FilterGroup labels say "(UTC)". The APIs already read from/to as UTC days (MasterComparison, ActivityFeed, VisitorStats, AdminTradeLogController, tradeScope). Pinned by lib/dateRange.test.ts.',
+    ],
+    links: [
+      { label: 'Signal Log', href: '/admin/trade-logs' },
+      { label: 'Customers vs master', href: '/admin/vs-master' },
+      { label: 'Visitors', href: '/admin/visitors' },
+      { label: 'Activity', href: '/admin/activity' },
+    ],
+  },
+  {
     id: 'strategy-dates-utc-trade-sizes',
     date: '2026-12-07',
     kind: 'improved',
