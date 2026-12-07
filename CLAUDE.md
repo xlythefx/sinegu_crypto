@@ -1390,11 +1390,19 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   `OPEN_POSITIONS`, any feed change). `trade_logs.feed` is 16 chars since.
 - **Its signals come from QuantLab** (since 2026-11-20 03:48 UTC, seven
   "Pixel Alpha Sub-master" rules on lab.nexafamily.com, VWMA Reversion 15m).
-  QuantLab's rule ALIAS is the webhook's `strategy`; it is
-  "VWMA-Reversion - QuantLab" so Admin → Strategies gives it its own card
-  instead of folding it into the master's "VWMA-Reversion". The page's `all`
-  scope carries sub-master trades from `AdminInsights::SUBMASTER_STRATEGIES_SINCE`
-  (earlier ones were TradingView's), with a "Sub-master" accounts chip.
+  **The ENGINE names every sub-master signal "VWMA Reversion - QuantLab
+  (Submaster)"** (`hooks.SUBMASTER_STRATEGY`, owner 2026-12-07), whatever the
+  alert's `strategy` says: QuantLab sends the master's own "VWMA-Reversion",
+  and from 27 Nov to 7 Dec its closes folded into the master's card (the
+  27 Nov plan of renaming QuantLab's alias never happened, and is no longer
+  needed). The swap happens in `_handle_webhook` before dispatch, so the pause
+  switch, the entry tag, the close and `trade_logs.strategy` all carry it —
+  each card's Active/Paused switch acts on its own account only. History
+  renamed by migration `2026_12_07_000001`. The page's `all` scope carries
+  sub-master trades from `AdminInsights::SUBMASTER_STRATEGIES_SINCE` (earlier
+  ones were TradingView's, "SubMaster-v1"), with a "Sub-master" accounts chip.
+  A second QuantLab strategy on the sub-master would need its own name here
+  first, or it would share this card.
 
 ## High-risk alerts (2026-11-18)
 

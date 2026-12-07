@@ -103,6 +103,15 @@ FEED_PATHS = {
     TEST_FEED: TEST_WEBHOOK_PATHS,
     SUBMASTER_FEED: SUBMASTER_WEBHOOK_PATHS,
 }
+# The ONE strategy name every sub-master signal carries, whatever its alert
+# says (owner, 2026-12-07: "submaster quantlab should be separate"). QuantLab
+# sends the sub-master's signals as "VWMA-Reversion" — the master's TradingView
+# name — so its closes folded into the master's card on Admin → Strategies, and
+# pausing the master's card paused the sub-master too. The webhook swaps the
+# name in on arrival, so the entry tag, the closed trade, the Signal Log row and
+# the pause switch all read this one. The API migration
+# 2026_12_07_000001_label_submaster_quantlab_trades renamed the history.
+SUBMASTER_STRATEGY = "VWMA Reversion - QuantLab (Submaster)"
 
 # TradingView -> webhook shared secret. Required; compared with hmac.compare_digest.
 WEBHOOK_SECRET = _env_str("WEBHOOK_SECRET")

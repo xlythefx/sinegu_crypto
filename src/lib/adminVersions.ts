@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'submaster-quantlab-own-name',
+    date: '2026-12-07',
+    kind: 'fixed',
+    area: 'Strategies',
+    title: 'The sub-master’s QuantLab trades are their own strategy again: "VWMA Reversion - QuantLab (Submaster)"',
+    summary:
+      'Since 27 November the sub-master’s trades were counted inside the master’s "VWMA-Reversion" card, because QuantLab sends them under that same name. They now have their own card, "VWMA Reversion - QuantLab (Submaster)", and the master’s card holds the master’s trades only.',
+    howItWorks: [
+      'Our server now names every signal that reaches the sub-master by itself, whatever name QuantLab puts on it. Nothing needs changing on QuantLab’s side.',
+      'Example: on 3 December both accounts closed QNT at 13:15. The master’s −$45.62 stays in "VWMA-Reversion". The sub-master’s −$5.15 is now in "VWMA Reversion - QuantLab (Submaster)" instead of being added to the master’s card.',
+      'Each card’s Active / Paused switch now acts on its own account only. Pausing the master’s "VWMA-Reversion" no longer stops the sub-master, and pausing the sub-master’s card stops only the sub-master’s new entries. Open positions can still close either way.',
+      'The sub-master’s QuantLab history since 20 November was renamed the same way: its closed trades, its open position and its rows in the Signal Log. No profit, fee, size or date changed. Its first trades on 20 November came from TradingView and keep their own name.',
+    ],
+    technical: [
+      'Engine: hooks.SUBMASTER_STRATEGY; routes/webhook._handle_webhook replaces `strategy` with it for feed = submaster before dispatch, so strategy_paused, the open_strategies tag, the close and trade_logs.strategy all carry it (the manual console posts through the same path). Tests in tests/test_submaster_feed.py.',
+      'API migration 2026_12_07_000001_label_submaster_quantlab_trades: sub-master accounts (every venue, soft-deleted included), closes since AdminInsights::SUBMASTER_STRATEGIES_SINCE and open tags named "VWMA-Reversion" or "VWMA-Reversion - QuantLab", plus trade_logs feed = submaster since then → the label. down() restores the 27 Nov state. The 27 Nov plan (QuantLab sending "VWMA-Reversion - QuantLab") is no longer needed.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies?owner=submaster' }],
+  },
+  {
     id: 'strategy-day-list-master-first',
     date: '2026-12-07',
     kind: 'improved',

@@ -55,7 +55,7 @@ def _entry_ok(api, symbol, side, quantity, price):
     return {"result": {"orderId": 1}, "symbol": symbol, "quantity": quantity, "price": price}
 
 
-def _run(accounts, *, action="BUY", exit_result=None, **kwargs):
+def _run(accounts, *, action="BUY", exit_result=None, strategy="ABCD", **kwargs):
     side = "LONG" if action in ("BUY", "EXIT_LONG") else "SHORT"
     check = {"success": True, "positions": [
         {"api_key": a["api_key"], "position_side": side, "position_amt": 0, "entry_price": 1.0} for a in accounts
@@ -79,7 +79,7 @@ def _run(accounts, *, action="BUY", exit_result=None, **kwargs):
         patch.object(notify, "notify_test_feed_rejected") as mocks["private_rejected"],
         patch.object(webhook.stuck_exits, "report") as mocks["stuck"],
     ):
-        summary = webhook._process_trade_job(action, "DOGEUSDT", 2.2, None, "ABCD", **kwargs)
+        summary = webhook._process_trade_job(action, "DOGEUSDT", 2.2, None, strategy, **kwargs)
     return summary, mocks
 
 
@@ -110,6 +110,43 @@ def test_the_sub_master_path_dispatches_on_its_own_feed(client, sub_feed_on):
     assert response.status_code == 200
     assert response.get_json()["feed"] == "submaster"
     assert submit.call_args.kwargs["feed"] == "submaster"
+
+
+def test_a_sub_master_signal_carries_its_own_strategy_name_whatever_the_alert_says(client, sub_feed_on):
+    """QuantLab sends the master's name; the sub-master's trades must not fold
+    into the master's card (2026-12-07). No name at all gets it too."""
+    for sent in ("VWMA-Reversion", "VWMA-Reversion - QuantLab", None):
+        payload = {"secret": SUB_SECRET, "action": "BUY", "symbol": "DOGEUSDT"}
+        if sent:
+            payload["strategy"] = sent
+        response, submit = _post(client, "/binance_submaster_webhook", payload)
+        assert response.status_code == 200
+        assert submit.call_args.args[5] == hooks.SUBMASTER_STRATEGY, sent
+        assert response.get_json()["strategy"] == "VWMA Reversion - QuantLab (Submaster)"
+
+
+def test_the_main_feed_keeps_the_alerts_own_strategy_name(client):
+    response, submit = _post(client, "/binance_abcd_webhook",
+                             {"secret": MAIN_SECRET, "action": "BUY", "symbol": "DOGEUSDT",
+                              "strategy": "VWMA-Reversion"})
+    assert response.status_code == 200
+    assert submit.call_args.args[5] == "VWMA-Reversion"
+
+
+def test_only_the_sub_master_cards_own_switch_pauses_it(monkeypatch):
+    """Pausing the master's "VWMA-Reversion" card no longer stops the sub-master;
+    pausing the sub-master's own card does (exits would still run)."""
+    import binance_abcd.assets_api as assets_api
+
+    monkeypatch.setitem(assets_api._paused_strategies, "binance", frozenset({"vwma-reversion"}))
+    summary, mocks = _run([DIMA], feed="submaster", strategy=hooks.SUBMASTER_STRATEGY)
+    assert _names(summary) == {"Dima Sub"}
+    mocks["entry"].assert_called_once()
+
+    monkeypatch.setitem(assets_api._paused_strategies, "binance",
+                        frozenset({hooks.SUBMASTER_STRATEGY.lower()}))
+    summary, mocks = _run([DIMA], feed="submaster", strategy=hooks.SUBMASTER_STRATEGY)
+    mocks["entry"].assert_not_called()
 
 
 def test_no_feeds_secret_opens_another(client, sub_feed_on, monkeypatch):
