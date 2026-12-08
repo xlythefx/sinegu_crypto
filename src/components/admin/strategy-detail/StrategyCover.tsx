@@ -13,7 +13,7 @@ import type { StrategyDetailStats, StrategyTrade } from '../../../lib/strategySt
 
 /** Glass tiles on the picture: fixed colours, like the cover itself. */
 const TILE =
-  'flex min-w-0 flex-col gap-1 rounded-[12px] border border-white/10 bg-[rgba(8,10,20,0.55)] px-3.5 py-2.5 backdrop-blur-[2px]'
+  'flex min-w-0 flex-col gap-1 rounded-[12px] border border-white/10 bg-[rgba(8,10,20,0.72)] px-3.5 py-2.5 backdrop-blur-[3px]'
 const TILE_LABEL = 'font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-white/55'
 const TILE_VALUE = 'font-display text-[20px] font-extrabold leading-none max-[560px]:text-[17px]'
 const TILE_SUB = 'truncate text-[11px] text-white/60'
@@ -89,7 +89,7 @@ export default function StrategyCover({
 
   return (
     <section
-      className="relative mb-4 overflow-hidden rounded-card border border-accent-line bg-[linear-gradient(180deg,#0b0f24_0%,#1a1440_55%,#2a1a3a_100%)] text-white max-[760px]:bg-[#0b0f24]"
+      className="relative mb-4 overflow-hidden rounded-card border border-accent-line bg-[linear-gradient(180deg,#090c1e_0%,#141036_55%,#1f1530_100%)] text-white max-[760px]:bg-[#0b0f24]"
       data-aos="fade-up"
       aria-label={`${name} — strategy cover`}
     >
@@ -106,10 +106,12 @@ export default function StrategyCover({
           <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} opacity={r.opacity ?? 1} />
         ))}
       </svg>
-      {/* Readability: dark on the left where the words sit, clearer on the right. */}
+      {/* Readability (2026-12-08, the user: "darken it, easier to read"): dark
+          across the words and tiles (the left ~60%), the candles clear only on
+          the right, plus a soft fade along the bottom behind the tiles. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,18,0.94)_0%,rgba(6,8,18,0.78)_42%,rgba(6,8,18,0.2)_100%)] max-[760px]:bottom-auto max-[760px]:h-[170px] max-[760px]:bg-[linear-gradient(180deg,rgba(11,15,36,0)_0%,rgba(11,15,36,0)_70%,#0b0f24_100%)]"
+        className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,18,0)_0%,rgba(6,8,18,0)_50%,rgba(6,8,18,0.6)_100%),linear-gradient(90deg,rgba(6,8,18,0.96)_0%,rgba(6,8,18,0.9)_40%,rgba(6,8,18,0.72)_58%,rgba(6,8,18,0.38)_80%,rgba(6,8,18,0.2)_100%)] max-[760px]:bottom-auto max-[760px]:h-[170px] max-[760px]:bg-[linear-gradient(180deg,rgba(11,15,36,0.15)_0%,rgba(11,15,36,0.25)_60%,#0b0f24_100%)]"
       />
 
       <div className="relative flex flex-col gap-4 p-6 max-[760px]:pt-[158px] max-[560px]:p-4 max-[560px]:pt-[158px]">
@@ -141,7 +143,7 @@ export default function StrategyCover({
           {name !== strategyKey && (
             <p className="mt-1 font-mono text-[11px] text-white/45">Signal name: {strategyKey}</p>
           )}
-          <p className="mt-2.5 text-[14px] leading-relaxed text-white/85 max-[560px]:text-[13px]">
+          <p className="mt-2.5 text-[14px] leading-relaxed text-white/90 max-[560px]:text-[13px]">
             {storyOf(stats)}
           </p>
         </div>
