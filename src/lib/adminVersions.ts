@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-page-chart-fixes',
+    date: '2026-12-08',
+    kind: 'fixed',
+    area: 'Strategies',
+    title: 'Strategy pages: one chip per coin, readable charts, a fuller Concentration card',
+    summary:
+      'Four small faults on the Strategies pages. A coin traded on both Binance and MEXC showed up twice in a strategy card’s "Exclude tickers". Loss amounts sat on top of the day names in Seasonality. Rolling Performance printed the same date several times. The Concentration card was half empty.',
+    howItWorks: [
+      '"Exclude tickers": LTC/USDT is one chip now, whichever exchange traded it, and clicking it leaves out both exchanges’ LTC trades. The same goes for the trader’s own strategy page.',
+      'Seasonality and the asset bar chart: a red bar’s amount now sits under the bar with room to spare, never on the day or month name. On a phone the charts are drawn bigger instead of shrinking to a thin strip.',
+      'Rolling Performance: each date appears once, under the point where it starts. When every point is on the same day it says so: "All on Nov 20".',
+      'Concentration: a bar split by coin at the top, then a row per coin with its profit after fees, its share, how many trades it took and how many it won, plus one line explaining the %.',
+    ],
+    technical: [
+      'computeStrategyStats: tickers and the exclude set are coinKey (strategyDetail + pages/StrategyDetail follow); chips print displaySymbol. Test in lib/strategyStats.test.ts.',
+      'SignedBars: 42 units of bottom room when any value is negative; 360-wide drawing with h-auto below 560px. RollingCard: labels positioned per point, deduped by date. ConcentrationCard reads byAsset for trades/win rate/colour. HeatmapAssetsCard: mb on the wrapped month nav.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'strategy-page-cover-filter-tabs',
     date: '2026-12-08',
     kind: 'improved',

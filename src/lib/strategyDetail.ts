@@ -8,6 +8,7 @@
  *  here follows the basis. */
 
 import type { PastPosition } from '../types/dashboard'
+import { coinKey } from './chart'
 import { strategyKey } from './tradeScope'
 import {
   computeStrategyStats,
@@ -100,7 +101,7 @@ export function computeStrategyDetail(
   const basisTotal = basis === 'gross' ? base.totalPnlGross : base.totalPnl
 
   const trades = excluded.size
-    ? allTrades.filter((t) => !excluded.has(t.symbol.trim()))
+    ? allTrades.filter((t) => !excluded.has(coinKey(t.symbol)))
     : allTrades
 
   let bestTrade = 0

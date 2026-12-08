@@ -41,12 +41,19 @@ export default function RollingCard({ rolling }: { rolling: RollingPoint[] }) {
       .map((p, i) => `${i === 0 ? 'M' : 'L'}${(i * stepX).toFixed(1)},${shY(p.sharpe).toFixed(1)}`)
       .join(' ')
 
-    const labels: string[] = []
+    // Up to 6 labels, each placed at its own point. The x axis is trade by
+    // trade, so several points can share a day: print a date once (at the
+    // first point that reaches it) rather than "Nov 20 · Nov 20 · Nov 20".
+    const labels: { text: string; at: number }[] = []
     const n = Math.min(6, rolling.length)
     for (let i = 0; i < n; i++) {
       const idx = Math.round((i * (rolling.length - 1)) / Math.max(1, n - 1))
-      labels.push(fmtShortDate(rolling[idx].date))
+      const text = fmtShortDate(rolling[idx].date)
+      if (labels.some((l) => l.text === text)) continue
+      labels.push({ text, at: idx / (rolling.length - 1) })
     }
+    // Every point on one day: say so once, in the middle.
+    if (labels.length === 1) labels[0] = { text: `All on ${labels[0].text}`, at: 0.5 }
     return { wrPath, shPath, midY: wrY(50), labels }
   }, [rolling])
 
@@ -121,10 +128,18 @@ export default function RollingCard({ rolling }: { rolling: RollingPoint[] }) {
               strokeLinecap="round"
             />
           </svg>
-          <div className="flex text-[10.5px] text-faint mt-1.5 font-mono">
-            {chart.labels.map((l, i) => (
-              <span key={`${l}-${i}`} className="flex-1 text-center">
-                {l}
+          <div className="relative mt-1.5 h-4 font-mono text-[10.5px] text-faint">
+            {chart.labels.map((l) => (
+              <span
+                key={l.text}
+                className="absolute top-0 whitespace-nowrap"
+                style={{
+                  left: `${l.at * 100}%`,
+                  // The ends stay inside the card; the rest centre on their point.
+                  transform: l.at === 0 ? 'none' : l.at === 1 ? 'translateX(-100%)' : 'translateX(-50%)',
+                }}
+              >
+                {l.text}
               </span>
             ))}
           </div>

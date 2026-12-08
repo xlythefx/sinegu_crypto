@@ -171,7 +171,9 @@ export function groupTradesByStrategy(
 /**
  * Compute per-strategy performance from its trades (ascending close date),
  * optionally excluding tickers. `tickers` always reflects ALL trades so the
- * exclude chips stay visible while excluded.
+ * exclude chips stay visible while excluded. Both speak `coinKey`, so a coin
+ * traded on Binance (LTCUSDT) and MEXC (LTC_USDT) is ONE chip, as in the
+ * filter bar.
  */
 export function computeStrategyStats(
   key: string,
@@ -180,11 +182,11 @@ export function computeStrategyStats(
   basis: PnlBasis = 'net',
 ): StrategyStats {
   const tickers = Array.from(
-    new Set(allTrades.map((t) => t.symbol.trim()).filter(Boolean)),
+    new Set(allTrades.map((t) => coinKey(t.symbol)).filter(Boolean)),
   ).sort((a, b) => a.localeCompare(b))
 
   const trades = excluded.size
-    ? allTrades.filter((t) => !excluded.has(t.symbol.trim()))
+    ? allTrades.filter((t) => !excluded.has(coinKey(t.symbol)))
     : allTrades
 
   let cumulative = 0

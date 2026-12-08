@@ -36,6 +36,18 @@ describe('strategy stats: exchanges', () => {
     expect(computeStrategyStats('VWMA-Reversion', trades, new Set(['LTCUSDT', 'SANTOSUSDT'])).exchanges).toEqual([])
   })
 
+  it('lists a coin once whatever the venue spells it, and excluding it drops both', () => {
+    const trades = [
+      trade({ exchange: 'binance', symbol: 'LTCUSDT' }),
+      trade({ exchange: 'mexc', symbol: 'LTC_USDT' }),
+      trade({ exchange: 'binance', symbol: 'SANTOSUSDT' }),
+    ]
+    expect(computeStrategyStats('VWMA-Reversion', trades, new Set()).tickers).toEqual(['LTCUSDT', 'SANTOSUSDT'])
+    const stats = computeStrategyStats('VWMA-Reversion', trades, new Set(['LTCUSDT']))
+    expect(stats.totalTrades).toBe(1)
+    expect(stats.exchanges).toEqual(['binance'])
+  })
+
   it("keeps each row's venue on the customer's strategy page (it said Binance for MEXC too)", () => {
     const rows = [
       { strategy: 'VWMA-Reversion', symbol: 'LTC_USDT', realized_pnl: 2, exchange_fee: '0.1', closed_at: '2026-11-10 12:00:00', exchange: 'mexc' },

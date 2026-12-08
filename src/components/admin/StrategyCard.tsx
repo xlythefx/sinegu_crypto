@@ -9,6 +9,7 @@ import {
   TrendingUp,
   Zap,
 } from 'lucide-react'
+import { displaySymbol } from '../../lib/chart'
 import { fmtMoney, fmtShortDate, fmtSignedMoney } from '../../lib/format'
 import type { StrategyStats } from '../../lib/strategyStats'
 import { venueLabel } from '../exchanges/meta'
@@ -174,7 +175,7 @@ export default function StrategyCard({
                   title={off ? 'Click to include' : 'Click to exclude'}
                   onClick={() => onToggleTicker(ticker)}
                 >
-                  {ticker}
+                  {displaySymbol(ticker)}
                 </button>
               )
             })}

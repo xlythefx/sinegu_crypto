@@ -199,7 +199,8 @@ export default function HeatmapAssetsCard({ stats, onOpenAsset }: Props) {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        {/* mb: on a phone this row wraps under the title and sat on the label below. */}
+        <div className="mb-3.5 flex items-center gap-2">
           <button
             type="button"
             className={ICON_BTN}

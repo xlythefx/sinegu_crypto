@@ -26,7 +26,7 @@ import {
 } from '../lib/strategyDetail'
 import { strategyKey } from '../lib/tradeScope'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../lib/format'
-import { displaySymbol } from '../lib/chart'
+import { coinKey, displaySymbol } from '../lib/chart'
 import type { PastPosition } from '../types/dashboard'
 import EquityCurveCard from '../components/admin/strategy-detail/EquityCurveCard'
 import PnlBreakdown from '../components/ui/PnlBreakdown'
@@ -167,7 +167,7 @@ export default function StrategyDetail() {
     const q = search.trim().toUpperCase()
     const rows = scopedRows.filter(
       (r) =>
-        !excluded.has(r.symbol.trim()) &&
+        !excluded.has(coinKey(r.symbol)) &&
         (!q || r.symbol.toUpperCase().includes(q)),
     )
     rows.sort((a, b) => {
