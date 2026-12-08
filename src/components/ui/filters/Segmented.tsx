@@ -30,7 +30,15 @@ const TONE_ON: Record<SegmentedTone, string> = {
   neutral: 'border-border bg-surface text-text shadow-[0_1px_2px_rgba(0,0,0,0.16)]',
 }
 
-const TONE_OFF = 'border-transparent bg-transparent text-muted hover:text-text'
+// Unpicked green / red choices (Long, Wins, Short, Losses…) keep their colour,
+// softer, so the meaning reads before anything is picked (2026-12-08).
+const TONE_OFF: Record<SegmentedTone, string> = {
+  accent: 'border-transparent bg-transparent text-muted hover:text-text',
+  neutral: 'border-transparent bg-transparent text-muted hover:text-text',
+  green:
+    'border-transparent bg-transparent text-[color-mix(in_srgb,var(--green)_78%,var(--muted))] hover:text-green hover:bg-[color-mix(in_srgb,var(--green)_8%,transparent)]',
+  red: 'border-transparent bg-transparent text-[color-mix(in_srgb,var(--red)_78%,var(--muted))] hover:text-red hover:bg-[color-mix(in_srgb,var(--red)_8%,transparent)]',
+}
 
 const SIZE: Record<'sm' | 'md', string> = {
   sm: 'min-h-8 gap-1.5 px-2.5 text-[12px]',
@@ -107,7 +115,7 @@ export default function Segmented<V extends string = string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={`inline-flex items-center justify-center whitespace-nowrap rounded-btn border font-semibold leading-none transition-[color,background-color,border-color] duration-150 ${SIZE[size]} ${
-              on ? TONE_ON[option.tone ?? 'accent'] : TONE_OFF
+              on ? TONE_ON[option.tone ?? 'accent'] : TONE_OFF[option.tone ?? 'accent']
             }`}
           >
             {Icon && <Icon size={size === 'sm' ? 12 : 13} aria-hidden="true" className="flex-none" />}

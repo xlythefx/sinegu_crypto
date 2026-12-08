@@ -18,7 +18,7 @@
  */
 import { coinKey, displaySymbol, seriesColor } from './chart'
 import { rangeFor, type DatePreset } from './dateRange'
-import { utcDay, type StrategyTrade } from './strategyStats'
+import { tradePnl, utcDay, type StrategyTrade } from './strategyStats'
 
 /** Whose trades: everyone, a role group, or one account owner (`u:<uni_id>`). */
 export type OwnerFilter = 'all' | 'master' | 'customers' | 'testers' | 'submaster' | `u:${string}`
@@ -87,6 +87,29 @@ export function filterStrategyTrades(
     }
     return true
   })
+}
+
+/**
+ * The date picker's dots: each UTC day's P&L AFTER fees (the admin strategy
+ * pages' basis) under every filter except the dates, plus the first day any
+ * trade closed (the picker's lower bound).
+ */
+export function dayResults(
+  all: StrategyTrade[],
+  f: StrategyFilters,
+  now?: Date,
+): { byDay: Record<string, number>; firstDay: string } {
+  const byDay: Record<string, number> = {}
+  for (const t of filterStrategyTrades(all, f, 'date', now)) {
+    const day = closedDay(t)
+    if (day) byDay[day] = (byDay[day] ?? 0) + tradePnl(t)
+  }
+  let firstDay = ''
+  for (const t of all) {
+    const day = closedDay(t)
+    if (day && (!firstDay || day < firstDay)) firstDay = day
+  }
+  return { byDay, firstDay }
 }
 
 export interface CoinOption {

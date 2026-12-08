@@ -14,6 +14,29 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-page-cover-filter-tabs',
+    date: '2026-12-08',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'Strategy pages: a cover picture, filters in three tabs, and a calendar to pick any dates',
+    summary:
+      'The Strategies page and each strategy’s own page were a long wall of filters, and the only way to pick your own dates was to type them. The filters now sit in three tabs (Coins, Side & accounts, Dates), and the Dates tab has a calendar you click: first day, then last day. Each strategy’s page also opens with a cover: its name in plain words, a picture of its trading days, and a short sentence saying what it did.',
+    howItWorks: [
+      'Filters: three tabs. Each tab shows what is picked under its name ("All coins", "Both sides · all accounts", "Nov 3 – Nov 20"), so you can see the whole filter without opening every tab. A small dot marks a tab with something set.',
+      'Coins: one sliding row with arrows instead of several lines of buttons. "All coins" is first; tap more coins to add them, tap one again to remove it.',
+      'Dates: the quick choices (All time, Last 7 days, This month…) are still there. Below them, a calendar shows two months on a computer and one on a phone. Click the first day, then the last day. Click the same day twice to see a single day. Days with trades carry a green dot (a profit day) or a red dot (a loss day), so you can see which stretch is worth checking before you pick. A line above it says what the range holds, e.g. "Nov 3 – Nov 20, 2026 · 18 days · 18 trades · +$140.34 after fees".',
+      'The cover on a strategy’s page: the name written plainly ("VWMA Reversion" instead of "VWMA-Reversion"), whether it is taking new trades (Active / Paused), and a sentence such as "From Oct 5 to Nov 20 it closed 23 trades and made $174.97 after exchange fees. 14 won and 9 lost. For every $1 it lost, it made $2.61." Four tiles under it: profit after fees, win rate, trades, and how much it made per $1 it lost.',
+      'The picture is drawn from the strategy’s own results: one pixel candle per trading day, green for a profit day and red for a loss day. It always shows the whole strategy; the sentence and tiles follow your filters.',
+      'Long is green and Short is red everywhere you pick a side, and every closed trade in the table now carries a LONG or SHORT tag beside its coin.',
+    ],
+    technical: [
+      'components/ui/filters/DateRangeCalendar (pure month maths in lib/rangeCalendar, tests beside it) — reusable by any list on the filter kit. Days are UTC. AutoCarousel gained auto={false}. Segmented: an unpicked green/red option shows a soft tint of its colour.',
+      'StrategyFilterBar: local tab state (not in the URL); the filters themselves are unchanged and still live in the URL. Calendar dots = lib/strategyFilters dayResults (every filter except the dates, P&L after fees).',
+      'components/admin/strategy-detail/StrategyCover + lib/strategyCover (seeded pixel scene, last 26 trading days, a placeholder walk under 4 days). Fixed colours, never theme tokens — it is a picture, like the P&L card.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'strategy-calendar-opens-on-filter-month',
     date: '2026-12-07',
     kind: 'fixed',

@@ -7,6 +7,9 @@ interface AutoCarouselProps {
   label: string
   /** Milliseconds between automatic steps. */
   interval?: number
+  /** False = never rolls by itself (a row of filter chips: they must not move
+   *  while someone is choosing). Arrows and swipe still work. */
+  auto?: boolean
 }
 
 /** How long a manual scroll or arrow press holds the automatic roll back. */
@@ -31,7 +34,7 @@ const ARROW =
  * (no arrows either), when the tab is in the background, or for a visitor
  * who asked the system for reduced motion.
  */
-export default function AutoCarousel({ children, label, interval = 3000 }: AutoCarouselProps) {
+export default function AutoCarousel({ children, label, interval = 3000, auto = true }: AutoCarouselProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const [overflowing, setOverflowing] = useState(false)
   const hovered = useRef(false)
@@ -75,7 +78,7 @@ export default function AutoCarousel({ children, label, interval = 3000 }: AutoC
   }, [])
 
   useEffect(() => {
-    if (!overflowing) return
+    if (!overflowing || !auto) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const id = window.setInterval(() => {
       if (hovered.current || focused.current || document.hidden) return
@@ -83,7 +86,7 @@ export default function AutoCarousel({ children, label, interval = 3000 }: AutoC
       step(1)
     }, interval)
     return () => window.clearInterval(id)
-  }, [overflowing, interval, step])
+  }, [overflowing, interval, step, auto])
 
   const arrow = (dir: 1 | -1) =>
     overflowing && (

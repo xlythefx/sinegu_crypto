@@ -35,6 +35,13 @@ const TD = 'py-[9px] px-3'
 const TD_RIGHT = 'py-[9px] px-3 text-right font-mono'
 const ROLE_TAG =
   'inline-flex items-center py-px px-1.5 rounded-[5px] border text-[9.5px] font-extrabold tracking-[0.4px] uppercase flex-none'
+/** Long in green, short in red, beside the coin (2026-12-08). */
+const SIDE_TAG =
+  'ml-1.5 inline-flex items-center py-px px-1.5 rounded-[5px] border text-[9.5px] font-extrabold tracking-[0.4px] uppercase align-[1px]'
+const SIDE_TONE: Record<string, string> = {
+  LONG: 'border-[color-mix(in_srgb,var(--green)_35%,transparent)] bg-[color-mix(in_srgb,var(--green)_12%,transparent)] text-green',
+  SHORT: 'border-[color-mix(in_srgb,var(--red)_40%,transparent)] bg-[color-mix(in_srgb,var(--red)_12%,transparent)] text-red',
+}
 const ROLE_TAG_TONE: Record<string, string> = {
   master: 'border-accent-line bg-accent-soft text-accent',
   tester: 'border-border bg-surface2 text-muted',
@@ -267,6 +274,11 @@ export default function TradesTable({
                   </td>
                   <td className={TD}>
                     <span className="font-bold">{displaySymbol(t.symbol)}</span>
+                    {t.side && SIDE_TONE[t.side] && (
+                      <span className={`${SIDE_TAG} ${SIDE_TONE[t.side]}`}>
+                        {t.side === 'LONG' ? 'Long' : 'Short'}
+                      </span>
+                    )}
                     {/* On a phone the Account column is hidden; the owner rides under the coin. */}
                     {hasOwners && t.owner && (
                       <span className="hidden max-[560px]:block text-[11px] text-muted mt-px">

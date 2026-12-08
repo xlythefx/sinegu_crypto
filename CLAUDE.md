@@ -528,7 +528,12 @@ paragraph below describes another method, this section wins.
   `lib/strategyFilters.ts`) on the Strategies list AND each strategy's page:
   coins, exchange, side, accounts, dates, all in the URL; every card follows
   it. Coins are `coinKey` (LTCUSDT = LTC_USDT). Trades carry `side` from the
-  API (`TradeSide::closed`).
+  API (`TradeSide::closed`). **Three tabs since 2026-12-08** (Coins as a
+  carousel / Side & accounts / Dates), tab choice local, filters still in the
+  URL. Dates has `ui/filters/DateRangeCalendar` (click first day, then last;
+  green / red dots from `dayResults`, after fees; UTC). Each strategy's page
+  opens with `StrategyCover` (`lib/strategyCover`): fixed colours, the art
+  from EVERY trade, the words and tiles from the filtered ones.
 
 ## Activity log + Notifications (Dima, 2026-11-23)
 
