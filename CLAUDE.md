@@ -1393,7 +1393,7 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   streak run (not in `StreakSizing::MASTER_FOLLOWERS`), same coin sizing.
 - Role changes into/out of it wait until the user is flat (409
   `OPEN_POSITIONS`, any feed change). `trade_logs.feed` is 16 chars since.
-- **Its signals come from QuantLab** (since 2026-11-20 03:48 UTC, seven
+- **Its signals come from QuantLab** (first signal 2026-11-20 04:15 UTC, seven
   "Pixel Alpha Sub-master" rules on lab.nexafamily.com, VWMA Reversion 15m).
   **The ENGINE names every sub-master signal "VWMA Reversion - QuantLab
   (Submaster)"** (`hooks.SUBMASTER_STRATEGY`, owner 2026-12-07), whatever the
@@ -1404,10 +1404,17 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   switch, the entry tag, the close and `trade_logs.strategy` all carry it —
   each card's Active/Paused switch acts on its own account only. History
   renamed by migration `2026_12_07_000001`. The page's `all` scope carries
-  sub-master trades from `AdminInsights::SUBMASTER_STRATEGIES_SINCE` (earlier
-  ones were TradingView's, "SubMaster-v1"), with a "Sub-master" accounts chip.
+  sub-master trades from `AdminInsights::SUBMASTER_STRATEGIES_SINCE`
+  (2026-11-20 04:00 UTC), with a "Sub-master" accounts chip. Its TradingView
+  closes before that ("SubMaster-v1", 19–20 Nov) are left OFF the Strategies
+  page (owner, 2026-12-07) — never deleted; its own dashboard keeps them.
   A second QuantLab strategy on the sub-master would need its own name here
   first, or it would share this card.
+- **The Grok connector knows it** (2026-12-08): `who=submaster` (closed
+  trades, accounts, users — `Props::WHO`; `who=staff` excludes it,
+  `Props::NOT_STAFF`), `feed=submaster` on the signal tools, a `submaster`
+  column in asset_performance, and GuideTools' sub-master / strategy words. A
+  new house role joins those the same way.
 
 ## High-risk alerts (2026-11-18)
 

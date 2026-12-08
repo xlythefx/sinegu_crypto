@@ -14,6 +14,47 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'grok-knows-the-sub-master',
+    date: '2026-12-08',
+    kind: 'improved',
+    area: 'AI Access',
+    title: 'Grok can tell the sub-master apart from the master',
+    summary:
+      'Grok did not know the sub-master existed. It filed the sub-master under "staff", could not pick out its QuantLab signals, and still believed QuantLab fed the testers. Grok now knows the sub-master is a second house account trading its own QuantLab signals, and can answer questions about it on its own.',
+    howItWorks: [
+      'Ask "how did the sub-master do on QNT this month" or "compare the master and the sub-master on LTC": Grok can now pick the sub-master’s trades alone, and each coin’s results show the master, the sub-master and the customers side by side.',
+      'Ask "which QuantLab signals came in yesterday": Grok can list the sub-master’s signals on their own. Without being asked, it still counts the main TradingView signals that the master and customers follow.',
+      'Its read-me-first notes now say that "VWMA-Reversion" (the master’s) and "VWMA Reversion - QuantLab (Submaster)" are two different strategies that must never be added together. They also say that comparing the two accounts means comparing two signal sources, and that the sub-master is never billed and never counts toward a coin’s kill switch.',
+      'The sub-master no longer appears when Grok is asked about "staff" (admins, developers, testers).',
+    ],
+    technical: [
+      'Ai\\Tools\\Props::WHO adds `submaster` (closed_trades, accounts, users); Props::NOT_STAFF keeps it out of who=staff. TradeTools::ownerType → "submaster"; asset_performance gains a `submaster` column. SignalTools feed enum adds `submaster` (search_signals, signal_counts). GuideTools: sub-master + strategy words, feed rewritten (QuantLab left the test feed on 13 Nov), kill switch / streak / never_billed lines. Test: AiAccessTest::test_the_sub_master_is_told_apart_from_the_master_and_staff.',
+    ],
+    links: [{ label: 'AI Access', href: '/admin/ai-access' }],
+  },
+  {
+    id: 'submaster-quantlab-own-name',
+    date: '2026-12-08',
+    kind: 'fixed',
+    area: 'Strategies',
+    title: 'The sub-master’s QuantLab trades are their own strategy again: "VWMA Reversion - QuantLab (Submaster)"',
+    summary:
+      'Since 27 November the sub-master’s trades were counted inside the master’s "VWMA-Reversion" card, because QuantLab sends them under that same name. They now have their own card, "VWMA Reversion - QuantLab (Submaster)", and the master’s card holds the master’s trades only. The old "SubMaster-v1" card is gone from the page too.',
+    howItWorks: [
+      'Our server now names every signal that reaches the sub-master by itself, whatever name QuantLab puts on it. Nothing needs changing on QuantLab’s side.',
+      'Example: on 3 December both accounts closed QNT at 13:15. The master’s −$45.62 stays in "VWMA-Reversion". The sub-master’s −$5.15 is now in "VWMA Reversion - QuantLab (Submaster)" instead of being added to the master’s card.',
+      'Each card’s Active / Paused switch now acts on its own account only. Pausing the master’s "VWMA-Reversion" no longer stops the sub-master, and pausing the sub-master’s card stops only the sub-master’s new entries. Open positions can still close either way.',
+      'The sub-master’s QuantLab history since 20 November was renamed the same way: its closed trades, its open position and its rows in the Signal Log. No profit, fee, size or date changed.',
+      'The sub-master’s first few trades (19–20 November) came from TradingView, before QuantLab took over, under the name "SubMaster-v1". They are no longer shown on the Strategies page. They are not deleted: they stay in the sub-master’s own trade history and in its P&L.',
+    ],
+    technical: [
+      'Engine: hooks.SUBMASTER_STRATEGY; routes/webhook._handle_webhook replaces `strategy` with it for feed = submaster before dispatch, so strategy_paused, the open_strategies tag, the close and trade_logs.strategy all carry it (the manual console posts through the same path). Tests in tests/test_submaster_feed.py.',
+      'API migration 2026_12_07_000001_label_submaster_quantlab_trades: sub-master accounts (every venue, soft-deleted included), closes since AdminInsights::SUBMASTER_STRATEGIES_SINCE and open tags named "VWMA-Reversion" or "VWMA-Reversion - QuantLab", plus trade_logs feed = submaster since then → the label. down() restores the 27 Nov state. The 27 Nov plan (QuantLab sending "VWMA-Reversion - QuantLab") is no longer needed.',
+      'AdminInsights::SUBMASTER_STRATEGIES_SINCE moved 2026-11-20 03:48 → 04:00 UTC (last TradingView close 03:50:40, first QuantLab signal 04:15), so the `all` scope no longer carries the SubMaster-v1 closes. The migration’s SINCE follows it.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies?owner=submaster' }],
+  },
+  {
     id: 'strategy-page-chart-fixes',
     date: '2026-12-08',
     kind: 'fixed',
@@ -73,26 +114,6 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'lib/strategyStats calendarOpenMonth(daily, now): the month of the latest UTC day key in stats.daily, else now’s month. HeatmapAssetsCard seeds its month state from it; Next stops at max(that month, the reader’s current month). Pinned in lib/strategyStats.test.ts.',
     ],
     links: [{ label: 'Strategies', href: '/admin/strategies' }],
-  },
-  {
-    id: 'submaster-quantlab-own-name',
-    date: '2026-12-07',
-    kind: 'fixed',
-    area: 'Strategies',
-    title: 'The sub-master’s QuantLab trades are their own strategy again: "VWMA Reversion - QuantLab (Submaster)"',
-    summary:
-      'Since 27 November the sub-master’s trades were counted inside the master’s "VWMA-Reversion" card, because QuantLab sends them under that same name. They now have their own card, "VWMA Reversion - QuantLab (Submaster)", and the master’s card holds the master’s trades only.',
-    howItWorks: [
-      'Our server now names every signal that reaches the sub-master by itself, whatever name QuantLab puts on it. Nothing needs changing on QuantLab’s side.',
-      'Example: on 3 December both accounts closed QNT at 13:15. The master’s −$45.62 stays in "VWMA-Reversion". The sub-master’s −$5.15 is now in "VWMA Reversion - QuantLab (Submaster)" instead of being added to the master’s card.',
-      'Each card’s Active / Paused switch now acts on its own account only. Pausing the master’s "VWMA-Reversion" no longer stops the sub-master, and pausing the sub-master’s card stops only the sub-master’s new entries. Open positions can still close either way.',
-      'The sub-master’s QuantLab history since 20 November was renamed the same way: its closed trades, its open position and its rows in the Signal Log. No profit, fee, size or date changed. Its first trades on 20 November came from TradingView and keep their own name.',
-    ],
-    technical: [
-      'Engine: hooks.SUBMASTER_STRATEGY; routes/webhook._handle_webhook replaces `strategy` with it for feed = submaster before dispatch, so strategy_paused, the open_strategies tag, the close and trade_logs.strategy all carry it (the manual console posts through the same path). Tests in tests/test_submaster_feed.py.',
-      'API migration 2026_12_07_000001_label_submaster_quantlab_trades: sub-master accounts (every venue, soft-deleted included), closes since AdminInsights::SUBMASTER_STRATEGIES_SINCE and open tags named "VWMA-Reversion" or "VWMA-Reversion - QuantLab", plus trade_logs feed = submaster since then → the label. down() restores the 27 Nov state. The 27 Nov plan (QuantLab sending "VWMA-Reversion - QuantLab") is no longer needed.',
-    ],
-    links: [{ label: 'Strategies', href: '/admin/strategies?owner=submaster' }],
   },
   {
     id: 'strategy-day-list-master-first',
