@@ -9,26 +9,15 @@
 // at the LIVE API) is answered here from fixtures.mjs, and any other request
 // to pixel-alpha.com is aborted. Nothing this script does can reach prod.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { ADMIN_USER, DEFAULT_ROUTES, TRADER_USER, answer } from './fixtures.mjs'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-const REPO = resolve(HERE, '..', '..', '..')
-const TITLE_MARK = 'Pixel Alpha' // proves the server is THIS app (5173 is often another project)
+import { join } from 'node:path'
+import { ADMIN_USER, DEFAULT_ROUTES, TRADER_USER } from './fixtures.mjs'
+import { args, findBrowser, loadChromium, openPage, startServer } from './harness.mjs'
 
 // ---------------------------------------------------------------- arguments
 const argv = process.argv.slice(2)
-const flag = (name) => argv.includes(`--${name}`)
-const option = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`)
-  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback
-}
-const valued = new Set(['--role', '--theme', '--only', '--url'])
-const routes = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]))
+const { flag, option, positional: routes } = args(argv, new Set(['--role', '--theme', '--only', '--url']))
 const ROUTES = routes.length ? routes.map((r) => (r.startsWith('/') ? r : `/${r}`)) : DEFAULT_ROUTES
 const ROLE = option('role', 'admin')
 // `guest` = signed out (the public pages as a visitor sees them). Fixtures
@@ -42,76 +31,7 @@ const VIEWPORTS = [
   { name: 'phone', viewport: { width: 390, height: 844 }, scale: 2, mobile: true },
 ].filter((v) => !ONLY || v.name === ONLY)
 
-// ---------------------------------------------------------------- playwright-core
-let chromium
-try {
-  ;({ chromium } = await import('playwright-core'))
-} catch {
-  console.error('playwright-core is missing: run `npm install` in the repo root (it is a devDependency).')
-  process.exit(1)
-}
-
-// Playwright's own bundled browser does not match its version on this box
-// (blank screenshots), so drive an installed Chrome or Edge.
-function findBrowser() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
-    `${process.env.LOCALAPPDATA}/Google/Chrome/Application/chrome.exe`,
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ]
-  return candidates.find((p) => p && existsSync(p))
-}
-
-// ---------------------------------------------------------------- dev server
-function freePort(start) {
-  return new Promise((resolvePort) => {
-    const probe = createServer()
-    probe.once('error', () => resolvePort(freePort(start + 1)))
-    probe.once('listening', () => probe.close(() => resolvePort(start)))
-    probe.listen(start, 'localhost')
-  })
-}
-
-async function isThisApp(url) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(2000) })
-    return res.ok && (await res.text()).includes(TITLE_MARK)
-  } catch {
-    return false
-  }
-}
-
-async function startServer() {
-  const given = option('url', null)
-  if (given) {
-    if (!(await isThisApp(given))) throw new Error(`${given} is not serving Pixel Alpha (title check failed).`)
-    return { url: given.replace(/\/$/, ''), stop: () => {} }
-  }
-  const port = await freePort(5191)
-  // One command string: shell + an args array is deprecated (DEP0190). `port` is a number we chose.
-  const child = spawn(`npx vite --port ${port} --strictPort --host localhost`, {
-    cwd: REPO, shell: true, stdio: 'ignore', windowsHide: true,
-  })
-  const url = `http://localhost:${port}`
-  for (let i = 0; i < 60; i++) {
-    if (await isThisApp(url)) break
-    if (i === 59) throw new Error(`The dev server did not come up on ${url}.`)
-    await new Promise((r) => setTimeout(r, 1000))
-  }
-  const stop = () => {
-    // npx/shell wrap the real server; kill the whole tree.
-    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
-    else child.kill('SIGTERM')
-  }
-  return { url, stop }
-}
+const chromium = await loadChromium()
 
 // ---------------------------------------------------------------- capture
 const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
@@ -122,50 +42,9 @@ const unanswered = new Set()
 const problems = []
 
 async function capture(browser, base, route, vp) {
-  const context = await browser.newContext({
-    viewport: vp.viewport, deviceScaleFactor: vp.scale, isMobile: !!vp.mobile, hasTouch: !!vp.mobile,
-    colorScheme: THEME,
+  const { context, page } = await openPage(browser, base, route, {
+    user: GUEST ? null : USER, answerAs: USER, theme: THEME, vp, unanswered, problems, label: `${route} (${vp.name})`,
   })
-  await context.addInitScript(([user, theme]) => {
-    if (user) {
-      localStorage.setItem('sinegu-token', 'sample-token')
-      localStorage.setItem('sinegu-user', JSON.stringify(user))
-    }
-    localStorage.setItem('sinegu-theme', theme)
-    localStorage.setItem('pixel-alpha-consent', JSON.stringify({ v: 2, choice: 'essential', at: new Date().toISOString() }))
-  }, [GUEST ? null : USER, THEME])
-
-  await context.route((u) => u.hostname.endsWith('pixel-alpha.com') && !u.pathname.startsWith('/api/'), (r) => r.abort())
-  await context.route((u) => u.pathname.startsWith('/api/'), async (r) => {
-    const req = r.request()
-    const url = new URL(req.url())
-    const path = url.pathname.replace(/^\/api/, '')
-    const body = answer(req.method(), path, USER, url.searchParams)
-    if (body === null) return r.fulfill({ status: 204, body: '' })
-    if (body === undefined) {
-      unanswered.add(`${req.method()} ${path}`)
-      // A write is never forwarded anywhere; it just "succeeds" here.
-      return req.method() === 'GET'
-        ? r.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false}' })
-        : r.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' })
-    }
-    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-  })
-
-  const page = await context.newPage()
-  page.on('pageerror', (e) => problems.push(`${route} (${vp.name}): ${e.message}`))
-  await page.goto(base + route, { waitUntil: 'load' })
-  await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {})
-  // AOS hides below-the-fold cards until they are scrolled to.
-  // Transitions off too: a color/outline caught mid-transition reads as a faded frame.
-  await page.addStyleTag({ content: '[data-aos]{opacity:1!important;transform:none!important} *{transition:none!important}' })
-  // The dev build's "LIVE PROD DATA" badge would label sample data as real.
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll('div,span')) {
-      if (el.textContent.trim() === 'LIVE PROD DATA' && getComputedStyle(el).position === 'fixed') el.style.display = 'none'
-    }
-  })
-  await page.waitForTimeout(2000)
 
   const landed = new URL(page.url()).pathname
   if (!route.startsWith(landed)) problems.push(`${route} (${vp.name}) redirected to ${landed}`)
@@ -208,12 +87,8 @@ function openInBrowser(file) {
 }
 
 const executablePath = findBrowser()
-if (!executablePath) {
-  console.error('No Chrome or Edge found. Set CHROME_PATH to a Chromium-based browser.')
-  process.exit(1)
-}
 
-const server = await startServer()
+const server = await startServer(option('url', null))
 const shots = []
 try {
   const browser = await chromium.launch({ executablePath, headless: true })
