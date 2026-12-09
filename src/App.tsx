@@ -65,7 +65,7 @@ import AdminCreatives from './pages/admin/AdminCreatives'
 const AdminCreativeEditor = lazy(() => import('./pages/admin/AdminCreativeEditor'))
 import AdminInvoiceHistory from './pages/admin/AdminInvoiceHistory'
 import AdminInvoiceDetail from './pages/admin/AdminInvoiceDetail'
-import AdminResources from './pages/admin/AdminResources'
+import AdminServices from './pages/admin/AdminServices'
 import AdminDatabase from './pages/admin/AdminDatabase'
 import AdminTronTransfers from './pages/admin/AdminTronTransfers'
 import AdminReferrals from './pages/admin/AdminReferrals'
@@ -154,7 +154,9 @@ function App() {
               <Route path="/admin/sandbox/emails" element={<AdminEmailTemplates />} />
               <Route path="/admin/sandbox/emails/:slug" element={<AdminEmailTemplates />} />
               <Route path="/admin/sandbox" element={<AdminSandbox />} />
-              <Route path="/admin/resources" element={<AdminResources />} />
+              <Route path="/admin/services" element={<AdminServices />} />
+              {/* The old System Resources page (sample figures) became Services, 2026-12-09. */}
+              <Route path="/admin/resources" element={<Navigate to="/admin/services" replace />} />
               <Route path="/admin/database" element={<AdminDatabase />} />
               <Route path="/admin/tron-transfers" element={<AdminTronTransfers />} />
               <Route path="/admin/todo" element={<AdminTodo />} />

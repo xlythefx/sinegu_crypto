@@ -954,6 +954,63 @@ const WEBHOOK_RECEIVERS = {
   test: { binance: { live: 0, demo: 1 }, mexc: { live: 0, demo: 0 }, bybit: { live: 0, demo: 0 } },
   submaster: { binance: { live: 1, demo: 0 }, mexc: { live: 0, demo: 0 }, bybit: { live: 0, demo: 0 } },
 }
+// Admin → Services (sample only: invented times and messages, no real customer).
+const svc = (key, name, state, detail, extra = {}) => ({
+  key, name, state, detail, since: null, restarted_by: null, crash_restarts: null, href: null, lines: [], ...extra,
+})
+const SERVICES_BODY = {
+  success: true,
+  checked_at: new Date().toISOString(),
+  on_server: true,
+  summary: { status: 'warning', problems: 0, warnings: 3 },
+  resources: {
+    load: { one: 0.12, five: 0.08, fifteen: 0.05, cores: 2, pct: 4 },
+    memory: { total_gb: 7.8, available_gb: 6.6, used_pct: 15 },
+    disk: { total_gb: 101.9, free_gb: 96.8, used_pct: 5 },
+    uptime_seconds: 86400 * 52 + 3600 * 11,
+  },
+  groups: [
+    { key: 'pixel_alpha', name: 'Pixel Alpha', note: null, items: [
+      svc('engine', 'Trading engine', 'ok', 'running, trading Binance, Bybit, MEXC, 6/6 data pollers, retry queue 0',
+        { since: '2026-12-09T06:15:29Z', restarted_by: 'the automatic update', crash_restarts: 0, href: '/admin/engine' }),
+      svc('signals', 'Trading (last 24 h)', 'ok', '41 signals, 66 orders filled, no problems · last signal 12 min ago', { href: '/admin/trade-logs' }),
+      svc('scheduler', 'Scheduled jobs', 'ok', 'running (last tick 21 s ago)'),
+      svc('crypto', 'Crypto payment listener (USDT, mainnet)', 'ok', 'last scan 21 s ago, 0 unmatched payments', { href: '/admin/tron-transfers' }),
+      svc('cards', 'Card payments (Stripe)', 'unknown', 'last webhook 1 Dec 14:26 UTC (it only hears from Stripe when someone pays)'),
+      svc('invoicing', 'Invoicing', 'ok', 'next monthly run 1 Jan 16:00 GMT+0700, 0 unpaid, 0 overdue', { href: '/admin/invoices' }),
+      svc('queue', 'Background jobs', 'ok', '0 waiting, 0 failed'),
+      svc('alerts', 'High-risk alerts', 'ok', 'none open', { href: '/admin?tab=overview&view=attention' }),
+      svc('api_errors', 'Website + API errors (24 h)', 'warning', '10 errors in the last 24 hours', {
+        lines: ['10× SQLSTATE[HY000] [2002] Connection refused (last 9 Dec 06:15 UTC)'] }),
+      svc('engine_errors', 'Engine errors (24 h)', 'warning', '2 errors in the last 24 hours (an exchange refusing one call is normal; the bot retries)', {
+        href: '/admin/engine', lines: ['Latest (8 Dec 15:00 UTC): [account_2] [Binance] POST /fapi/v1/leverage: 400 Client Error: Bad Request — {"code":-4300,"msg":"You can start trading with more than 20x leverage by 2026-12-11…'] }),
+      svc('website', 'Website (pixel-alpha.com)', 'ok', 'answering (31 ms)'),
+      svc('telegram', 'Server reports to Telegram', 'ok', 'on: a report every 4 hours, a check every 2 minutes · last check 1 min ago'),
+      svc('agent', 'PC developer agent', 'unknown', 'offline (only needed for Investigate and Deploy)', { href: '/admin/error-bot' }),
+    ] },
+    { key: 'pixel_pay', name: 'Pixel Pay', note: 'Pixel Pay runs under its own account on this server, so its error log is not read from here.', items: [
+      svc('pay_web', 'Website (pay.pixel-alpha.com)', 'ok', 'answering (72 ms)'),
+      svc('pay_api', 'API + database', 'ok', 'answering (1.3 s)'),
+      svc('pay_scheduler', 'Scheduled jobs (payment checks)', 'ok', 'running (last run 28 s ago)'),
+      svc('pay_php', 'Its PHP worker pool', 'ok', 'running'),
+    ] },
+    { key: 'server', name: 'Shared server', note: 'Used by both websites.', items: [
+      svc('unit:nginx', 'Web server (nginx)', 'ok', 'running', { since: '2026-12-09T06:15:29Z', restarted_by: 'the automatic update', crash_restarts: 0 }),
+      svc('unit:mysql', 'Database (MySQL)', 'ok', 'running', { since: '2026-12-09T06:15:36Z', restarted_by: 'the automatic update', crash_restarts: 0 }),
+      svc('unit:php8.3-fpm', 'PHP (both websites)', 'ok', 'running', { since: '2026-12-09T06:15:29Z', restarted_by: 'the automatic update', crash_restarts: 0 }),
+      svc('unit:cron', 'Cron (starts both schedulers)', 'ok', 'running', { since: '2026-12-09T06:15:28Z', restarted_by: 'the automatic update', crash_restarts: 0 }),
+      svc('unit:ufw', 'Firewall', 'ok', 'on', { since: '2026-10-17T18:16:40Z', crash_restarts: 0 }),
+      svc('unit:certbot.timer', 'Certificate renewals', 'ok', 'on, waits for its next run', { since: '2026-10-17T18:16:42Z' }),
+      svc('cert:pixel-alpha.com', 'Certificate · pixel-alpha.com', 'ok', 'valid until 8 Jan 2027 (29 days), renews itself about now'),
+      svc('cert:pay.pixel-alpha.com', 'Certificate · pay.pixel-alpha.com', 'ok', 'valid until 26 Jan 2027 (47 days)'),
+      svc('updates', 'Automatic security updates', 'warning', 'last ran 9 Dec 06:14 UTC: D-Bus, Linux kernel, C library', { lines: [
+        'A server RESTART is needed to finish installing Linux kernel, C library, D-Bus (waiting since 9 Dec 06:15 UTC). Until then the old versions keep running. A restart stops trading for a minute or two, so pick a quiet minute between signals.',
+        'Updates install themselves every morning (around 06:00–07:00 UTC) and restart the services that use them for a few seconds.',
+      ] }),
+      svc('disk', 'Disk', 'ok', '96.8 GB free (95%)'),
+    ] },
+  ],
+}
 // Admin → Error Bot (sample only: invented jobs and coins, no real customer).
 const DEVBOT_BODY = {
   success: true,
@@ -1546,6 +1603,7 @@ const GET = {
   '/admin/trade-logs': TRADE_LOGS_BODY,
   '/admin/webhooks': WEBHOOKS_BODY,
   '/admin/devbot': DEVBOT_BODY,
+  '/admin/services': SERVICES_BODY,
   '/admin/risk-alerts': {
     success: true,
     alerts: [{

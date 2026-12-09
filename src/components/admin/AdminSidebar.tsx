@@ -140,7 +140,8 @@ const ADMIN_NAV: AdminNavEntry[] = [
       { label: 'Error Bot', url: '/admin/error-bot', icon: Siren },
       // Every engine address (main + test feed) with copyable links — full admins only.
       { label: 'Webhooks', url: '/admin/webhooks', icon: Webhook },
-      { label: 'System Resources', url: '/admin/resources', icon: Gauge },
+      // Every service on the server, Pixel Alpha / Pixel Pay / shared — full admins (2026-12-09).
+      { label: 'Services', url: '/admin/services', icon: Gauge },
       // Who receives each team email — full admins (Dima, 2026-11-23).
       { label: 'Notifications', url: '/admin/notifications', icon: BellRing },
       // Keys for the read-only AI connector (the employer's Grok) + what it asked — full admins only.

@@ -14,6 +14,30 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'services-page',
+    date: '2026-12-09',
+    kind: 'new',
+    area: 'Services',
+    title: 'Services: one page that says whether everything on the server is running',
+    summary:
+      'Admin → System Resources showed sample figures, not the real server. It is now Admin → Services, which reads the real server each time it opens. It lists every service in three groups: Pixel Alpha, Pixel Pay and the server they share. For each one it says whether it is running, since when, and what went wrong in the last 24 hours. Example: on 9 Dec at 06:15 UTC an automatic security update restarted the database, PHP and the trading engine for a few seconds. The page shows each of them "restarted by the automatic update", and says a server restart is still needed to finish that update.',
+    howItWorks: [
+      'Open Admin → System → Services. The top line says either "Everything is running" or how many problems there are. Green means running, amber means worth a look, red means a problem, and grey means there is nothing to judge (for example card payments, which only hear from Stripe when someone pays).',
+      'Four tiles show the server itself: how busy the processor is (averaged over 5 minutes), memory, disk, and how many days since the server last restarted.',
+      'Pixel Alpha: the trading engine, the last 24 hours of trading (signals, orders filled, problems), scheduled jobs, the USDT payment listener, card payments, invoicing, background jobs, high-risk alerts, errors from the website and from the engine (with the latest message), the website itself and the Telegram server reports. "Open" goes to the page that shows more.',
+      'Pixel Pay is checked on its own: its website, its API and database, its payment-check jobs and its PHP workers. A Pixel Pay problem is never shown as a Pixel Alpha one.',
+      'Shared server: web server, database, PHP, cron, firewall, certificate renewals, how many days each certificate has left, the last automatic security update (in plain words, for example "Linux kernel, C library") and whether the server needs a restart to finish one.',
+      'The page refreshes itself every 30 seconds while it is open, and the Refresh button reads again at once. It only reads: nothing on it starts or stops anything. The engine\'s restart button stays on Bot Engine.',
+    ],
+    technical: [
+      'GET /admin/services (admin group, full admins; collaborators 403), 15 s cache, `?fresh=1` skips it. App\\Services\\Admin\\ServiceBoard builds three groups from SystemStatus (the error bot\'s /status checks), SignalHealth::health(24) and App\\Services\\System\\HostProbe.',
+      'HostProbe is read-only with fixed argv: `systemctl show` (unit state, ActiveEnterTimestamp, NRestarts), `journalctl -u <engine>` for ERROR/CRITICAL lines (www-data is already in systemd-journal), /proc (loadavg, meminfo, uptime), /var/log/apt/history.log (unattended-upgrade runs), /var/run/reboot-required(.pkgs), a TLS handshake to 127.0.0.1:443 per domain for the certificate date, and HTTPS GETs to our own sites resolved to 127.0.0.1 (pay.pixel-alpha.com/api/maintenance-status for Pixel Pay\'s API + DB). No new permission on the box. Pixel Pay\'s laravel.log is owned by its own user and deliberately not read.',
+      'A unit started within 4 min after the last automatic update is labelled restarted_by "the automatic update". Log lines are cut before SQL/context JSON, with e-mails and request signatures masked (HostProbe::shortMessage). Off Linux (WAMP), every box check answers unknown: `services.board.host` (SERVICE_BOARD_HOST) overrides.',
+      'Website: pages/admin/AdminServices.tsx + components/admin/services/{ServiceGroupCard,ResourceMeters}; polls with usePoll(30 s). The old AdminResources page (random CPU/RAM jitter, July sample logs) is deleted; /admin/resources redirects to /admin/services. Tests: AdminServicesTest (fake probe).',
+    ],
+    links: [{ label: 'Services', href: '/admin/services' }],
+  },
+  {
     id: 'analytics-two-columns-readable-charts',
     date: '2026-12-09',
     kind: 'improved',

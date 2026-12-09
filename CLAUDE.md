@@ -1949,6 +1949,32 @@ Rules:
   task goes to the Pixel pay list, and fixing it is Pixel Pay work (its own
   repo and CLAUDE.md, see "Related projects").
 
+**Admin → Services (`/admin/services`, 2026-12-09) is that rule on a page.**
+It replaced System Resources, which only ever showed random sample figures
+(`/admin/resources` redirects). `GET /admin/services` (full admins, 15 s cache,
+`?fresh=1`) → `App\Services\Admin\ServiceBoard`: three groups (Pixel Alpha /
+Pixel Pay / shared server) built from `SystemStatus` (the error bot's /status),
+`SignalHealth::health(24)` and `App\Services\System\HostProbe`. Rules:
+- **Read-only, no new permission.** HostProbe runs fixed argv only
+  (`systemctl show`, `journalctl` via the systemd-journal group the Bot Engine
+  page already uses), reads /proc, apt's history log and
+  /var/run/reboot-required, and checks certificates and sites through
+  127.0.0.1. Never add a write or a restart here: the engine's restart stays
+  on Bot Engine.
+- **Pixel Pay is probed from outside** (its HTTPS site, `/api/maintenance-status`,
+  its schedule log's age, its PHP socket). Its laravel.log belongs to its own
+  user and is deliberately not read: do not widen that to fill the gap.
+- Log text shown on the page goes through `HostProbe::shortMessage` (cut before
+  SQL / context JSON, e-mails and request signatures masked).
+- Unit names are constants (`ServiceBoard::SHARED_UNITS`, with the PHP
+  version in `php8.3-fpm`): a PHP upgrade shows "not installed" until updated.
+  A new service on the box = a row here, in the right group.
+- **Automatic updates restart services.** Ubuntu's unattended upgrades run
+  06:00–07:00 UTC, and needrestart restarts what they touch. On 8 Dec 06:27
+  that was MySQL, PHP and the engine. On 9 Dec 06:15 (a signal minute) it was
+  everything, and MySQL refused connections for about 2 s. The page labels
+  such a restart and shows a pending reboot.
+
 ## Related projects (context only — do not modify unless asked)
 
 **NEVER add or touch code in `sinegu-api`, `sinequal-dash-fusion-main`,
