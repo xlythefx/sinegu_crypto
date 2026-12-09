@@ -970,6 +970,9 @@ def do_provision(ssh) -> None:
     # an error — so THIS is the line that proves the firewall actually came up.
     _assert_ufw_active(ssh)
 
+    # Automatic updates restart services: keep them off the signal minutes.
+    do_pin_updates(ssh)
+
     log("  placeholder index so the vhost answers before the first deploy...")
     sh(ssh, f"[ -f {REMOTE_DASH}/index.html ] || "
             f"echo '<h1>Pixel Alpha — awaiting first deploy</h1>' > {REMOTE_DASH}/index.html",
@@ -2637,6 +2640,44 @@ def do_setup_logrotate(ssh) -> None:
     log("=== SETUP logrotate DONE ===")
 
 
+# Ubuntu's unattended upgrades install at 06:00 UTC plus a random delay of up
+# to an hour, and needrestart then restarts whatever the update touched
+# (MySQL, PHP, nginx, the engine). TradingView fires on the quarter hour, so a
+# restart can land on a signal: on 9 Dec 2026 it did, at 06:15, and MySQL
+# refused connections for about 2 s. The 30 days before showed no signal and
+# almost no follow-up work in minutes :05-:09, and every install took under 70 s,
+# so the install starts at 06:05:00 sharp and is done well before 06:15.
+# Only the INSTALL timer is pinned: apt-daily.timer only downloads and never
+# restarts anything. Persistent=true stays, so a run missed while the box was
+# down still happens at boot.
+UPDATE_TIMER_DROPIN = "/etc/systemd/system/apt-daily-upgrade.timer.d/pixel-alpha.conf"
+UPDATE_TIMER_TEXT = (
+    "# Written by deploy_sinegualcrypto.py pin-updates. Install updates at a\n"
+    "# quiet minute: signals arrive on the quarter hour.\n"
+    "[Timer]\n"
+    "OnCalendar=\n"
+    "OnCalendar=*-*-* 06:05:00 UTC\n"
+    "RandomizedDelaySec=0\n"
+    "AccuracySec=1s\n"
+)
+
+
+def do_pin_updates(ssh) -> None:
+    """Pin the daily unattended-upgrade install to 06:05:00 UTC, no random delay."""
+    log("=== PIN automatic updates ===")
+    sh(ssh, f"mkdir -p {UPDATE_TIMER_DROPIN.rsplit('/', 1)[0]}")
+    _write_remote_text(ssh, UPDATE_TIMER_DROPIN, UPDATE_TIMER_TEXT, mode_if_new=0o644)
+    sh(ssh, f"chown root:root {UPDATE_TIMER_DROPIN} && chmod 644 {UPDATE_TIMER_DROPIN}")
+    sh(ssh, "systemctl daemon-reload && systemctl restart apt-daily-upgrade.timer")
+    _, out, _ = sh(ssh, "systemctl show apt-daily-upgrade.timer -p TimersCalendar -p RandomizedDelayUSec "
+                        "-p AccuracyUSec --no-pager; systemctl list-timers apt-daily-upgrade.timer --no-pager",
+                   check=False)
+    log("  " + out.strip().replace("\n", "\n  "))
+    if "06:05:00 UTC" not in out or "RandomizedDelayUSec=0" not in out:
+        raise SystemExit("[abort] the update timer did not take the pinned time — check the drop-in")
+    log("=== PIN automatic updates DONE ===")
+
+
 def do_full(ssh):
     do_backup(ssh)
     ssh = do_deploy_dash(ssh)
@@ -2660,6 +2701,7 @@ def main() -> int:
             "setup-tls": do_setup_tls,
             "verify-tls": do_verify_tls,
             "setup-logrotate": do_setup_logrotate,
+            "pin-updates": do_pin_updates,
             "backup": do_backup,
             "backup-db": do_backup_db,
             "deploy-dash": do_deploy_dash,

@@ -1005,7 +1005,7 @@ const SERVICES_BODY = {
       svc('cert:pay.pixel-alpha.com', 'Certificate · pay.pixel-alpha.com', 'ok', 'valid until 26 Jan 2027 (47 days)'),
       svc('updates', 'Automatic security updates', 'warning', 'last ran 9 Dec 06:14 UTC: D-Bus, Linux kernel, C library', { lines: [
         'A server RESTART is needed to finish installing Linux kernel, C library, D-Bus (waiting since 9 Dec 06:15 UTC). Until then the old versions keep running. A restart stops trading for a minute or two, so pick a quiet minute between signals.',
-        'Updates install themselves every morning (around 06:00–07:00 UTC) and restart the services that use them for a few seconds.',
+        'Updates install themselves every day at 06:05 UTC, a quiet minute between signals, and restart the services that use them for a few seconds. Next: 10 Dec 06:05 UTC.',
       ] }),
       svc('disk', 'Disk', 'ok', '96.8 GB free (95%)'),
     ] },

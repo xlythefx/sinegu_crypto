@@ -1969,11 +1969,17 @@ Pixel Pay / shared server) built from `SystemStatus` (the error bot's /status),
 - Unit names are constants (`ServiceBoard::SHARED_UNITS`, with the PHP
   version in `php8.3-fpm`): a PHP upgrade shows "not installed" until updated.
   A new service on the box = a row here, in the right group.
-- **Automatic updates restart services.** Ubuntu's unattended upgrades run
-  06:00–07:00 UTC, and needrestart restarts what they touch. On 8 Dec 06:27
-  that was MySQL, PHP and the engine. On 9 Dec 06:15 (a signal minute) it was
-  everything, and MySQL refused connections for about 2 s. The page labels
-  such a restart and shows a pending reboot.
+- **Automatic updates restart services.** Ubuntu's unattended upgrades
+  installed at 06:00 UTC plus a random delay of up to an hour, and
+  needrestart restarts what they touch. On 8 Dec 06:27 that was MySQL, PHP
+  and the engine. On 9 Dec 06:15 (a signal minute) it was everything, and
+  MySQL refused connections for about 2 s. **Since 9 Dec they install at
+  06:05:00 UTC sharp** (deploy script `pin-updates`, a drop-in on
+  `apt-daily-upgrade.timer`; `provision` runs it too): in the 30 days
+  before, minutes :05–:09 carried no signal and every install took under
+  70 s. Never move it onto :00/:15/:30/:45 or the minutes just after. The
+  page labels such a restart, shows a pending reboot, and reads the timer:
+  a random time again turns the row amber.
 
 ## Related projects (context only — do not modify unless asked)
 

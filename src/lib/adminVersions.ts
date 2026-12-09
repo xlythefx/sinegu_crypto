@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'server-updates-quiet-minute',
+    date: '2026-12-09',
+    kind: 'fixed',
+    area: 'Services',
+    title: 'Server security updates now install at a quiet minute, never on a signal',
+    summary:
+      'The server installs security updates by itself every morning, and briefly restarts the database, PHP and the trading engine to use them. Until now it picked a random time between 06:00 and 07:00 UTC. On 9 Dec that random time was 06:15, exactly when trading signals arrive, and the database refused connections for about 2 seconds. No signal came in that second, but nothing stopped one from coming. Updates now install at 06:05 UTC every day. In the last 30 days no signal arrived between :05 and :09 past the hour, and every update finished within 70 seconds. The server was also restarted once, at a quiet minute, to finish the update of 9 Dec (new Linux kernel and system libraries).',
+    howItWorks: [
+      'Signals arrive on the quarter hour (:00, :15, :30, :45). Updates now start at 06:05 UTC and are done by about 06:06, well before the 06:15 signals.',
+      'Admin → Services → Shared server → "Automatic security updates" shows the time and the next run, for example "every day at 06:05 UTC … Next: 10 Dec 06:05 UTC". If the time ever goes back to random, that row turns amber.',
+      'Nothing changes for customers. The updates still install every day: only the time is fixed.',
+    ],
+    technical: [
+      'Drop-in /etc/systemd/system/apt-daily-upgrade.timer.d/pixel-alpha.conf: OnCalendar=*-*-* 06:05:00 UTC, RandomizedDelaySec=0, AccuracySec=1s (Persistent stays). Written by `deploy_sinegualcrypto.py pin-updates`, which `provision` now runs too. apt-daily.timer (download only, no restarts) is left alone.',
+      'HostProbe::updateTimer reads `systemctl show apt-daily-upgrade.timer` (TimersCalendar, RandomizedDelayUSec, NextElapseUSecRealtime); ServiceBoard::updateSchedule turns a random delay into a warning. Tests in AdminServicesTest.',
+    ],
+    links: [{ label: 'Services', href: '/admin/services' }],
+  },
+  {
     id: 'services-page',
     date: '2026-12-09',
     kind: 'new',

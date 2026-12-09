@@ -230,7 +230,22 @@ python .claude/deploy_sinegualcrypto.py verify           # asset refs + .env + s
 python .claude/deploy_sinegualcrypto.py verify-engine    # systemd + /health + webhook gate + engine auth
 python .claude/deploy_sinegualcrypto.py verify-telegram  # timers armed + credentials present + log tail
 python .claude/deploy_sinegualcrypto.py backup           # timestamped backup only
+python .claude/deploy_sinegualcrypto.py pin-updates      # automatic updates install at 06:05:00 UTC
+                                                         #   sharp (no random delay), off the signal
+                                                         #   minutes; also run by `provision`
 ```
+
+**Why `pin-updates` exists (2026-12-09).** Ubuntu installs security updates at
+06:00 UTC plus up to an hour at random, and needrestart then restarts MySQL,
+PHP, nginx and the engine. TradingView fires on the quarter hour, and on 9 Dec
+the random time was 06:15: MySQL refused connections for about 2 s in a signal
+minute. The drop-in `/etc/systemd/system/apt-daily-upgrade.timer.d/pixel-alpha.conf`
+fixes the install to 06:05:00 (the 30 days before had no signal in :05–:09 and
+no install longer than 70 s). Only the INSTALL timer is pinned; `apt-daily.timer`
+only downloads. Admin → Services reads the timer and turns amber if the time is
+random again. A pending reboot (`/var/run/reboot-required`) is also done at a
+quiet minute (e.g. :07 or :22), never on the quarter hour, and checked after with
+`verify`, `verify-engine`, `verify-telegram` and Pixel Pay's `verify`.
 
 **pixel-telegram specifics** (`/var/www/sinegualerts/telegram`, first deployed 2026-09-04):
 its own venv and `.env`, no nginx route (it only makes outbound calls), and **two oneshot
