@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import MetricTile from './MetricTile'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../lib/format'
+import { capitalGrowth, flowSplit } from '../../lib/analyticsFigures'
 import type { CapitalFlows, FlowTransaction } from '../../types/analytics'
 
 interface CapitalFlowCardProps {
@@ -52,15 +53,9 @@ export default function CapitalFlowCard({
 }: CapitalFlowCardProps) {
   const [showAll, setShowAll] = useState(false)
 
-  const totalMovement = flows.deposits + flows.withdrawals
-  const depPct = totalMovement > 0 ? (flows.deposits / totalMovement) * 100 : 0
-  const wdPct = totalMovement > 0 ? 100 - depPct : 0
-
-  // What trading added: the balance now, less every dollar put in (the
-  // starting balance plus deposits net of withdrawals). The sum someone
-  // reading this card does in their head — "put in 1,830, holds 2,025".
-  const putIn = (initialDeposit ?? 0) + flows.net_flow
-  const grown = currentCapital - putIn
+  const { totalMovement, depPct, wdPct } = flowSplit(flows.deposits, flows.withdrawals)
+  // What trading added: the balance now, less every dollar put in.
+  const { putIn, grown } = capitalGrowth(currentCapital, initialDeposit, flows.net_flow)
 
   const total = flows.count ?? flows.recent.length
   const rows = showAll ? flows.recent : flows.recent.slice(0, FIRST_ROWS)

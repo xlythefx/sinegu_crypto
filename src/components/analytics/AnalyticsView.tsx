@@ -22,13 +22,14 @@ import Capturable from '../ui/Capturable'
 import FeeBasisSwitch from '../ui/FeeBasisSwitch'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { periodReturnOfDays } from '../../lib/periodReturn'
+import { netExtremes } from '../../lib/analyticsFigures'
 import { useApiData } from '../../hooks/useApiData'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
 import type { AnalyticsFilters as AnalyticsQuery } from '../../services/analytics'
 import { ApiError } from '../../services/api'
 import { displaySymbol } from '../../lib/chart'
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
-import type { Analytics, ChipMode, DayExtreme } from '../../types/analytics'
+import type { Analytics, ChipMode } from '../../types/analytics'
 import type { Invoice } from '../../lib/billing'
 import type { TradeScope } from '../../lib/tradeScope'
 
@@ -114,20 +115,6 @@ interface AnalyticsViewProps {
    */
   renderTrades?: (scope: TradeScope, measuredTrades: number) => ReactNode
 }
-
-/** The best and worst day AFTER fees — the API picks them before fees, and on
- *  an after-fees page the two can be different days. */
-function netExtremes(gross: Record<string, number>, net: Record<string, number>) {
-  let best: DayExtreme | null = null
-  let worst: DayExtreme | null = null
-  for (const [date, pnlNet] of Object.entries(net)) {
-    const day = { date, pnl: gross[date] ?? pnlNet, pnl_net: pnlNet }
-    if (best === null || pnlNet > best.pnl_net) best = day
-    if (worst === null || pnlNet < worst.pnl_net) worst = day
-  }
-  return { best, worst }
-}
-
 
 /**
  * The whole Performance Analytics page body (filters + every card), shared by

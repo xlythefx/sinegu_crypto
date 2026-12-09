@@ -4,27 +4,13 @@ import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../lib/format'
 import type { Invoice } from '../../lib/billing'
 import type { MonthlyStat } from '../../types/analytics'
 import BarReadout from './BarReadout'
+import { MONTH_LABELS, currentMonthKey, monthFee, twelveMonths } from '../../lib/analyticsFigures'
 
 const W = 600
 const H = 230
 const TOP = 30
 const BOTTOM = 34
 const PLOT = H - TOP - BOTTOM
-
-const MONTH_LABELS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-]
 
 interface MonthlyBreakdownCardProps {
   monthly: MonthlyStat[]
@@ -67,18 +53,6 @@ function nextMonth(key: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
 }
 
-/** 'YYYY-MM' of the month before `key`. */
-function prevMonth(key: string): string {
-  const y = Number(key.slice(0, 4))
-  const m = Number(key.slice(5, 7))
-  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
-}
-
-/** 'YYYY-MM' of today, UTC — billing months are UTC. */
-function currentMonthKey(): string {
-  return new Date().toISOString().slice(0, 7)
-}
-
 /** "Monthly Performance Breakdown" — P&L for the 12 months ending on the
  *  newest month in view, with empty months shown as zero bars. Bars are BEFORE
  *  exchange fees on the trader's page and AFTER them on the admin's read;
@@ -93,30 +67,8 @@ export default function MonthlyBreakdownCard({
 }: MonthlyBreakdownCardProps) {
   const [hover, setHover] = useState<number | null>(null)
 
-  // The 12 months ENDING on the newest month in view (2026-12-05). It drew
-  // Jan–Dec of the newest year, so on 1 January a whole year of history
-  // would have dropped to one bar. Newest month = the data's, else this one.
-  const lastKey = monthly.length > 0 ? monthly[monthly.length - 1].month : currentMonthKey()
-  const keys: string[] = [lastKey]
-  while (keys.length < 12) keys.unshift(prevMonth(keys[0]))
-
-  const byMonth = new Map(monthly.map((m) => [m.month, m]))
-  const months = keys.map((key) => {
-    const label = MONTH_LABELS[Number(key.slice(5, 7)) - 1] ?? key.slice(5, 7)
-    const stat = byMonth.get(key)
-    const pnl = stat?.pnl ?? 0
-    const pnlNet = stat?.pnl_net ?? 0
-    return {
-      key,
-      label,
-      pnl,
-      pnlNet,
-      /** The bar's figure on this page's basis. */
-      shown: afterFees ? pnlNet : pnl,
-      fees: stat?.fees ?? 0,
-      trades: stat?.trades ?? 0,
-    }
-  })
+  // The 12 months ending on the newest month in view (see `twelveMonths`).
+  const { keys, months, yearFees } = twelveMonths(monthly, afterFees)
 
   // "Jan – Dec 2026", or "Jul 2026 – Jun 2027" across a new year.
   const firstY = keys[0].slice(0, 4)
@@ -125,7 +77,6 @@ export default function MonthlyBreakdownCard({
     firstY === lastY
       ? `${months[0].label} – ${months[11].label} ${lastY}`
       : `${months[0].label} ${firstY} – ${months[11].label} ${lastY}`
-  const yearFees = months.reduce((s, m) => s + m.fees, 0)
 
   const max = Math.max(...months.map((m) => m.shown), 0)
   const min = Math.min(...months.map((m) => m.shown), 0)
@@ -338,7 +289,7 @@ function MonthTable({
         </thead>
         <tbody>
           {rows.map((m) => {
-            const fee = Math.round((m.pnl - m.pnl_net) * 100) / 100
+            const fee = monthFee(m.pnl, m.pnl_net)
             return (
               <tr key={m.month} className="transition-colors hover:bg-surface2">
                 <td className={`${TD} font-sans font-semibold`}>{monthName(m.month)}</td>

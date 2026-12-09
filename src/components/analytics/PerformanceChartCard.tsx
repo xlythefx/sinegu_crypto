@@ -20,13 +20,24 @@ import {
   transferSegments,
   type RangePreset,
 } from '../../lib/rangePresets'
-import { periodReturn, periodReturnOnBasis } from '../../lib/periodReturn'
+import { periodReturnOnBasis } from '../../lib/periodReturn'
+import {
+  bucketize,
+  dayEntries,
+  firstActiveDay,
+  rangeFigures,
+  todayIso,
+  transfersInWindow,
+  type ChartPeriod,
+  type DayEntry,
+  type PnlBucket,
+} from '../../lib/analyticsFigures'
 import { basisLabel, otherBasisTitle } from '../../lib/feeBasis'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import type { DailyReturn } from '../../types/analytics'
 
 type Tab = 'cumulative' | 'daily' | 'capital' | 'range'
-type Period = 'Daily' | 'Weekly' | 'Monthly' | 'All Time'
+type Period = ChartPeriod
 
 const PERIODS: Period[] = ['Daily', 'Weekly', 'Monthly', 'All Time']
 
@@ -48,38 +59,10 @@ const H = 240
 const PAD_TOP = 26
 const PAD_BOTTOM = 16
 
-interface Bucket {
-  key: string
-  /** Before fees. */
-  pnl: number
-  /** After fees. */
-  pnlNet: number
-}
+type Bucket = PnlBucket
 
 /** One day's figures, before and after fees. */
-type Entry = [date: string, pnl: number, pnlNet: number]
-
-/** Aggregate ascending entries into period buckets. */
-function bucketize(entries: Entry[], period: Period): Bucket[] {
-  const buckets: Bucket[] = []
-  for (const [date, pnl, pnlNet] of entries) {
-    let key = date
-    if (period === 'Monthly') {
-      key = date.slice(0, 7)
-    } else if (period === 'Weekly') {
-      // Week starts Monday
-      const d = new Date(`${date}T00:00:00`)
-      d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-      key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    }
-    const last = buckets[buckets.length - 1]
-    if (last && last.key === key) {
-      last.pnl += pnl
-      last.pnlNet += pnlNet
-    } else buckets.push({ key, pnl, pnlNet })
-  }
-  return buckets
-}
+type Entry = DayEntry
 
 /** A hoverable point: where it sits (fractions of the plot box) and what to say. */
 interface Mark {
@@ -208,13 +191,7 @@ export default function PerformanceChartCard({
   const otherLabel = basisLabel(afterFees ? 'gross' : 'net')
 
   // [date, before fees, after fees] — the range figures read both.
-  const entries = useMemo(
-    () =>
-      Object.entries(dailyPnl)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([date, pnl]): Entry => [date, pnl, dailyPnlNet[date] ?? pnl]),
-    [dailyPnl, dailyPnlNet],
-  )
+  const entries = useMemo(() => dayEntries(dailyPnl, dailyPnlNet), [dailyPnl, dailyPnlNet])
   // The charts' copy: [date, basis in view, the other basis]. Everything the
   // charts call `pnl` is then the figure drawn, `pnlNet` the hover's twin.
   const chartEntries = useMemo(
@@ -228,13 +205,10 @@ export default function PerformanceChartCard({
   // The account's first day with a trade or a transfer. Read off the
   // all-time series (`daily_capital`, `daily_flows`), never `dailyPnl` alone,
   // which the page's own date filter has already narrowed.
-  const firstDay = useMemo(() => {
-    let first: string | null = entries[0]?.[0] ?? null
-    for (const day of [...Object.keys(dailyCapital), ...Object.keys(dailyFlows)]) {
-      if (first === null || day < first) first = day
-    }
-    return first
-  }, [entries, dailyCapital, dailyFlows])
+  const firstDay = useMemo(
+    () => firstActiveDay(entries, dailyCapital, dailyFlows),
+    [entries, dailyCapital, dailyFlows],
+  )
   // The window the Date Range tab measures: the page's filter, an open end
   // reading as the first day / today.
   const today = todayIso()
@@ -369,20 +343,14 @@ export default function PerformanceChartCard({
    * end of that day (the walk), not a running sum of transfers.
    */
   const capital: CapitalView = useMemo(() => {
-    const flows = Object.entries(dailyFlows)
-      .filter(([date, amount]) => amount !== 0 && date >= fromDate && date <= toDate)
-      .sort(([a], [b]) => a.localeCompare(b))
+    const { flows, deposits, withdrawals, net } = transfersInWindow(dailyFlows, fromDate, toDate)
     const empty: CapitalView = {
       bars: [], zeroY: 0, marks: [], labels: [],
       deposits: 0, withdrawals: 0, net: 0,
     }
     if (flows.length === 0) return empty
 
-    let running = 0
-    const totals = flows.map(([date, amount]) => {
-      running += amount
-      return { date, amount, total: dailyBalance?.[date] ?? null }
-    })
+    const totals = flows.map(([date, amount]) => ({ date, amount, total: dailyBalance?.[date] ?? null }))
     const up = Math.max(0, ...flows.map(([, a]) => a))
     const down = Math.max(0, ...flows.map(([, a]) => -a))
     const top = PAD_TOP
@@ -420,117 +388,49 @@ export default function PerformanceChartCard({
         flows.map(([key, a]) => ({ key, pnl: a, pnlNet: a })),
         'Daily',
       ),
-      deposits: flows.reduce((sum, [, a]) => sum + (a > 0 ? a : 0), 0),
-      withdrawals: flows.reduce((sum, [, a]) => sum + (a < 0 ? -a : 0), 0),
-      net: running,
+      deposits,
+      withdrawals,
+      net,
     }
   }, [dailyFlows, dailyBalance, fromDate, toDate])
 
-  /**
-   * The window's figures. The percentage is the saved daily percentages
-   * ADDED (owner's team, 2026-10-05): each day's P&L over the balance that
-   * day started with — the P&L calendar's own cell — summed, so a +1% day and
-   * a +4% day read +5%. `lib/periodReturn.ts` also compounds the same days
-   * for the breakdown modal.
-   *
-   * Either way a transfer only changes the capital of the days after it, so a
-   * September deposit can never move August's figure. The consequence to keep
-   * in mind: this does not equal `realized / baseline`, so the two figures on
-   * this card are a dollar total and a return, not one divided by the other.
-   */
-  const range = useMemo(() => {
-    let inRange = 0
-    let inRangeNet = 0
-    let upToEnd = 0
-    for (const [date, pnl, pnlNet] of entries) {
-      if (date <= toDate) upToEnd += pnl
-      if (date < fromDate || date > toDate) continue
-      inRange += pnl
-      inRangeNet += pnlNet
-    }
-    const period = periodReturn(
+  /** The window's figures (`lib/analyticsFigures` rangeFigures: realized
+   *  P&L, the balances, transfers, unrecorded fees and the Period Return). */
+  const range = useMemo(
+    () =>
+      rangeFigures({
+        entries,
+        fromDate,
+        toDate,
+        today,
+        dailyReturns,
+        dailyCapital,
+        filtered,
+        dailyPctFiltered,
+        dailyFlows,
+        dailyBalance,
+        dailyUnrecordedFees,
+        initialDeposit,
+        currentCapital,
+        baseline,
+      }),
+    [
       entries,
       fromDate,
       toDate,
-      dailyReturns,
+      baseline,
       dailyCapital,
-      filtered,
+      dailyReturns,
       dailyPctFiltered,
-    )
-    // Transfers that landed inside the window, and every one after it —
-    // added in whole cents, so the total equals Capital Flow's net flow to
-    // the cent (each day is already exact cents from the API).
-    let centsInRange = 0
-    let centsAfter = 0
-    for (const [date, amount] of Object.entries(dailyFlows)) {
-      const cents = Math.round(amount * 100)
-      if (date > toDate) centsAfter += cents
-      else if (date >= fromDate) centsInRange += cents
-    }
-    const flowsInRange = centsInRange / 100
-    const flowsAfter = centsAfter / 100
-    // Estimated commission on trades closed before fees were recorded. Those
-    // trades keep their fee-free P&L, but the balance walk has the fee taken
-    // off (it is what the exchange charged) — so it gets its own line, or the
-    // "trading" figure silently carries it and disagrees with the realized
-    // P&L beside it (−984 against −157 for August on the master).
-    let unrecordedFees = 0
-    for (const [date, fee] of Object.entries(dailyUnrecordedFees ?? {})) {
-      if (date >= fromDate && date <= toDate) unrecordedFees += fee
-    }
-
-    // The balance on a day = the capital walk as that day closed: seed +
-    // transfers up to it + P&L up to it. Nothing after the day may count —
-    // this card used to print the all-time net flow + P&L to date, so a
-    // range ending in August carried September's deposits and withdrawals.
-    const balanceOn = (date: string): number | null => {
-      if (!dailyBalance) return null
-      let last: number | null = null
-      for (const [day, value] of Object.entries(dailyBalance)) {
-        if (day <= date) last = value
-      }
-      return last ?? initialDeposit ?? 0
-    }
-    const walkedEnd = balanceOn(toDate)
-    const startBalance = balanceOn(dayBefore(fromDate))
-    // A range that ends TODAY prints the exchange's own balance (2026-12-05).
-    // The walk is rebuilt from trades and transfers and drifts from it by
-    // whatever the exchange never reported as either (funding, fee
-    // differences): the master's page read $109,400.96 here beside Current
-    // Capital's $109,082.37. The difference gets its own line, so the card
-    // still adds up. Past dates keep the walk — no other record exists.
-    const endsToday = toDate >= today && currentCapital !== undefined && walkedEnd !== null
-    const endBalance = endsToday ? currentCapital : walkedEnd
-    const otherChanges = endsToday ? currentCapital - (walkedEnd ?? 0) : 0
-
-    return {
-      realized: inRange,
-      realizedNet: inRangeNet,
-      // Older API (no daily_balance): at least take the later transfers back
-      // out. It still lacks initial_deposit, which only the API knows.
-      endBalance: endBalance ?? baseline - flowsAfter + upToEnd,
-      startBalance,
-      flowsInRange,
-      unrecordedFees,
-      otherChanges,
-      period,
-    }
-  }, [
-    entries,
-    fromDate,
-    toDate,
-    baseline,
-    dailyCapital,
-    dailyReturns,
-    dailyPctFiltered,
-    filtered,
-    dailyFlows,
-    dailyBalance,
-    dailyUnrecordedFees,
-    initialDeposit,
-    currentCapital,
-    today,
-  ])
+      filtered,
+      dailyFlows,
+      dailyBalance,
+      dailyUnrecordedFees,
+      initialDeposit,
+      currentCapital,
+      today,
+    ],
+  )
 
   // Display-only glides: a new range makes each figure travel to its value.
   const endBalanceShown = useTween(range.endBalance)
@@ -1177,15 +1077,4 @@ export default function PerformanceChartCard({
       )}
     </section>
   )
-}
-
-/** 'YYYY-MM-DD' of the day before, in UTC like every day key on this page. */
-function dayBefore(iso: string): string {
-  return new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000)
-    .toISOString()
-    .slice(0, 10)
-}
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10)
 }

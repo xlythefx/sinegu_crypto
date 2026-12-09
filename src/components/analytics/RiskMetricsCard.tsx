@@ -1,6 +1,7 @@
 import { Activity, Gauge, RefreshCw, Shield, TrendingDown } from 'lucide-react'
 import MetricTile from './MetricTile'
 import { fmtMoney, fmtSignedMoney } from '../../lib/format'
+import { recoveryFactor } from '../../lib/analyticsFigures'
 import type { RiskStats } from '../../types/analytics'
 
 interface RiskMetricsCardProps {
@@ -17,10 +18,8 @@ export default function RiskMetricsCard({
   realizedPnl,
 }: RiskMetricsCardProps) {
   const ddAbs = Math.abs(risk.max_drawdown_abs)
-  // Closed profit over the closed-trade drawdown (2026-12-05). It divided
-  // closed + OPEN P&L by a drawdown of closed trades, so an open loss pulled
-  // it down (0.07 for a customer whose closed trades read 0.18).
-  const recovery = ddAbs > 0 ? realizedPnl / ddAbs : null
+  // Closed profit over the closed-trade drawdown (see `recoveryFactor`).
+  const recovery = recoveryFactor(realizedPnl, risk.max_drawdown_abs)
 
   return (
     <section

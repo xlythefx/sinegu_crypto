@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { fmtSignedMoney } from '../../lib/format'
 import type { DayOfWeekStat, Weekday } from '../../types/analytics'
+import { WEEKDAYS, weekdayFigures } from '../../lib/analyticsFigures'
 import BarReadout from './BarReadout'
-
-const WEEKDAYS: Weekday[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const W = 700
 const H = 230
@@ -26,28 +25,13 @@ interface DayOfWeekCardProps {
 export default function DayOfWeekCard({ dayOfWeek, afterFees = false }: DayOfWeekCardProps) {
   const [hover, setHover] = useState<number | null>(null)
 
-  const days = WEEKDAYS.map((day) => {
-    const pnl = dayOfWeek[day]?.pnl ?? 0
-    const pnlNet = dayOfWeek[day]?.pnl_net ?? 0
-    return {
-      day,
-      pnl,
-      pnlNet,
-      /** The bar's figure on this page's basis. */
-      shown: afterFees ? pnlNet : pnl,
-      trades: dayOfWeek[day]?.trades ?? 0,
-    }
-  })
-  const hasData = days.some((d) => d.trades > 0)
+  const { days, best, worst, hasData } = weekdayFigures(dayOfWeek, afterFees)
 
   const max = Math.max(...days.map((d) => d.shown), 0)
   const min = Math.min(...days.map((d) => d.shown), 0)
   const span = max - min || 1
   const yOf = (v: number) => TOP + ((max - v) / span) * PLOT
   const zeroY = yOf(0)
-
-  const best = days.reduce((a, b) => (b.shown > a.shown ? b : a), days[0])
-  const worst = days.reduce((a, b) => (b.shown < a.shown ? b : a), days[0])
 
   const hovered = hover !== null && days[hover].trades > 0 ? days[hover] : null
   const hoverX = hover !== null ? (hover * SLOT + SLOT / 2) / W : 0
