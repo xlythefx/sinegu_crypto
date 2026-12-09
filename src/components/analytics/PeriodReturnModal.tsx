@@ -9,6 +9,7 @@ import {
   fmtSignedPct,
 } from '../../lib/format'
 import { useTween } from '../../hooks/useTween'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 import Sheen from '../ui/Sheen'
 import type { PeriodReturn } from '../../lib/periodReturn'
 import { basisLabel, otherBasisTitle, type FeeBasis } from '../../lib/feeBasis'
@@ -26,11 +27,10 @@ interface PeriodReturnModalProps {
 }
 
 /**
- * The Period Return, opened up: the ADDED figure the card shows beside the
- * COMPOUNDED one, and the day-by-day list both are built from. One set of
- * daily percentages, two methods — so a reader comparing the card with the
- * landing page or a monthly recap (which compound) can see exactly why they
- * differ, and by how much.
+ * The Period Return, opened up: each day's % added (the figure on the card)
+ * and the day-by-day list it is built from. Until 2026-12-01 it also showed a
+ * compounded figure beside it; the platform has used one method, the days
+ * added, since then ("One return % everywhere").
  *
  * Portalled into <body> because the card animates in with AOS (`transform`),
  * which would trap a fixed overlay inside it.
@@ -43,6 +43,9 @@ export default function PeriodReturnModal(props: PeriodReturnModalProps) {
 }
 
 function Sheet({ onClose, from, to, result, filtered, basis = 'net' }: PeriodReturnModalProps) {
+  // Mounted only while open: the page stops scrolling behind it, focus moves
+  // in, and goes back to the Period Return tile on close.
+  const panelRef = useDialogFocus(true)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -63,7 +66,9 @@ function Sheet({ onClose, from, to, result, filtered, basis = 'net' }: PeriodRet
       aria-label="Period Return breakdown"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-[18px] border border-border bg-surface shadow-[0_24px_70px_-20px_rgba(0,0,0,0.6)] animate-[dtm-in_0.28s_ease-out_both]"
+        ref={panelRef}
+        tabIndex={-1}
+        className="flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-[18px] border border-border bg-surface shadow-[0_24px_70px_-20px_rgba(0,0,0,0.6)] outline-none animate-[dtm-in_0.28s_ease-out_both]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

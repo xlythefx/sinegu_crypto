@@ -55,8 +55,9 @@ export default function MasterTab() {
         In-depth performance
       </h2>
       <p className="mb-stack text-[13px] text-muted">
-        Every exchange the master trades on, before fees, with risk and return
-        measured the same way the trader's own Performance Analytics page does.
+        Every exchange the master trades on, after exchange fees unless the
+        "Profit shown" switch says otherwise, with risk and return measured the
+        same way the trader's own Performance Analytics page does.
       </p>
       <AnalyticsView
         fetchAnalytics={fetchAnalytics}

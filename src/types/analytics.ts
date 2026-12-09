@@ -1,9 +1,11 @@
 /**
  * Payload of GET /api/analytics.
  *
- * BASIS: every P&L figure is BEFORE exchange fees (the strategy's result);
- * each carries its after-fees twin (`*_net`) for the hover breakdown, and
- * `fees` is the cost of trading as its own number. See `FeeSummary`.
+ * BASIS: the plain key of every P&L figure is BEFORE exchange fees, and each
+ * carries its after-fees twin (`*_net`). The page leads with the twin by
+ * default (the "Profit shown" switch, after fees since 2026-11-30) and shows
+ * the other basis on hover. `fees` is the cost of trading as its own number.
+ * See `FeeSummary`.
  */
 
 import type { FeeSummary } from './dashboard'

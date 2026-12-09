@@ -1,10 +1,11 @@
 import { fmtSignedMoney } from '../../lib/format'
 
 /**
- * The hover readout over a bar chart drawn BEFORE exchange fees: the bar's
- * figure, the fees, and what was left. Positioned by the bar's horizontal
- * fraction of the plot; flips to the other side of the cursor near an edge.
- * Rendered by the parent inside a `relative` wrapper around its <svg>.
+ * The hover readout over a bar chart: all three figures for the bar, before
+ * fees, the fees, and after fees, whichever basis the bars are drawn on.
+ * Positioned by the bar's horizontal fraction of the plot; flips to the other
+ * side of the cursor near an edge. Rendered by the parent inside a `relative`
+ * wrapper around its <svg>.
  */
 export default function BarReadout({
   xFrac,

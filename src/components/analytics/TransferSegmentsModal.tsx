@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ArrowLeftRight, Check, X } from 'lucide-react'
 import { fmtMediumDate } from '../../lib/format'
 import type { RangePreset } from '../../lib/rangePresets'
+import { useDialogFocus } from '../../hooks/useDialogFocus'
 
 interface TransferSegmentsModalProps {
   open: boolean
@@ -29,6 +30,9 @@ export default function TransferSegmentsModal({
   onPick,
   onClose,
 }: TransferSegmentsModalProps) {
+  // While open: the page behind stops scrolling, focus moves in, and returns
+  // to the "Between transfers" button on close.
+  const panelRef = useDialogFocus(open)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -49,7 +53,9 @@ export default function TransferSegmentsModal({
       aria-label="Between transfers"
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-[520px] flex-col rounded-[18px] border border-border bg-surface"
+        ref={panelRef}
+        tabIndex={-1}
+        className="flex max-h-[85vh] w-full max-w-[520px] flex-col rounded-[18px] border border-border bg-surface outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 p-[22px] pb-3">
