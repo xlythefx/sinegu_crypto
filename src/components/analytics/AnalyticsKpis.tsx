@@ -100,7 +100,7 @@ export default function AnalyticsKpis({
           <span className={LABEL}>
             <Receipt size={13} className="text-muted" aria-hidden="true" /> Exchange Fees
           </span>
-          <div className={`${VALUE} text-text`}>
+          <div className={`${VALUE} whitespace-nowrap text-text`}>
             {fees.total === 0 ? '$0.00' : `−${fmtMoney(fees.total)}`}
           </div>
           <div className={SUB}>

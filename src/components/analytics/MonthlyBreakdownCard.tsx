@@ -221,7 +221,8 @@ export default function MonthlyBreakdownCard({
         </span>
         <span>
           Exchange fees, {yearLabel} ·{' '}
-          <span className="text-text font-bold">
+          {/* nowrap: a browser may break a line right after the minus sign. */}
+          <span className="whitespace-nowrap text-text font-bold">
             {yearFees === 0 ? '$0.00' : `−${fmtMoney(yearFees)}`}
           </span>
         </span>
