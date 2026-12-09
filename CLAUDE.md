@@ -2992,6 +2992,13 @@ group **Pixel Alpha Admin Control**. Full docs in `pixel-telegram/README.md`.
 
 ## Design reference
 
+- **`DESIGN.md` (repo root, 2026-12-09) is the house style**: colour roles,
+  the 7-step type scale, spacing/radius, card anatomy, chart rules (y-axis,
+  real pixel width, `data-axis`), motion, touch and accessibility, and what
+  to avoid. Read it before building or restyling a screen; where it and the
+  handoff disagree, it wins. A redesign that must not move a figure is
+  proven with `.claude/skills/screenshots/figures.mjs` (record before,
+  compare after).
 - `design_handoff_concept4/` — the original design handoff (README + `.dc.html` prototypes + assets). The React implementation in `src/` was recreated from it. Prototypes are reference-only; never ship them.
 - Theme: dark (default) / light via `data-theme` on `<html>`, persisted in `localStorage['sinegu-theme']`. All colors are CSS variables defined in `src/index.css`.
 - Fonts: Bricolage Grotesque (display), Plus Jakarta Sans (body), IBM Plex Mono (data/labels).

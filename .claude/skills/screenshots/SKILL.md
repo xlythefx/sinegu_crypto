@@ -23,6 +23,33 @@ path. Tell the user that path, then **look at the screenshots yourself**
 (Read the PNGs) before calling a change done. A blank or cut-off frame is a
 finding.
 
+## Proving a redesign left the figures alone: `figures.mjs`
+
+The figures check records every number the Performance Analytics page
+shows on the same sample data. It covers after fees, before fees, a date
+range, a coin filter, each tab of the chart card, and the Period Return
+breakdown.
+
+Record it BEFORE a visual change, then compare after each step:
+
+```bash
+node .claude/skills/screenshots/figures.mjs --out "<scratchpad>/figures-baseline.json"
+node .claude/skills/screenshots/figures.mjs --compare "<scratchpad>/figures-baseline.json"
+```
+
+- **What it compares.** It passes when each state shows the same numbers.
+  It compares the multiset of numbers, so cards may move or be renamed.
+  When it fails, it names the card whose numbers moved.
+- **Axis labels are left out.** Put `data-axis` on chart axis labels: they
+  are layout, not figures.
+- **Re-record on a new day.** Ranges that end "today" make the baseline
+  date-bound.
+- **Other pages.** `--route` and `--role admin` read another page that uses
+  the same view, e.g. `/admin/users/u-daniel?tab=analytics`. From Git Bash,
+  set `MSYS_NO_PATHCONV=1`.
+
+The browser and server plumbing both scripts use is in `harness.mjs`.
+
 ## It never touches the live site
 
 The dev build can point its API at **production** (the red "LIVE PROD DATA"
