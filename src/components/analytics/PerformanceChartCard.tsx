@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { ArrowLeftRight, ChevronRight, LineChart, MoreVertical, X } from 'lucide-react'
 import {
   fmtMediumDate,
@@ -9,6 +9,7 @@ import {
   fmtSignedPct,
 } from '../../lib/format'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import CardHeader from './CardHeader'
 import OpenDateInput from '../ui/OpenDateInput'
 import RangePresetMenu from './RangePresetMenu'
 import TransferSegmentsModal from './TransferSegmentsModal'
@@ -32,6 +33,7 @@ import {
   type DayEntry,
   type PnlBucket,
 } from '../../lib/analyticsFigures'
+import { fmtAxisMoney, niceTicks, symmetricTicks } from '../../lib/chartTicks'
 import { basisLabel, otherBasisTitle } from '../../lib/feeBasis'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import type { DailyReturn } from '../../types/analytics'
@@ -59,6 +61,51 @@ const H = 240
 const PAD_TOP = 26
 const PAD_BOTTOM = 16
 
+/** A value-axis tick: the value and its height in the 0..H viewBox. */
+interface Tick {
+  v: number
+  y: number
+}
+
+/**
+ * The value axis beside a chart (2026-12-09): round-number money labels at
+ * the tick heights, so a level can be read without hovering. An HTML column
+ * rather than SVG text, because the plot stretches (`preserveAspectRatio
+ * none`) and would squash the letters. `data-axis`: layout, not figures.
+ */
+function ValueAxis({ ticks, step }: { ticks: Tick[]; step: number }) {
+  return (
+    <div data-axis="" className="relative w-[46px] flex-none h-[240px] max-[640px]:h-[200px]">
+      {ticks.map((t) => (
+        <span
+          key={t.v}
+          className="absolute right-0 -translate-y-1/2 font-mono text-[10.5px] text-muted whitespace-nowrap"
+          style={{ top: `${(t.y / H) * 100}%` }}
+        >
+          {fmtAxisMoney(t.v, step)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** A hairline across the plot at every tick but zero (zero has its own line). */
+function TickLines({ ticks }: { ticks: Tick[] }) {
+  return (
+    <g stroke="var(--hair)" strokeWidth="1">
+      {ticks
+        .filter((t) => t.v !== 0)
+        .map((t) => (
+          <line key={t.v} x1="0" y1={t.y} x2={W} y2={t.y} />
+        ))}
+    </g>
+  )
+}
+
+/** The date row under a chart, indented past the value axis so each date
+ *  sits under its part of the plot. */
+const X_LABELS = 'font-mono flex text-[10.5px] text-muted mt-1.5 ml-[54px] [&>span]:flex-1 [&>span]:text-center'
+
 type Bucket = PnlBucket
 
 /** One day's figures, before and after fees. */
@@ -84,6 +131,8 @@ interface Mark {
 interface CapitalView {
   bars: { x: number; w: number; y: number; h: number; deposit: boolean }[]
   zeroY: number
+  ticks: Tick[]
+  step: number
   marks: Mark[]
   labels: string[]
   deposits: number
@@ -185,6 +234,24 @@ export default function PerformanceChartCard({
   const [tab, setTab] = useState<Tab>('cumulative')
   const [period, setPeriod] = useState<Period>('Daily')
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  // The ⋮ menu closes on a click outside it or on Escape (2026-12-09), like
+  // the quick-range menu; until then it stayed open until an option was picked.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const plotRef = useRef<HTMLDivElement>(null)
   const { basis, afterFees, label } = useFeeBasis()
@@ -236,12 +303,10 @@ export default function PerformanceChartCard({
       series.push(0) // flat line when no data
       seriesNet.push(0)
     }
-    let min = Math.min(0, ...series)
-    let max = Math.max(0, ...series)
-    if (min === max) {
-      min -= 1
-      max += 1
-    }
+    // The scale runs between round ticks around the curve, 0 always on it.
+    const cumAxis = niceTicks(Math.min(0, ...series), Math.max(0, ...series), 4)
+    const min = cumAxis.min
+    const max = cumAxis.max
     const yCum = (v: number) =>
       H - PAD_BOTTOM - ((v - min) / (max - min)) * (H - PAD_TOP - PAD_BOTTOM)
     const step = W / Math.max(1, series.length - 1)
@@ -252,6 +317,8 @@ export default function PerformanceChartCard({
       line: `M${points.join(' L')}`,
       area: `M${points.join(' L')} L${W},${H} L0,${H} Z`,
       baselineY: yCum(0),
+      ticks: cumAxis.ticks.map((v): Tick => ({ v, y: yCum(v) })),
+      step: cumAxis.step,
     }
     const cumMarks: Mark[] =
       all.length === 0
@@ -274,13 +341,20 @@ export default function PerformanceChartCard({
     // draw an all-winning month as if half of it had lost.
     let bars: { x: number; w: number; y: number; h: number; pos: boolean }[] = []
     let dailyMarks: Mark[] = []
+    let dailyTicks: Tick[] = []
+    let dailyStep = 1
     const top = PAD_TOP
     const bottom = H - PAD_BOTTOM
     const zeroY = (top + bottom) / 2
     if (windowed.length > 0) {
-      const bound = Math.max(1e-9, ...windowed.map((b) => Math.abs(b.pnl)))
+      // ±a round number at or above the largest move, so the ticks are
+      // round and zero stays exactly in the middle.
+      const dailyAxis = symmetricTicks(Math.max(...windowed.map((b) => Math.abs(b.pnl))), 4)
+      const bound = dailyAxis.max
       const half = (bottom - top) / 2
       const yOf = (v: number) => zeroY - (v / bound) * half
+      dailyTicks = dailyAxis.ticks.map((v) => ({ v, y: yOf(v) }))
+      dailyStep = dailyAxis.step
       const slot = W / windowed.length
       const barW = Math.max(2, Math.min(16, slot * 0.6))
       bars = windowed.map((b, i) => {
@@ -312,6 +386,8 @@ export default function PerformanceChartCard({
       bars,
       zeroY,
       dailyMarks,
+      dailyTicks,
+      dailyStep,
       cumLabels: axisLabels(all, period),
       labels: axisLabels(windowed, period),
       /** Buckets in view the bars leave out, and how many there are in all. */
@@ -345,7 +421,7 @@ export default function PerformanceChartCard({
   const capital: CapitalView = useMemo(() => {
     const { flows, deposits, withdrawals, net } = transfersInWindow(dailyFlows, fromDate, toDate)
     const empty: CapitalView = {
-      bars: [], zeroY: 0, marks: [], labels: [],
+      bars: [], zeroY: 0, ticks: [], step: 1, marks: [], labels: [],
       deposits: 0, withdrawals: 0, net: 0,
     }
     if (flows.length === 0) return empty
@@ -355,8 +431,10 @@ export default function PerformanceChartCard({
     const down = Math.max(0, ...flows.map(([, a]) => -a))
     const top = PAD_TOP
     const bottom = H - PAD_BOTTOM
-    const scale = (bottom - top) / Math.max(1e-9, up + down)
-    const zeroY = top + up * scale
+    // Round ticks from the largest withdrawal to the largest deposit.
+    const axis = niceTicks(-down, up, 4)
+    const scale = (bottom - top) / Math.max(1e-9, axis.max - axis.min)
+    const zeroY = top + axis.max * scale
     const yOf = (v: number) => zeroY - v * scale
     const slot = W / flows.length
     const barW = Math.max(2, Math.min(28, slot * 0.6))
@@ -373,6 +451,8 @@ export default function PerformanceChartCard({
         }
       }),
       zeroY,
+      ticks: axis.ticks.map((v): Tick => ({ v, y: yOf(v) })),
+      step: axis.step,
       marks: totals.map((t, i) => ({
         xFrac: (i * slot + slot / 2) / W,
         yFrac: yOf(t.amount) / H,
@@ -574,50 +654,50 @@ export default function PerformanceChartCard({
       data-aos="fade-up"
       data-aos-delay="250"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5 mb-3">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-            <LineChart size={16} />
-          </span>
-          <div>
-            <div className="font-display text-[15px] font-extrabold">
-              Performance Analytics
-            </div>
-            <div className="text-[12px] text-muted mt-px">
-              Profit and loss tracking · {label} · {period}
-            </div>
-          </div>
-        </div>
-        {tab !== 'range' && (
-        <div className="relative flex-none">
-          <button
-            type="button"
-            className="w-8 h-8 rounded-[9px] border border-border bg-surface text-muted flex items-center justify-center cursor-pointer hover:text-text"
-            aria-label="Time period filter"
-            onClick={() => setMenuOpen((o) => !o)}
-          >
-            <MoreVertical size={15} />
-          </button>
-          {menuOpen && (
-            <div className="absolute right-0 top-[calc(100%+6px)] w-[140px] bg-surface border border-border rounded-row p-[5px] z-30 shadow-[0_12px_32px_rgba(0,0,0,0.25)] flex flex-col gap-0.5">
-              {PERIODS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`text-left border-none bg-transparent text-[12.5px] py-2 px-2.5 rounded-btn cursor-pointer font-body ${period === p ? 'bg-accent-soft text-accent font-bold' : 'text-muted font-semibold hover:bg-surface2 hover:text-text'}`}
-                  onClick={() => {
-                    setPeriod(p)
-                    setMenuOpen(false)
-                  }}
+      <CardHeader
+        icon={LineChart}
+        title="Performance Analytics"
+        subtitle={`Profit and loss tracking · ${label} · ${period}`}
+        nowrap
+        actions={
+          tab !== 'range' && (
+            <div ref={menuRef} className="relative flex-none">
+              <button
+                type="button"
+                className="w-9 h-9 rounded-[9px] border border-border bg-surface text-muted flex items-center justify-center cursor-pointer hover:text-text"
+                aria-label="Time period filter"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMenuOpen((o) => !o)}
+              >
+                <MoreVertical size={15} />
+              </button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+6px)] w-[140px] bg-surface border border-border rounded-row p-[5px] z-30 shadow-[0_12px_32px_rgba(0,0,0,0.25)] flex flex-col gap-0.5"
                 >
-                  {p}
-                </button>
-              ))}
+                  {PERIODS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={period === p}
+                      className={`text-left border-none bg-transparent text-[12.5px] py-2.5 px-2.5 rounded-btn cursor-pointer font-body ${period === p ? 'bg-accent-soft text-accent font-bold' : 'text-muted font-semibold hover:bg-surface2 hover:text-text'}`}
+                      onClick={() => {
+                        setPeriod(p)
+                        setMenuOpen(false)
+                      }}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       <div className="mb-stack flex flex-wrap items-center justify-between gap-2.5">
       {/* Four tabs do not fit a phone in one row (Date Range was clipped off
@@ -702,9 +782,11 @@ export default function PerformanceChartCard({
 
       {tab === 'cumulative' && (
         <div className="animate-[fadeup_0.35s_ease-out]">
+          <div className="flex gap-2">
+          <ValueAxis ticks={view.cumulative.ticks} step={view.cumulative.step} />
           <div
             ref={plotRef}
-            className="relative touch-pan-y"
+            className="relative touch-pan-y flex-1 min-w-0"
             onPointerMove={trackPointer}
             onPointerLeave={() => setHoverIdx(null)}
           >
@@ -719,11 +801,7 @@ export default function PerformanceChartCard({
                 <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <g stroke="var(--hair)" strokeWidth="1">
-              <line x1="0" y1="60" x2={W} y2="60" />
-              <line x1="0" y1="120" x2={W} y2="120" />
-              <line x1="0" y1="180" x2={W} y2="180" />
-            </g>
+            <TickLines ticks={view.cumulative.ticks} />
             <path d={view.cumulative.area} fill="url(#pchartFill)" />
             <path
               d={view.cumulative.line}
@@ -733,38 +811,39 @@ export default function PerformanceChartCard({
               strokeLinejoin="round"
               strokeLinecap="round"
             />
-            {view.cumulative.baselineY !== null && (
-              <line
-                x1="0"
-                y1={view.cumulative.baselineY}
-                x2={W}
-                y2={view.cumulative.baselineY}
-                stroke="var(--muted)"
-                strokeWidth="1.2"
-                strokeDasharray="5 4"
-              />
-            )}
+            <line
+              x1="0"
+              y1={view.cumulative.baselineY}
+              x2={W}
+              y2={view.cumulative.baselineY}
+              stroke="var(--muted)"
+              strokeWidth="1.2"
+              strokeDasharray="5 4"
+            />
           </svg>
           {readout}
           </div>
-          <div className="font-mono text-[10px] text-faint tracking-[0.4px] mt-1.5">
-            {view.firstKey
-              ? `Profit since ${fmtMediumDate(view.firstKey.length === 7 ? `${view.firstKey}-01` : view.firstKey)} · dashed line = $0`
-              : 'No closed trades in this view'}
           </div>
-          <div className="font-mono flex text-[10.5px] text-faint mt-1.5 [&>span]:flex-1 [&>span]:text-center">
+          <div className={X_LABELS}>
             {view.cumLabels.map((m, i) => (
               <span key={`${m}-${i}`}>{m}</span>
             ))}
+          </div>
+          <div className="font-mono text-[11.5px] text-faint tracking-[0.4px] mt-2">
+            {view.firstKey
+              ? `Profit since ${fmtMediumDate(view.firstKey.length === 7 ? `${view.firstKey}-01` : view.firstKey)} · dashed line = $0`
+              : 'No closed trades in this view'}
           </div>
         </div>
       )}
 
       {tab === 'daily' && (
         <div className="animate-[fadeup_0.35s_ease-out]">
+          <div className="flex gap-2">
+          <ValueAxis ticks={view.dailyTicks} step={view.dailyStep} />
           <div
             ref={plotRef}
-            className="relative touch-pan-y"
+            className="relative touch-pan-y flex-1 min-w-0"
             onPointerMove={trackPointer}
             onPointerLeave={() => setHoverIdx(null)}
           >
@@ -773,11 +852,7 @@ export default function PerformanceChartCard({
             preserveAspectRatio="none"
             className="w-full h-[240px] block max-[640px]:h-[200px]"
           >
-            <g stroke="var(--hair)" strokeWidth="1">
-              <line x1="0" y1="60" x2={W} y2="60" />
-              <line x1="0" y1="120" x2={W} y2="120" />
-              <line x1="0" y1="180" x2={W} y2="180" />
-            </g>
+            <TickLines ticks={view.dailyTicks} />
             {view.bars.map((b, i) => (
               <rect
                 key={i}
@@ -802,7 +877,13 @@ export default function PerformanceChartCard({
           </svg>
           {readout}
           </div>
-          <div className="flex gap-stack mt-2 text-[11px] font-semibold text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5">
+          </div>
+          <div className={X_LABELS}>
+            {view.labels.map((m, i) => (
+              <span key={`${m}-${i}`}>{m}</span>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-x-stack gap-y-1 mt-2 text-[11.5px] font-semibold text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5">
             <span>
               <i className="w-2 h-2 rounded-full inline-block bg-green" /> Winning
               day
@@ -813,16 +894,11 @@ export default function PerformanceChartCard({
             {/* The bars stop at the last PERIOD_LIMIT buckets — say so, or a
                 30-day chart reads as the whole history (2026-12-05). */}
             {view.hidden > 0 && (
-              <span className="ml-auto font-mono text-[10.5px] text-faint">
+              <span className="ml-auto font-mono text-[11.5px] text-faint">
                 Last {view.total - view.hidden} of {view.total}{' '}
                 {period === 'Weekly' ? 'weeks' : 'days'} · ⋮ All Time shows every day
               </span>
             )}
-          </div>
-          <div className="font-mono flex text-[10.5px] text-faint mt-1.5 [&>span]:flex-1 [&>span]:text-center">
-            {view.labels.map((m, i) => (
-              <span key={`${m}-${i}`}>{m}</span>
-            ))}
           </div>
         </div>
       )}
@@ -837,9 +913,11 @@ export default function PerformanceChartCard({
             </p>
           ) : (
             <>
+              <div className="flex gap-2">
+              <ValueAxis ticks={capital.ticks} step={capital.step} />
               <div
                 ref={plotRef}
-                className="relative touch-pan-y"
+                className="relative touch-pan-y flex-1 min-w-0"
                 onPointerMove={trackPointer}
                 onPointerLeave={() => setHoverIdx(null)}
               >
@@ -848,11 +926,7 @@ export default function PerformanceChartCard({
                   preserveAspectRatio="none"
                   className="w-full h-[240px] block max-[640px]:h-[200px]"
                 >
-                  <g stroke="var(--hair)" strokeWidth="1">
-                    <line x1="0" y1="60" x2={W} y2="60" />
-                    <line x1="0" y1="120" x2={W} y2="120" />
-                    <line x1="0" y1="180" x2={W} y2="180" />
-                  </g>
+                  <TickLines ticks={capital.ticks} />
                   {capital.bars.map((b, i) => (
                     <rect
                       key={i}
@@ -876,7 +950,13 @@ export default function PerformanceChartCard({
                 </svg>
                 {readout}
               </div>
-              <div className="flex gap-stack mt-2 text-[11px] font-semibold text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 flex-wrap">
+              </div>
+              <div className={X_LABELS}>
+                {capital.labels.map((m, i) => (
+                  <span key={`${m}-${i}`}>{m}</span>
+                ))}
+              </div>
+              <div className="flex gap-stack mt-2 text-[11.5px] font-semibold text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 flex-wrap">
                 <span>
                   <i className="w-2 h-2 rounded-full inline-block bg-green" /> Deposit ·{' '}
                   {fmtMoney(capital.deposits)}
@@ -888,11 +968,6 @@ export default function PerformanceChartCard({
                 <span className="ml-auto font-mono text-text">
                   Net {fmtSignedMoney(capital.net)}
                 </span>
-              </div>
-              <div className="font-mono flex text-[10.5px] text-faint mt-1.5 [&>span]:flex-1 [&>span]:text-center">
-                {capital.labels.map((m, i) => (
-                  <span key={`${m}-${i}`}>{m}</span>
-                ))}
               </div>
             </>
           )}
@@ -990,8 +1065,8 @@ export default function PerformanceChartCard({
             <div
               className={`relative overflow-hidden rounded-rail py-4 px-[18px] border animate-[fadeup_0.4s_ease-out_0.08s_both] ${
                 realizedLead < 0
-                  ? 'border-[rgba(240,80,80,0.3)] bg-[rgba(240,80,80,0.06)]'
-                  : 'border-[rgba(47,214,122,0.3)] bg-[rgba(47,214,122,0.06)]'
+                  ? 'border-[color-mix(in_srgb,var(--red)_30%,transparent)] bg-[color-mix(in_srgb,var(--red)_6%,transparent)]'
+                  : 'border-[color-mix(in_srgb,var(--green)_30%,transparent)] bg-[color-mix(in_srgb,var(--green)_6%,transparent)]'
               }`}
             >
               <Sheen key={sheenKey} delay={120} />

@@ -253,8 +253,10 @@ export default function AnalyticsView({
   const totalReturnPctNet = totalReturn?.added ?? null
   // Win / loss figures and risk ratios on the basis in view (an older API
   // sends before fees only).
-  const quality = data ? (afterFees ? (data.quality_net ?? data.quality) : data.quality) : null
-  const risk = data ? (afterFees ? (data.risk_net ?? data.risk) : data.risk) : null
+  // Read from the payload in hand, so the cards get a value, never a null
+  // they would have to fall back from.
+  const qualityOf = (d: Analytics) => (afterFees ? (d.quality_net ?? d.quality) : d.quality)
+  const riskOf = (d: Analytics) => (afterFees ? (d.risk_net ?? d.risk) : d.risk)
   const invoicesInView =
     invoices === undefined
       ? undefined
@@ -333,140 +335,152 @@ export default function AnalyticsView({
               )}
             </Dimmable>
           )}
-          <Dimmable dim={noTrades}>
-            {cap(
-              'Key Metrics',
-              <AnalyticsKpis
-                totalReturnPct={totalReturnPct}
-                totalReturnAbs={data.total_realized}
-                totalReturnAbsNet={data.total_realized_net}
-                filtered={data.filters.filtered}
-                avgDailyPnl={data.avg_daily_pnl}
-                avgDailyPnlNet={data.avg_daily_pnl_net}
-                tradingDays={data.trading_days}
-                bestDay={extremes ? extremes.best : data.best_day}
-                worstDay={extremes ? extremes.worst : data.worst_day}
-                fees={data.fees}
-                afterFees={afterFees}
-                totalReturnPctNet={totalReturnPctNet}
-              />,
-            )}
-          </Dimmable>
-
-          <div className="grid grid-cols-[1.25fr_1fr] gap-stack items-stretch max-[1100px]:grid-cols-1">
-            {/* Its Deposits & Withdrawals tab has something to show even
-                without a trade, so it dims only when both are empty. */}
-            <Dimmable dim={noTrades && noFlows}>
-              {cap(
-                'Performance Analytics',
-                <PerformanceChartCard
-                  dailyPnl={data.daily_pnl}
-                  dailyPnlNet={data.daily_pnl_net}
-                  dailyCapital={data.daily_capital}
-                  dailyFlows={data.daily_flows}
-                  dailyBalance={data.daily_balance}
-                  dailyUnrecordedFees={data.daily_unrecorded_fees}
-                  initialDeposit={data.initial_deposit}
-                  dailyReturns={data.daily_returns}
-                  dailyPctFiltered={data.daily_pct_filtered}
-                  filtered={data.filters.filtered}
-                  refreshing={refreshing}
-                  baseline={data.baseline}
-                  currentCapital={data.current_capital}
-                  feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
-                  from={filters.from}
-                  to={filters.to}
-                  onRangeChange={setDates}
-                />,
+          {/* Two columns (2026-12-09, layout C): the charts on the left, the
+              figures on the right. Under 1100px the columns dissolve
+              (`contents`) and every card takes its place in one column by
+              `order`: the figures first, then the chart, the ratios, coins,
+              weekdays, months, open positions, money in and out, strategies. */}
+          <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] items-start gap-stack max-[1100px]:flex max-[1100px]:flex-col">
+            <div className="flex min-w-0 flex-col gap-stack max-[1100px]:contents">
+              {/* Its Deposits & Withdrawals tab has something to show even
+                  without a trade, so it dims only when both are empty. */}
+              <Dimmable dim={noTrades && noFlows} className="max-[1100px]:order-2">
+                {cap(
+                  'Performance Analytics',
+                  <PerformanceChartCard
+                    dailyPnl={data.daily_pnl}
+                    dailyPnlNet={data.daily_pnl_net}
+                    dailyCapital={data.daily_capital}
+                    dailyFlows={data.daily_flows}
+                    dailyBalance={data.daily_balance}
+                    dailyUnrecordedFees={data.daily_unrecorded_fees}
+                    initialDeposit={data.initial_deposit}
+                    dailyReturns={data.daily_returns}
+                    dailyPctFiltered={data.daily_pct_filtered}
+                    filtered={data.filters.filtered}
+                    refreshing={refreshing}
+                    baseline={data.baseline}
+                    currentCapital={data.current_capital}
+                    feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
+                    from={filters.from}
+                    to={filters.to}
+                    onRangeChange={setDates}
+                  />,
+                )}
+              </Dimmable>
+              <Dimmable dim={noTrades} className="max-[1100px]:order-5">
+                {cap(
+                  'Performance by Day of Week',
+                  <DayOfWeekCard dayOfWeek={data.day_of_week} afterFees={afterFees} />,
+                )}
+              </Dimmable>
+              <Dimmable dim={noTrades} className="max-[1100px]:order-6">
+                {cap(
+                  'Monthly Performance Breakdown',
+                  <MonthlyBreakdownCard
+                    monthly={data.monthly}
+                    afterFees={afterFees}
+                    showTable={adminView}
+                    invoices={invoicesInView}
+                    onOpenInvoice={onOpenInvoice}
+                  />,
+                )}
+              </Dimmable>
+              <Dimmable dim={noAccountsInScope && noFlows} className="max-[1100px]:order-8">
+                {cap(
+                  'Capital Flow Summary',
+                  <CapitalFlowCard
+                    flows={data.flows}
+                    currentCapital={data.current_capital}
+                    initialDeposit={data.initial_deposit}
+                  />,
+                )}
+              </Dimmable>
+              {/* Self-fetches the user's trades, then narrows them to the same
+                  view as every card. */}
+              {showStrategyCard && (
+                <div className="min-w-0 max-[1100px]:order-9">
+                  <StrategyAnalysisCard scope={scope} />
+                </div>
               )}
-            </Dimmable>
-            <Dimmable dim={noTrades}>
-              {cap(
-                'Position Distribution by Asset',
-                <PositionDistributionCard bySymbol={data.by_symbol} afterFees={afterFees} />,
-              )}
-            </Dimmable>
-          </div>
-
-          <Dimmable dim={noTrades} className="gap-stack">
-            {cap(
-              'Portfolio Performance Metrics',
-              <PortfolioMetricsCard
-                quality={quality ?? data.quality}
-                risk={risk ?? data.risk}
-                totalReturnAbs={data.total_realized}
-                totalReturnAbsNet={data.total_realized_net}
-                totalReturnPct={totalReturnPct}
-                totalReturnPctNet={totalReturnPctNet}
-                feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
-                afterFees={afterFees}
-              />,
-            )}
-            {cap('Trade Quality Metrics', <TradeQualityCard quality={quality ?? data.quality} />)}
-            {cap(
-              'Risk-Adjusted Performance',
-              <RiskMetricsCard
-                risk={risk ?? data.risk}
-                realizedPnl={afterFees ? data.total_realized_net : data.total_realized}
-              />,
-            )}
-          </Dimmable>
-          {/* Open positions, not closed trades — dims only with no account. */}
-          <Dimmable dim={noAccountsInScope}>
-            {cap(
-              'Unrealized P&L by Exchange',
-              <UnrealizedByExchangeCard
-                byExchange={data.by_exchange}
-                totalUnrealized={data.total_unrealized}
-              />,
-            )}
-          </Dimmable>
-          <Dimmable dim={noTrades}>
-            {cap(
-              'Performance by Day of Week',
-              <DayOfWeekCard dayOfWeek={data.day_of_week} afterFees={afterFees} />,
-            )}
-          </Dimmable>
-
-          <div className="grid grid-cols-2 gap-stack items-start max-[1100px]:grid-cols-1">
-            <Dimmable dim={noTrades}>
-              {cap(
-                'Monthly Performance Breakdown',
-                <MonthlyBreakdownCard
-                  monthly={data.monthly}
-                  afterFees={afterFees}
-                  showTable={adminView}
-                  invoices={invoicesInView}
-                  onOpenInvoice={onOpenInvoice}
-                />,
-              )}
-            </Dimmable>
-            <Dimmable dim={noAccountsInScope && noFlows}>
-              {cap(
-                'Capital Flow Summary',
-                <CapitalFlowCard
-                  flows={data.flows}
-                  currentCapital={data.current_capital}
-                  initialDeposit={data.initial_deposit}
-                />,
-              )}
-            </Dimmable>
+            </div>
+            <div className="flex min-w-0 flex-col gap-stack max-[1100px]:contents">
+              <Dimmable dim={noTrades} className="max-[1100px]:order-1">
+                {cap(
+                  'Key Metrics',
+                  <AnalyticsKpis
+                    totalReturnPct={totalReturnPct}
+                    totalReturnAbs={data.total_realized}
+                    totalReturnAbsNet={data.total_realized_net}
+                    filtered={data.filters.filtered}
+                    avgDailyPnl={data.avg_daily_pnl}
+                    avgDailyPnlNet={data.avg_daily_pnl_net}
+                    tradingDays={data.trading_days}
+                    bestDay={extremes ? extremes.best : data.best_day}
+                    worstDay={extremes ? extremes.worst : data.worst_day}
+                    fees={data.fees}
+                    afterFees={afterFees}
+                    totalReturnPctNet={totalReturnPctNet}
+                  />,
+                )}
+              </Dimmable>
+              <Dimmable dim={noTrades} className="max-[1100px]:order-3 gap-stack">
+                {cap(
+                  'Portfolio Performance Metrics',
+                  <PortfolioMetricsCard
+                    quality={qualityOf(data)}
+                    risk={riskOf(data)}
+                    totalReturnAbs={data.total_realized}
+                    totalReturnAbsNet={data.total_realized_net}
+                    totalReturnPct={totalReturnPct}
+                    totalReturnPctNet={totalReturnPctNet}
+                    feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
+                    afterFees={afterFees}
+                  />,
+                )}
+                {cap('Trade Quality Metrics', <TradeQualityCard quality={qualityOf(data)} />)}
+                {cap(
+                  'Risk-Adjusted Performance',
+                  <RiskMetricsCard
+                    risk={riskOf(data)}
+                    realizedPnl={afterFees ? data.total_realized_net : data.total_realized}
+                  />,
+                )}
+              </Dimmable>
+              <Dimmable dim={noTrades} className="max-[1100px]:order-4">
+                {cap(
+                  'Position Distribution by Asset',
+                  <PositionDistributionCard bySymbol={data.by_symbol} afterFees={afterFees} />,
+                )}
+              </Dimmable>
+              {/* Open positions, not closed trades — dims only with no account. */}
+              <Dimmable dim={noAccountsInScope} className="max-[1100px]:order-7">
+                {cap(
+                  'Unrealized P&L by Exchange',
+                  <UnrealizedByExchangeCard
+                    byExchange={data.by_exchange}
+                    totalUnrealized={data.total_unrealized}
+                  />,
+                )}
+              </Dimmable>
+            </div>
           </div>
           {renderTrades?.(scope, data.fees.trades_with_fee + data.fees.trades_without_fee)}
         </div>
       ) : loading ? (
         <AnalyticsSkeleton />
       ) : (
-        <DataState
-          loading={false}
-          error={error}
-          onRetry={reload}
-          label="analytics"
-        />
+        <>
+          <DataState
+            loading={false}
+            error={error}
+            onRetry={reload}
+            label="analytics"
+          />
+          {/* Its own request: still worth showing when the figures failed. */}
+          {showStrategyCard && <StrategyAnalysisCard scope={scope} />}
+        </>
       )}
-      {/* Self-fetches the user's trades, then narrows them to the same view
-          as every card above. */}
-      {showStrategyCard && <StrategyAnalysisCard scope={scope} />}
     </div>
   )
 }

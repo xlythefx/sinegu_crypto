@@ -101,6 +101,7 @@ so a column of numbers lines up and a tweening figure does not jitter.
     fill, accent line, a 16px lucide icon), the title (`title` step), and a
     one-line subtitle (`small`, muted).
   - Actions (a menu, a switch) sit at the header's right.
+  - Built once: `components/analytics/CardHeader.tsx`. Use it, never a copy.
   - The card names its basis in the subtitle: "after fees" or "before fees".
 - **KPI card**: a label (`label` step), the lead figure (`stat`), and one
   sub-line (`caption`). The lead figure is green or red by its sign; the
@@ -109,7 +110,7 @@ so a column of numbers lines up and a tweening figure does not jitter.
   then a label, a `value` figure and an optional caption.
   - When a figure needs explaining it gets an **info button** (ⓘ) that opens
     the explanation on tap as well as on hover. Never `title=`, which a
-    phone cannot open.
+    phone cannot open. Built once: `components/analytics/InfoTip.tsx`.
 - **Segmented control / tabs**: `ui/Tabs.tsx` or `ui/filters/Segmented`.
   - The active item is `bg-surface` and bold.
   - On a phone the control scrolls sideways or becomes a 2×2 grid; it never
@@ -118,7 +119,7 @@ so a column of numbers lines up and a tweening figure does not jitter.
   URL (see `FilterPanel.tsx`).
 - **Modal**: portaled to `<body>`.
   - It opens with focus inside, closes on Escape and on the scrim, and locks
-    the page scroll while open.
+    the page scroll while open (`hooks/useDialogFocus`).
   - Destructive actions go through `ui/ConfirmModal.tsx`.
 - **Notices**: `ui/NoticeStrip.tsx`, or a muted `bg-surface2` box for a
   sentence about the view ("No closed trades in this view…").
@@ -127,9 +128,9 @@ so a column of numbers lines up and a tweening figure does not jitter.
 
 - **Every value chart has a y-axis** with 3–5 round tick values (`$0`,
   `$100`, `$200`). Hover adds detail; it is never the only way to read an
-  amount.
+  amount. Ticks come from `lib/chartTicks.ts` (`niceTicks`, `fmtAxisMoney`).
 - **Charts are drawn at their real pixel width.** Measure the box
-  (ResizeObserver). Never put a fixed-height SVG with a fixed viewBox inside
+  (`hooks/useElementWidth`). Never put a fixed-height SVG with a fixed viewBox inside
   a fluid box: on a phone its text shrinks to unreadable.
   - Labels stay at the `label` step at every width.
   - When they would collide, show fewer: every 2nd month, or the last 6
@@ -138,7 +139,8 @@ so a column of numbers lines up and a tweening figure does not jitter.
   (red) from it.
 - **One basis per chart**, the page's "Profit shown" switch. The other basis
   sits in the hover readout.
-- **Colours for series** come from `lib/chart.ts` (`seriesColor`), never a
+- **Colours for series** come from `lib/chart.ts` (`seriesColor`, or
+  `distinctSeriesColors` when several series share one chart), never a
   new palette.
 - **Axis labels carry `data-axis`**, so the figures check
   (`.claude/skills/screenshots/figures.mjs`) reads them as layout, not

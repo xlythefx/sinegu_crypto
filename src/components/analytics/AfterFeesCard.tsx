@@ -1,5 +1,6 @@
 import { Receipt } from 'lucide-react'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../lib/format'
+import CardHeader from './CardHeader'
 
 interface AfterFeesCardProps {
   /** Closed-trade P&L in the view, before exchange fees (`total_realized`). */
@@ -62,15 +63,7 @@ export default function AfterFeesCard({
 
   return (
     <section className="rounded-card p-card border border-accent-line bg-surface">
-      <div className="flex items-center gap-2.5 mb-3.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-          <Receipt size={16} />
-        </span>
-        <div className="min-w-0">
-          <div className="font-display text-[15px] font-extrabold">Profit after exchange fees</div>
-          <div className="text-[12px] text-muted mt-px">{scope}</div>
-        </div>
-      </div>
+      <CardHeader icon={Receipt} title="Profit after exchange fees" subtitle={scope} />
 
       {/* After fees leads (owner, 2026-11-10: "priority after fees"); the
           two figures it comes from sit beside it, smaller, as the working. */}

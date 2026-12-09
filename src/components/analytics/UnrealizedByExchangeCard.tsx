@@ -2,6 +2,7 @@ import { Building2, TrendingUp } from 'lucide-react'
 import { fmtSignedMoney } from '../../lib/format'
 import type { ExchangeStat } from '../../types/analytics'
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
+import CardHeader from './CardHeader'
 
 interface UnrealizedByExchangeCardProps {
   byExchange: ExchangeStat[]
@@ -38,19 +39,7 @@ export default function UnrealizedByExchangeCard({
       data-aos="fade-up"
       data-aos-delay="150"
     >
-      <div className="flex items-center gap-2.5 mb-3.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-          <TrendingUp size={16} />
-        </span>
-        <div>
-          <div className="font-display text-[15px] font-extrabold">
-            Unrealized P&L by Exchange
-          </div>
-          <div className="text-[12px] text-muted mt-px">
-            Open exposure across all your connected exchanges
-          </div>
-        </div>
-      </div>
+      <CardHeader icon={TrendingUp} title="Unrealized P&L by Exchange" subtitle="Open exposure across all your connected exchanges" />
 
       <div className="flex flex-col">
         {rows.map((row) => (

@@ -110,6 +110,32 @@ export function seriesColor(id: string, index: number): string {
 }
 
 /**
+ * A different colour for every series in one chart (2026-12-09). `seriesColor`
+ * cycles a six-colour palette whose entries repeat the known coins' colours,
+ * so a seventh coin, or an unknown coin beside ETH, shared a colour with
+ * another. Here: a known coin keeps its own colour; the rest take the palette
+ * colours nobody in this chart already has, then evenly spread new hues.
+ */
+export function distinctSeriesColors(ids: string[]): string[] {
+  const used = new Set<string>()
+  const known = ids.map((id) => {
+    const c = SYMBOL_COLORS[coinKey(id)]
+    if (!c || used.has(c)) return null
+    used.add(c)
+    return c
+  })
+  const spare = FALLBACK_PALETTE.filter((c) => !used.has(c))
+  let next = 0
+  let hue = 0
+  return known.map((c) => {
+    if (c) return c
+    if (next < spare.length) return spare[next++]
+    // The golden angle keeps each new hue far from the ones before it.
+    return `hsl(${Math.round((200 + hue++ * 137.508) % 360)} 60% 60%)`
+  })
+}
+
+/**
  * One coin whatever the venue spells it: Binance "LTCUSDT" and MEXC
  * "LTC_USDT" → "LTCUSDT" (letters and digits only).
  */

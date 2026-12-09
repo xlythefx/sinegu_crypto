@@ -5,12 +5,24 @@ import type { Invoice } from '../../lib/billing'
 import type { MonthlyStat } from '../../types/analytics'
 import BarReadout from './BarReadout'
 import { MONTH_LABELS, currentMonthKey, monthFee, twelveMonths } from '../../lib/analyticsFigures'
+import { fmtAxisMoney, niceTicks } from '../../lib/chartTicks'
+import { useElementWidth } from '../../hooks/useElementWidth'
+import CardHeader from './CardHeader'
 
-const W = 600
+// Drawn at the card's real pixel width (2026-12-09), so the labels keep their
+// size on a phone instead of shrinking with a fixed 600-wide viewBox.
 const H = 230
-const TOP = 30
-const BOTTOM = 34
+const TOP = 26
+const BOTTOM = 30
 const PLOT = H - TOP - BOTTOM
+/** Room on the left for the value axis. */
+const AXIS = 46
+/** Below this width the chart opens on the last 6 months (12 bars on a phone
+ *  are too thin to read), with a button for all 12. */
+const NARROW = 520
+/** A bar slot narrower than this drops its value label; the tap readout
+ *  still gives every figure. */
+const LABEL_MIN_SLOT = 40
 
 interface MonthlyBreakdownCardProps {
   monthly: MonthlyStat[]
@@ -38,7 +50,7 @@ interface MonthlyBreakdownCardProps {
 }
 
 const TH =
-  'text-right first:text-left text-[10px] uppercase tracking-[0.07em] text-faint font-bold py-2 px-2.5 border-b border-hair whitespace-nowrap'
+  'text-right first:text-left text-[10.5px] uppercase tracking-[0.07em] text-faint font-bold py-2 px-2.5 border-b border-hair whitespace-nowrap'
 const TD = 'text-right first:text-left py-2.5 px-2.5 border-b border-hair font-mono text-[12.5px] whitespace-nowrap'
 
 /** 'YYYY-MM' -> 'Oct 2026'. */
@@ -54,10 +66,10 @@ function nextMonth(key: string): string {
 }
 
 /** "Monthly Performance Breakdown" — P&L for the 12 months ending on the
- *  newest month in view, with empty months shown as zero bars. Bars are BEFORE
- *  exchange fees on the trader's page and AFTER them on the admin's read;
- *  hovering one reads out all three figures, and the year's fees are
- *  totalled under the chart. */
+ *  newest month in view, with empty months shown as zero bars. Bars follow the
+ *  "Profit shown" switch (after fees by default); hovering or tapping one
+ *  reads out all three figures, and the 12 months' fees are totalled under
+ *  the chart. */
 export default function MonthlyBreakdownCard({
   monthly,
   afterFees = false,
@@ -66,6 +78,8 @@ export default function MonthlyBreakdownCard({
   onOpenInvoice,
 }: MonthlyBreakdownCardProps) {
   const [hover, setHover] = useState<number | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const [plotRef, width] = useElementWidth(600)
 
   // The 12 months ending on the newest month in view (see `twelveMonths`).
   const { keys, months, yearFees } = twelveMonths(monthly, afterFees)
@@ -78,16 +92,18 @@ export default function MonthlyBreakdownCard({
       ? `${months[0].label} – ${months[11].label} ${lastY}`
       : `${months[0].label} ${firstY} – ${months[11].label} ${lastY}`
 
-  const max = Math.max(...months.map((m) => m.shown), 0)
-  const min = Math.min(...months.map((m) => m.shown), 0)
-  const span = max - min || 1
-  const yOf = (v: number) => TOP + ((max - v) / span) * PLOT
-  const zeroY = yOf(0)
-  const slot = W / months.length
+  const narrow = width < NARROW
+  const inView = narrow && !showAll ? months.slice(-6) : months
+  const slot = Math.max(1, (width - AXIS) / inView.length)
   const barW = Math.min(52, slot * 0.6)
 
-  const hovered = hover !== null && months[hover].trades > 0 ? months[hover] : null
-  const hoverX = hover !== null ? (hover * slot + slot / 2) / W : 0
+  // The axis grows to round numbers around the bars in view, 0 always on it.
+  const axis = niceTicks(Math.min(...inView.map((m) => m.shown), 0), Math.max(...inView.map((m) => m.shown), 0), 4)
+  const yOf = (v: number) => TOP + ((axis.max - v) / (axis.max - axis.min)) * PLOT
+  const zeroY = yOf(0)
+
+  const hovered = hover !== null && inView[hover]?.trades > 0 ? inView[hover] : null
+  const hoverX = hover !== null ? (AXIS + hover * slot + slot / 2) / width : 0
 
   return (
     <section
@@ -95,37 +111,40 @@ export default function MonthlyBreakdownCard({
       data-aos="fade-up"
       data-aos-delay="200"
     >
-      <div className="flex items-center gap-2.5 mb-3.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-          <Calendar size={16} />
-        </span>
-        <div>
-          <div className="font-display text-[15px] font-extrabold">
-            Monthly Performance Breakdown
-          </div>
-          <div className="text-[12px] text-muted mt-px">
-            P&L by month, {yearLabel} · {afterFees ? 'after fees' : 'before fees'}
-          </div>
-        </div>
-      </div>
+      <CardHeader icon={Calendar} title="Monthly Performance Breakdown" subtitle={`P&L by month, ${yearLabel} · ${afterFees ? 'after fees' : 'before fees'}`} />
 
-      <div className="relative" onPointerLeave={() => setHover(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[250px] block">
-          <g stroke="var(--hair)" strokeWidth="1">
-            <line x1="0" y1={TOP} x2={W} y2={TOP} />
-            <line x1="0" y1={(TOP + zeroY) / 2} x2={W} y2={(TOP + zeroY) / 2} />
+      <div ref={plotRef} className="relative" onPointerLeave={() => setHover(null)}>
+        <svg viewBox={`0 0 ${width} ${H}`} className="w-full block" style={{ height: H }}>
+          {/* Value axis: layout, not figures (`data-axis`). */}
+          <g data-axis="">
+            {axis.ticks.map((t) => (
+              <g key={t}>
+                {t !== 0 && (
+                  <line x1={AXIS} y1={yOf(t)} x2={width} y2={yOf(t)} stroke="var(--hair)" strokeWidth="1" />
+                )}
+                <text
+                  x={AXIS - 8}
+                  y={yOf(t) + 3.5}
+                  textAnchor="end"
+                  className="font-mono text-[10.5px] fill-muted"
+                >
+                  {fmtAxisMoney(t, axis.step)}
+                </text>
+              </g>
+            ))}
           </g>
           <line
-            x1="0"
+            x1={AXIS}
             y1={zeroY}
-            x2={W}
+            x2={width}
             y2={zeroY}
             stroke="var(--muted)"
             strokeWidth="1"
             strokeDasharray="4 4"
           />
-          {months.map((m, i) => {
-            const x = i * slot + (slot - barW) / 2
+          {inView.map((m, i) => {
+            const cx = AXIS + i * slot + slot / 2
+            const x = cx - barW / 2
             const pos = m.shown >= 0
             const y = pos ? yOf(m.shown) : zeroY
             const h = Math.abs(yOf(m.shown) - zeroY)
@@ -133,10 +152,11 @@ export default function MonthlyBreakdownCard({
               <g
                 key={m.key}
                 onPointerEnter={() => setHover(i)}
+                onClick={() => setHover(i)}
                 className={m.trades > 0 ? 'cursor-help' : undefined}
               >
                 {/* Full-slot hit area so a thin bar is still hoverable. */}
-                <rect x={i * slot} y={0} width={slot} height={H} fill="transparent" />
+                <rect x={AXIS + i * slot} y={0} width={slot} height={H} fill="transparent" />
                 <rect
                   x={x}
                   y={y}
@@ -147,21 +167,21 @@ export default function MonthlyBreakdownCard({
                   opacity={hover === null || hover === i ? 0.85 : 0.35}
                   className="transition-opacity duration-150"
                 />
-                {m.trades > 0 && (
+                {m.trades > 0 && slot >= LABEL_MIN_SLOT && (
                   <text
-                    x={x + barW / 2}
+                    x={cx}
                     y={pos ? y - 8 : y + h + 14}
                     textAnchor="middle"
-                    className={`font-mono text-[11px] font-bold ${pos ? 'fill-green' : 'fill-red'}`}
+                    className={`font-mono font-bold ${slot >= 56 ? 'text-[11.5px]' : 'text-[10.5px]'} ${pos ? 'fill-green' : 'fill-red'}`}
                   >
                     {fmtSignedMoney(m.shown, 0)}
                   </text>
                 )}
                 <text
-                  x={x + barW / 2}
-                  y={H - 10}
+                  x={cx}
+                  y={H - 8}
                   textAnchor="middle"
-                  className="font-mono text-[11px] font-semibold fill-faint tracking-[0.5px]"
+                  className="font-mono text-[11.5px] font-semibold fill-muted tracking-[0.5px]"
                 >
                   {m.label}
                 </text>
@@ -180,11 +200,24 @@ export default function MonthlyBreakdownCard({
         )}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-3 flex-wrap font-mono text-[10.5px] text-faint tracking-[0.4px]">
+      {narrow && (
+        <button
+          type="button"
+          onClick={() => {
+            setShowAll((v) => !v)
+            setHover(null)
+          }}
+          className="mt-1 min-h-[44px] w-full rounded-btn border border-hair bg-surface2 text-[12.5px] font-bold text-muted hover:text-text"
+        >
+          {showAll ? 'Show the last 6 months' : 'Show all 12 months'}
+        </button>
+      )}
+
+      <div className="mt-2 flex items-center justify-between gap-3 flex-wrap font-mono text-[11.5px] text-faint tracking-[0.4px]">
         <span>
           {showTable
             ? 'Every month with trades is listed below'
-            : `Hover a month for the ${afterFees ? 'before-fees' : 'after-fees'} figure`}
+            : `${narrow ? 'Tap' : 'Hover'} a month for the ${afterFees ? 'before-fees' : 'after-fees'} figure`}
         </span>
         <span>
           Exchange fees, {yearLabel} ·{' '}

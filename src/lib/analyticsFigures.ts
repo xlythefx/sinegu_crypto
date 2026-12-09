@@ -9,12 +9,14 @@
  * The return % itself lives in `periodReturn.ts`; this file only calls it.
  * The dates are UTC 'YYYY-MM-DD' keys, like every day key on the page.
  */
+import { coinKey } from './chart'
 import { periodReturn, type PeriodReturn } from './periodReturn'
 import type {
   DailyReturn,
   DayExtreme,
   DayOfWeekStat,
   MonthlyStat,
+  SymbolStat,
   Weekday,
 } from '../types/analytics'
 
@@ -382,4 +384,31 @@ export function twelveMonths(monthly: MonthlyStat[], afterFees: boolean, nowKey:
  *  after fees, to the cent. */
 export function monthFee(pnl: number, pnlNet: number): number {
   return Math.round((pnl - pnlNet) * 100) / 100
+}
+
+// ---------------------------------------------------------------- coins
+
+/**
+ * One row per COIN for the distribution card (2026-12-09). The API groups by
+ * the venue's spelling, so a customer on Binance and MEXC got "LTCUSDT" and
+ * "LTC_USDT" as two rows that both read "LTC/USDT". Rows with the same
+ * `coinKey` are added together, to the cent; the first spelling and position
+ * seen are kept, so the API's order holds wherever nothing merges.
+ */
+export function mergeByCoin(bySymbol: SymbolStat[]): SymbolStat[] {
+  const cents = (n: number) => Math.round(n * 100) / 100
+  const merged = new Map<string, SymbolStat>()
+  for (const s of bySymbol) {
+    const key = coinKey(s.symbol)
+    const seen = merged.get(key)
+    if (!seen) {
+      merged.set(key, { ...s })
+      continue
+    }
+    seen.trades += s.trades
+    seen.realized_pnl = cents(seen.realized_pnl + s.realized_pnl)
+    seen.realized_pnl_net = cents(seen.realized_pnl_net + s.realized_pnl_net)
+    seen.fees = cents(seen.fees + s.fees)
+  }
+  return [...merged.values()]
 }

@@ -16,6 +16,7 @@ import { useFeeBasis } from '../../context/FeeBasisContext'
 import type { ExchangeFilter } from '../../context/ExchangeFilterContext'
 import { basisLabel } from '../../lib/feeBasis'
 import { OPEN_SCOPE, tradeInScope, type TradeScope } from '../../lib/tradeScope'
+import CardHeader from './CardHeader'
 
 const NO_EXCLUDE = new Set<string>()
 
@@ -98,19 +99,7 @@ export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: T
       className="rounded-card p-card border border-border bg-surface"
       data-aos="fade-up"
     >
-      <div className="flex items-center gap-2.5 mb-3.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-          <Layers size={16} />
-        </span>
-        <div>
-          <div className="font-display text-[15px] font-extrabold">
-            Strategy Analysis
-          </div>
-          <div className="text-[12px] text-muted mt-px">
-            How each of your trading strategies is performing · {label}
-          </div>
-        </div>
-      </div>
+      <CardHeader icon={Layers} title="Strategy Analysis" subtitle={`How each of your trading strategies is performing · ${label}`} />
 
       {loading && !data ? (
         <p className="text-[13px] text-muted pt-[18px] px-0.5 pb-1.5 leading-[1.6]">
@@ -150,7 +139,9 @@ export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: T
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-[10px] max-[900px]:grid-cols-1">
+          {/* Sized by the card, not the screen (2026-12-09): in the page's left
+              column two tiles side by side squeezed the name to "VW…". */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,400px),1fr))] gap-[10px]">
             {visible.map((s) => (
               <Link
                 key={s.key}

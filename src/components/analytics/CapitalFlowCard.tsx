@@ -9,6 +9,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react'
+import CardHeader from './CardHeader'
 import MetricTile from './MetricTile'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../lib/format'
 import { capitalGrowth, flowSplit } from '../../lib/analyticsFigures'
@@ -67,29 +68,21 @@ export default function CapitalFlowCard({
       data-aos="fade-up"
       data-aos-delay="150"
     >
-      <div className="flex items-start justify-between gap-3.5 flex-wrap">
-        <div className="flex items-center gap-2.5 mb-3.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-            <Wallet size={16} />
-          </span>
-          <div>
-            <div className="font-display text-[15px] font-extrabold">
-              Capital Flow Summary
-            </div>
-            <div className="text-[12px] text-muted mt-px">
-              Account funding and withdrawal overview
-            </div>
+      <CardHeader
+        icon={Wallet}
+        title="Capital Flow Summary"
+        subtitle="Account funding and withdrawal overview"
+        actions={
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
+              Current Capital
+            </span>
+            <span className="font-mono text-[18px] font-extrabold text-accent tracking-[-0.3px]">
+              {fmtMoney(currentCapital)}
+            </span>
           </div>
-        </div>
-        <div className="flex flex-col items-end gap-0.5">
-          <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
-            Current Capital
-          </span>
-          <span className="font-mono text-[21px] font-extrabold text-accent tracking-[-0.4px]">
-            {fmtMoney(currentCapital)}
-          </span>
-        </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-[10px]">
         <MetricTile
@@ -140,7 +133,7 @@ export default function CapitalFlowCard({
           <span className="text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
             Flow Composition
           </span>
-          <span className="font-mono text-[11px] text-muted">
+          <span className="font-mono text-[11.5px] text-muted">
             {fmtMoney(totalMovement)} total movement
           </span>
         </div>
@@ -148,7 +141,7 @@ export default function CapitalFlowCard({
           <div className="bg-green" style={{ width: `${depPct}%` }} />
           <div className="bg-red" style={{ width: `${wdPct}%` }} />
         </div>
-        <div className="flex items-center justify-between text-[11px] font-semibold text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5">
+        <div className="flex items-center justify-between text-[11.5px] font-semibold text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5">
           <span>
             <i className="w-2 h-2 rounded-full inline-block bg-green" /> Deposits{' '}
             {depPct.toFixed(1)}%
@@ -167,7 +160,7 @@ export default function CapitalFlowCard({
             <span>Deposits &amp; Withdrawals</span>
           </div>
           {total > 0 && (
-            <span className="font-mono text-[11px] text-muted">
+            <span className="font-mono text-[11.5px] text-muted">
               {total} transfer{total === 1 ? '' : 's'}
             </span>
           )}
@@ -175,7 +168,7 @@ export default function CapitalFlowCard({
         <div className="border border-hair rounded-row overflow-hidden">
           {flows.recent.length === 0 && (
             <div className="flex items-center justify-between gap-3 py-[11px] px-3.5 border-b border-hair last:border-b-0">
-              <span className="text-[11px] text-muted font-semibold">
+              <span className="text-[12.5px] text-muted font-semibold">
                 No transactions yet
               </span>
             </div>
@@ -196,24 +189,24 @@ export default function CapitalFlowCard({
                       coin
                         ? 'text-muted bg-surface2'
                         : isDeposit
-                          ? 'text-green bg-[rgba(47,214,122,0.1)]'
-                          : 'text-red bg-[rgba(255,90,90,0.1)]'
+                          ? 'text-green bg-[color-mix(in_srgb,var(--green)_10%,transparent)]'
+                          : 'text-red bg-[color-mix(in_srgb,var(--red)_10%,transparent)]'
                     }`}
                   >
                     {isDeposit ? <ArrowDownCircle size={16} /> : <ArrowUpCircle size={16} />}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-extrabold">
+                    <div className="text-[13.5px] font-extrabold">
                       {isDeposit ? 'Deposit' : 'Withdrawal'}
                     </div>
-                    <div className="text-[11px] text-muted font-semibold">
+                    <div className="text-[11.5px] text-muted font-semibold">
                       {fmtMediumDate(tx.date)}
                       {coin && ` · ${tx.currency ?? 'coin'}, not in the dollar totals`}
                     </div>
                   </div>
                 </div>
                 <span
-                  className={`font-mono text-[13px] font-extrabold whitespace-nowrap ${
+                  className={`font-mono text-[13.5px] font-extrabold whitespace-nowrap ${
                     coin ? 'text-muted' : isDeposit ? 'text-green' : 'text-red'
                   }`}
                 >
@@ -227,7 +220,7 @@ export default function CapitalFlowCard({
           <button
             type="button"
             onClick={() => setShowAll((s) => !s)}
-            className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 h-9 rounded-btn border border-border bg-surface2 text-[12px] font-semibold text-text cursor-pointer transition-colors hover:border-accent-line hover:text-accent"
+            className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-btn border border-border bg-surface2 text-[12.5px] font-semibold text-text cursor-pointer transition-colors hover:border-accent-line hover:text-accent"
           >
             {showAll ? 'Show the latest 5' : `Show all ${flows.recent.length} transfers`}
             <ChevronDown size={14} className={`transition-transform ${showAll ? 'rotate-180' : ''}`} />

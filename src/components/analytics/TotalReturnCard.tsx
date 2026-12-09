@@ -1,5 +1,6 @@
 import { TrendingUp } from 'lucide-react'
 import { fmtSignedMoney, fmtSignedPct } from '../../lib/format'
+import InfoTip from './InfoTip'
 import PnlBreakdown from '../ui/PnlBreakdown'
 
 interface TotalReturnCardProps {
@@ -22,7 +23,8 @@ const CARD =
   'rounded-card p-card border border-accent-line bg-[linear-gradient(160deg,var(--accentSoft),var(--surface))] flex flex-col gap-2 h-full'
 const LABEL =
   'inline-flex items-center gap-[5px] text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase pt-[5px]'
-const VALUE = 'font-mono text-[27px] font-extrabold tracking-[-0.6px]'
+// The page's one 30px hero figure (DESIGN.md, type scale).
+const VALUE = 'font-mono text-[30px] font-extrabold tracking-[-0.6px] leading-tight'
 
 /**
  * The lead KPI card: Total Return — each closed trade's P&L over the balance
@@ -53,14 +55,14 @@ export default function TotalReturnCard({
       <div className="flex items-start justify-between gap-2.5 mb-1">
         <span className={LABEL}>{filtered ? 'Filtered Return' : 'Total Return'}</span>
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
-          <TrendingUp size={16} />
+          <TrendingUp size={16} aria-hidden="true" />
         </span>
       </div>
 
       <div className={`${VALUE} ${(pct ?? abs) < 0 ? 'text-red' : 'text-accent'}`}>
         {pct === null ? '—' : fmtSignedPct(pct, 2)}
       </div>
-      <div className="text-[11.5px] font-semibold text-muted">
+      <div className="text-[12.5px] font-semibold text-muted">
         <PnlBreakdown gross={totalReturnAbs} net={totalReturnAbsNet} feesSince={feesSince}>
           {fmtSignedMoney(abs)}
         </PnlBreakdown>{' '}
@@ -74,12 +76,15 @@ export default function TotalReturnCard({
         />
       </div>
 
-      <span
-        className="text-[10.5px] text-faint font-semibold mt-1.5"
-        title="Each trade's profit over the balance it was sized on, added up per day, and the days added. Taking money out never changes it; in a month with a big deposit or withdrawal it can point the other way from the dollars."
-      >
-        {filtered ? 'Selected trades, daily %' : "Each day's %, added up"}
-      </span>
+      <div className="mt-1 flex items-center gap-2">
+        <span className="text-[11.5px] text-faint font-semibold">
+          {filtered ? 'Selected trades, daily %' : "Each day's %, added up"}
+        </span>
+        <InfoTip
+          label={filtered ? 'Filtered Return' : 'Total Return'}
+          text="Each trade's profit over the balance it was sized on, added up per day, and the days added. Taking money out never changes it; in a month with a big deposit or withdrawal it can point the other way from the dollars."
+        />
+      </div>
     </div>
   )
 }

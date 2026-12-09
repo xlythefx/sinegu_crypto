@@ -14,6 +14,29 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'analytics-two-columns-readable-charts',
+    date: '2026-12-09',
+    kind: 'improved',
+    area: 'Performance Analytics',
+    title: 'Performance Analytics: two columns, charts with values on their axes, explanations you can tap',
+    summary:
+      'The Performance Analytics page has a new layout and easier charts. No figure changed. Before the change we recorded every number on the page in 20 different views (after fees, before fees, a date range, one coin, each chart tab, the Period Return window), for a customer and for the admin view of one user. After the change every one of those numbers was still the same.',
+    howItWorks: [
+      'On a computer the page now has two columns. The charts are on the left: performance, day of the week, monthly, deposits and withdrawals, and the strategies. The figures are on the right: Total Return, the four small tiles, the portfolio, trade quality and risk lists, the coins and the open positions. On a phone everything is one column, in that order of importance, with Total Return first.',
+      'The charts now show amounts on their side. The Cumulative chart reads "$0, $500, $1k…" and the Daily chart "−$50, $0, $50" beside the line, so you no longer have to hover over a point to know its size.',
+      'The day-of-week and monthly charts now draw at the real width of the screen. On a phone the monthly chart shows the last 6 months, with a "Show all 12 months" button, where before 12 small bars squeezed together and their labels overlapped.',
+      'Each metric with an ⓘ (Sharpe Ratio, Max Drawdown, Recovery Factor…) explains itself when you tap it, on a phone too. Before, the explanation only appeared when a mouse rested on it.',
+      'Fixes found on the way: the ⋮ period menu on the performance chart now closes when you click elsewhere or press Escape. A coin stored under two spellings (LTCUSDT and LTC_USDT) is now one line in "Position Distribution by Asset", and every coin keeps its own colour even beyond six coins. The Period Return and transfers windows now keep the page behind them still and put the keyboard inside the window. The Master Account tab no longer says its figures are "before fees" when they are after fees.',
+    ],
+    technical: [
+      'Presentation only: no API, service, type shape, URL param, hook dependency or calculation changed. Proof: `.claude/skills/screenshots/figures.mjs --compare` on /dashboard/analytics (user) and /admin/users/u-daniel?tab=analytics (admin), 20 states each, empty diff. Axis tick labels carry `data-axis` and are excluded from that check.',
+      'AnalyticsView + AnalyticsSkeleton: grid `minmax(0,1.75fr) | minmax(320px,1fr)`, columns become `display: contents` below 1100px and order the cards with `order-N`. Capturable / Dimmable / in-place updates unchanged.',
+      'New: lib/chartTicks.ts (niceTicks, symmetricTicks, fmtAxisMoney, tested), hooks/useElementWidth, hooks/useDialogFocus (scroll lock + focus in/out), components/analytics/CardHeader + InfoTip (portal, tap/hover/focus-visible, aria-describedby). MetricTile gains `layout="row"` and InfoTip instead of `title=`; it is also used by admin cards, which get the same tap tips and the DESIGN.md type sizes.',
+      'lib/analyticsFigures.mergeByCoin (coinKey, cents) and lib/chart.distinctSeriesColors for PositionDistributionCard. PerformanceChartCard ⋮ menu: outside mousedown + Escape, role=menu/menuitemradio. Stale "before fees" / "compounded" comments corrected in types/analytics.ts, BarReadout, MonthlyBreakdownCard, PeriodReturnModal.',
+    ],
+    links: [{ label: 'Performance Analytics', href: '/dashboard/analytics' }],
+  },
+  {
     id: 'grok-knows-the-sub-master',
     date: '2026-12-08',
     kind: 'improved',

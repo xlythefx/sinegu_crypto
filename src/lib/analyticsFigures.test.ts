@@ -6,6 +6,7 @@ import {
   dayEntries,
   firstActiveDay,
   flowSplit,
+  mergeByCoin,
   monthFee,
   netExtremes,
   rangeFigures,
@@ -15,7 +16,7 @@ import {
   weekdayFigures,
   type RangeInput,
 } from './analyticsFigures'
-import type { DailyReturn, DayOfWeekStat, MonthlyStat, Weekday } from '../types/analytics'
+import type { DailyReturn, DayOfWeekStat, MonthlyStat, SymbolStat, Weekday } from '../types/analytics'
 
 // Every expected figure below is worked out by hand from the rules, never
 // copied from the code under test.
@@ -256,5 +257,25 @@ describe('small cards', () => {
   it("a month's exchange fees to the cent", () => {
     expect(monthFee(30, 27.987)).toBe(2.01)
     expect(monthFee(10, 10)).toBe(0)
+  })
+
+  it('one row per coin, whatever the venue spells it', () => {
+    const row = (symbol: string, trades: number, gross: number, net: number, fees: number): SymbolStat => ({
+      symbol, trades, realized_pnl: gross, realized_pnl_net: net, fees,
+    })
+    const merged = mergeByCoin([
+      row('LTCUSDT', 10, 100.1, 90.05, 10.05),
+      row('RENDERUSDT', 3, -5, -6, 1),
+      row('LTC_USDT', 2, 0.2, 0.1, 0.1),
+    ])
+    // 100.1 + 0.2 = 100.3 to the cent (not 100.29999999999998).
+    expect(merged).toEqual([
+      row('LTCUSDT', 12, 100.3, 90.15, 10.15),
+      row('RENDERUSDT', 3, -5, -6, 1),
+    ])
+    // Nothing to merge: the same rows, in the same order, not the same objects.
+    const plain = [row('A', 1, 1, 1, 0)]
+    expect(mergeByCoin(plain)).toEqual(plain)
+    expect(mergeByCoin(plain)[0]).not.toBe(plain[0])
   })
 })
