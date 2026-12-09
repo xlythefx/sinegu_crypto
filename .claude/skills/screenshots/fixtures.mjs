@@ -1410,6 +1410,92 @@ const OPEN_POSITIONS_BODY = {
   refresh: { last_at: new Date(Date.now() - 300e3).toISOString(), cooldown_seconds: 30, retry_after: 0 },
 }
 
+// Admin → Overview → Platform, Money and System tabs, and the Bot Engine
+// page. Invented figures, sized like the rest of this file's sample book.
+const msAgo = (ms) => new Date(Date.now() - ms).toISOString()
+const MIN = 60000
+const HOUR = 3600000
+const DAY = 86400000
+
+const UNDER_MANAGEMENT = {
+  customers: 33911.0, customer_accounts: 8, master: 12456.2, deposits_30d: 6000, withdrawals_30d: 1200,
+}
+
+function platformInsights(user, path, query) {
+  const scope = query.get('scope') || 'all'
+  const win = (net, fees, trades) => ({ net, gross: r2(net + fees), fees, trades })
+  return {
+    success: true, scope,
+    under_management: {
+      ...UNDER_MANAGEMENT, balance: 46367.2, unrealized: 84.3, equity: 46451.5,
+      by_exchange: [
+        { exchange: 'binance', accounts: 7, balance: 45157.2 },
+        { exchange: 'mexc', accounts: 1, balance: 1210 },
+      ],
+    },
+    pnl: {
+      today: win(41.2, 3.1, 4), d7: win(212.4, 18.6, 22), month: win(318.9, 27.4, 31), all: win(4120.6, 402.3, 640),
+    },
+    win_rate: 61.4, accounts_live: 9, owners: 7, traders_today: 5,
+  }
+}
+
+const MONEY_BODY = {
+  success: true,
+  monthly: [
+    { month: '2026-07', invoiced: 96.4, collected: 96.4, outstanding: 0, count: 4 },
+    { month: '2026-08', invoiced: 182.1, collected: 182.1, outstanding: 0, count: 5 },
+    { month: '2026-09', invoiced: 141.7, collected: 130.2, outstanding: 11.5, count: 6 },
+    { month: '2026-10', invoiced: 58.3, collected: 27.54, outstanding: 30.76, count: 6 },
+    { month: '2026-11', invoiced: 74.9, collected: 0, outstanding: 74.9, count: 6 },
+  ],
+  totals: { invoiced: 553.4, collected: 436.24, outstanding: 117.16 },
+  avg_days_to_pay: 2.4,
+  on_time_share: 88,
+  overdue: [
+    { id: 31, uni_id: 'u-emma', name: 'Emma Duarte', exchange: 'binance', month: '2026-10', amount: 11.5, due_date: '2026-11-04', days_late: 35 },
+  ],
+  under_management: UNDER_MANAGEMENT,
+  transfers: { unmatched: 1, ignored: 2, settled: 14 },
+  forecast: {
+    month: new Date().toISOString().slice(0, 7), as_of: msAgo(10 * MIN), total: 63.78, realized_pnl: 318.9, billable_accounts: 3,
+    accounts: [
+      { uni_id: 'u-daniel', name: 'Daniel Moreau', account: 'Main', exchange: 'binance', realized_pnl: 120.4, rate: 20, hwm: 3200, equity: 3348.83, fee: 24.08, status: 'billable' },
+      { uni_id: 'u-noah', name: 'Noah Klein', account: 'Main', exchange: 'binance', realized_pnl: 110.2, rate: 20, hwm: 5300, equity: 5410.1, fee: 22.04, status: 'billable' },
+      { uni_id: 'u-sofia', name: 'Sofia Ramos', account: 'Main', exchange: 'binance', realized_pnl: 88.3, rate: 20, hwm: 1960, equity: 2050.2, fee: 17.66, status: 'billable' },
+      { uni_id: 'u-liam', name: 'Liam Becker', account: 'Main', exchange: 'binance', realized_pnl: 6.1, rate: 20, hwm: 1100, equity: 1030.8, fee: 0, status: 'below_hwm' },
+      { uni_id: 'u-emma', name: 'Emma Duarte', account: 'Main', exchange: 'binance', realized_pnl: -6.1, rate: 20, hwm: 1000, equity: 990.5, fee: 0, status: 'no_profit' },
+    ],
+    not_supported: [{ exchange: 'mexc', accounts: 1 }],
+  },
+}
+
+const SYSTEM_BODY = {
+  success: true,
+  venues: [
+    { exchange: 'binance', last_signal_at: msAgo(14 * MIN), last_close_synced_at: msAgo(2 * MIN), last_key_check_at: msAgo(4 * MIN), signals_today: 6, failed_today: 0, keys_blocked_today: 1, errors_today: [] },
+    { exchange: 'mexc', last_signal_at: msAgo(3 * HOUR), last_close_synced_at: msAgo(3 * MIN), last_key_check_at: msAgo(5 * MIN), signals_today: 2, failed_today: 1, keys_blocked_today: 0, errors_today: [{ message: 'Order refused: size below the minimum', count: 1 }] },
+    { exchange: 'bybit', last_signal_at: msAgo(2 * DAY), last_close_synced_at: msAgo(4 * MIN), last_key_check_at: msAgo(6 * MIN), signals_today: 0, failed_today: 0, keys_blocked_today: 0, errors_today: [] },
+  ],
+  payment_watcher: [
+    { name: 'mainnet', label: 'USDT (TRON)', configured: true, last_scan_at: msAgo(40000), scan_stale: false },
+  ],
+}
+
+const ENGINE_STATUS = {
+  success: true,
+  engine: {
+    service: 'sinegualerts-engine', available: true, state: 'active', active_since: 'Sat 2026-12-06 02:38:08 UTC', message: null,
+    health: {
+      accounts_cache_age: 41, assets_cache_age: 38,
+      exchanges: { binance: { accounts_cache_age: 41, assets_cache_age: 38 }, mexc: { accounts_cache_age: 52, assets_cache_age: 49 }, bybit: { accounts_cache_age: 60, assets_cache_age: 57 } },
+      metrics: { received: 48, rejected: 1, jobs_dispatched: 47, jobs_done: 47, accounts_traded: 212, accounts_failed: 2, accounts_skipped: 31 },
+      pollers: ['balances', 'positions', 'past_positions', 'transfers'],
+      rate_limited_until: null,
+    },
+  },
+}
+
 const GET = {
   '/admin/open-positions': OPEN_POSITIONS_BODY,
   '/public/track-record': () => SAMPLE_TRACK_RECORD,
@@ -1471,6 +1557,17 @@ const GET = {
   },
   '/admin/visitors/summary': visitorSummary,
   '/admin/insights/customers': customerInsights,
+  '/admin/insights/platform/daily-pnl': () => ({ success: true, days: PROFILE.dailyPnl }),
+  '/admin/insights/platform': platformInsights,
+  '/admin/insights/money': MONEY_BODY,
+  '/admin/insights/system': SYSTEM_BODY,
+  '/admin/engine/status': ENGINE_STATUS,
+  '/admin/engine/logs': { success: true, available: true, lines: [
+    'Dec 09 07:15:02 engine: signal BUY LTCUSDT received (binance, main feed)',
+    'Dec 09 07:15:02 engine: 6 accounts filled, 1 skipped (stack full)',
+    'Dec 09 07:16:10 engine: past-positions poll done (7 accounts)',
+  ] },
+  '/admin/engine/key-issues': { success: true, grace_days: 3, server_ip: '203.0.113.10', accounts: [] },
   '/admin/visitors/log': VISITOR_LOG_BODY,
   // A customer from before Telegram + WhatsApp were required (2026-11-16):
   // the dashboard reminder shows, the connect page is locked.
