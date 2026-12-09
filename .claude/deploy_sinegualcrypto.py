@@ -1726,9 +1726,14 @@ def _unit_hardening(writable: tuple[str, ...]) -> str:
     )
 
 
+# After= the database and the API's PHP + nginx (ordering only, never Wants=):
+# the engine loads its accounts from the API at start-up. On the 2026-12-09
+# reboot it started a second before MySQL, the API answered 500 and the engine
+# ran with 0 accounts for ~12 s; a signal then would have traded nobody.
+# mysql and php-fpm are Type=notify, so "started" means ready for connections.
 ENGINE_SYSTEMD_UNIT = f"""[Unit]
 Description=Pixel Alpha BINANCE_ABCD trading engine (waitress :5010)
-After=network-online.target
+After=network-online.target mysql.service php8.3-fpm.service nginx.service
 Wants=network-online.target
 
 [Service]
