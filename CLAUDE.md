@@ -2183,6 +2183,18 @@ old vendored snapshot either, which remains recoverable at commit `2e6e884`).
     `/v5/asset/*`: deposit records are movements into the Bybit ACCOUNT, so a
     customer whose funds sit in the Funding wallet would pass the deposit gate
     and trade against a zero balance.
+  - **Bybit's linear `orderId` is a UUID, not a number (found 2026-12-09).**
+    The tables were built for numeric ids (`order_id` bigint everywhere,
+    validated `integer`, `FeeAttribution` keys on it), so until then the
+    history poller dropped EVERY close, every fill receipt was stored with
+    `order_id` NULL (unusable to the fee replay) and the bot's own exits were
+    written as order 0, where each later exit on the coin landed on the first.
+    `bybit_api.order_number()` is the ONE conversion: a numeric id passes
+    through, anything else becomes the first 60 bits of its SHA-256 (stable,
+    positive, never 0). The exit row (`BybitAdapter._success`), closed-pnl rows
+    and execution receipts all use it, so they still join; the adapter keeps
+    number → UUID to ask Bybit for an order's fills. No schema change. Never
+    read a Bybit order id with `int()` again.
   - **`exchange_fee_receipts.ref` became a string for Bybit.** Its `execId` is
     a UUID and is the only per-execution id it publishes (`orderId` cannot
     serve — one order yields several executions, and the unique key is what
@@ -3240,6 +3252,14 @@ admin-only (Admin → Trading Positions has a Fee column).
   further back, the cursor is clamped). The fee mark holds whenever any
   userTrades read for the account failed — a receipt skipped once is skipped
   forever. Closes payload and endpoint are byte-identical to before.
+  **MEXC and Bybit do not re-send what was accepted (2026-12-09).** Their
+  builders keep every charge newer than the fee mark minus the 5-min overlap,
+  so on a quiet account the last receipt was POSTed every tick forever.
+  `fee_receipts.unsent` / `remember` keep `out/last_{mexc,bybit}_fees_sent.json`
+  (refs accepted inside the overlap, saved only with a successful POST, like
+  the marks), and a coin with a new close in the tick re-sends its receipts,
+  because a fees POST naming the pair is what rebases the close. Binance never
+  had the repeat (it reads only symbols with a COMMISSION newer than the mark).
 - **Attribution is a replay, in Laravel, pure** (`FeeAttribution`, keyed on
   `(symbol, position_side)` — the engine runs HEDGE mode, `BOTH` is a
   fallback by net sign). Entry fills pile into the open bucket, funding

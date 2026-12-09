@@ -172,6 +172,40 @@ def _int_code(value: Any) -> Optional[int]:
         return None
 
 
+_BIGINT_MAX = 2**63 - 1
+
+
+def order_number(raw: Any) -> Optional[int]:
+    """Bybit's orderId as the NUMBER our tables key on; None only when absent.
+
+    `{x}_pastpositions.order_id` and `exchange_fee_receipts.order_id` are
+    bigints, and that number is what joins a close to its fee receipts. Bybit
+    was expected to send numeric ids, but its linear orders carry a UUID
+    ("fd4300ae-7847-404e-b947-b46980a4d140"). Read as "no id", that dropped
+    every close in the history poller, left every fill receipt with no order,
+    and wrote the bot's own exits as order 0, so a second exit on a coin
+    landed on top of the first (found 2026-12-09).
+
+    A numeric id passes through unchanged. Anything else becomes the first 60
+    bits of its SHA-256: the same id always gives the same number, from the
+    order the bot placed, the closed-pnl row and the execution alike, so the
+    three still join, and it always fits a signed bigint. Never 0, which the
+    API reads as "the venue returned no id". The raw id stays available where
+    it is needed to ask Bybit about the order (`orderIdRaw` on an order result).
+    """
+    if raw is None or isinstance(raw, bool):
+        return None
+    text = str(raw).strip().lower()
+    if not text:
+        return None
+    if text.isdigit():
+        value = int(text)
+        if 0 < value <= _BIGINT_MAX:
+            return value
+    number = int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big") >> 4
+    return number or 1
+
+
 def num(value: Any) -> Optional[float]:
     """Bybit sends "" for fields that do not apply to the account's margin mode
     (positionIM/positionMM under cross, several wallet totals under portfolio

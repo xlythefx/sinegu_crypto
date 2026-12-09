@@ -14,6 +14,41 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'bybit-closes-recorded',
+    date: '2026-12-09',
+    kind: 'fixed',
+    area: 'Bybit',
+    title: 'Bybit closed trades are recorded again, each with its own fees',
+    summary:
+      'Bybit names its orders with letters and numbers (for example "fd4300ae-7847-…"), but the bot expected plain numbers. Because of that, the bot never saved a Bybit closed trade from Bybit\'s own history, and the fees it read from Bybit were never linked to an order. Its own exits were saved as order "0", so a second exit on the same coin landed on top of the first: since Bybit was switched on, the database holds exactly one Bybit closed trade. Each Bybit order id is now turned into a fixed number, the same one everywhere, so every close is saved once and its fees are matched to it. Only the master\'s Bybit DEMO account trades there today, so no real money and no customer was affected. It had to be fixed before any customer trades on Bybit.',
+    howItWorks: [
+      'Every 3 minutes the bot reads the Bybit account\'s closed trades and fees, as it already does on Binance and MEXC. Each close is now saved with its price and profit, and a trade opened and closed from now on gets the exact fees Bybit charged.',
+      'The first read after this change picks up the last 7 days of closes on the demo account (Bybit keeps 7 days for this). Those, and any trade opened before today, show an estimated fee: the fees Bybit reported for them were stored without their order.',
+      'Closes on that demo account that the bot did not make are marked "Closed outside the bot", like on Binance. Expect about a week of them under Overview → Needs attention: another program has been trading the master\'s Bybit demo key since early December.',
+    ],
+    technical: [
+      'bybit_api.order_number(): a numeric orderId passes through; any other id becomes the first 60 bits of its SHA-256 (stable, always a positive signed bigint, never 0). Used by BybitAdapter._success (the exit row), fetch_bybit_history.closed_pnl_rows and execution_receipts, so the close row, the poller row and the fill receipts join on one order_id. The adapter keeps number → UUID (bounded, module-level) so fill_summary_once still asks Bybit by the UUID.',
+      'No schema change: {x}_pastpositions.order_id and exchange_fee_receipts.order_id stay bigint. Receipts stored before this carry order_id NULL and stay unmatched; bybit_pastpositions #11 (order 0, 7 Nov) is left as it is.',
+    ],
+    links: [{ label: 'Trading Positions', href: '/admin/positions' }],
+  },
+  {
+    id: 'engine-waits-for-database',
+    date: '2026-12-09',
+    kind: 'fixed',
+    area: 'Bot engine',
+    title: 'After a server restart, the bot now waits for the database before it starts',
+    summary:
+      'When the server restarted on 9 Dec, the trading bot started about a second before the database. For the next 12 seconds it saw no accounts at all, so a signal in that moment would have traded nobody. The bot now starts only once the database and the website\'s API are ready.',
+    howItWorks: [
+      'Nothing changes day to day. This only matters when the whole server restarts: the database starts first, then the API, then the bot, which finds every account straight away.',
+    ],
+    technical: [
+      'Engine unit: After=network-online.target mysql.service php8.3-fpm.service nginx.service (ordering only, no Wants=). Written by deploy-engine. The PHP unit name carries the version: update it with a PHP upgrade.',
+    ],
+    links: [{ label: 'Services', href: '/admin/services' }],
+  },
+  {
     id: 'server-updates-quiet-minute',
     date: '2026-12-09',
     kind: 'fixed',

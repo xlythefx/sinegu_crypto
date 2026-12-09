@@ -281,6 +281,44 @@ def test_a_failed_execution_read_is_none_not_empty():
     assert adapter.fill_summary_once("BTCUSDT", 1) is None
 
 
+def test_a_uuid_order_is_carried_as_a_number_and_looked_up_by_its_uuid():
+    """Bybit's linear orderIds are UUIDs. The exit row must carry the SAME
+    number the history poller and the receipts give that order (or the close
+    is stored twice, or as order 0 where every later exit lands on it), while
+    the fill lookup must still send Bybit the id it knows."""
+    uuid = "fd4300ae-7847-404e-b947-b46980a4d140"
+    asked = []
+
+    class Recording(FakeBybit):
+        def executions(self, *, symbol=None, order_id=None, **kwargs):
+            asked.append(order_id)
+            return super().executions(symbol=symbol, order_id=order_id, **kwargs)
+
+        def order(self, order_id, symbol=None):
+            asked.append(("order", order_id))
+            return super().order(order_id, symbol)
+
+    api = Recording(
+        positions=[[HEDGE_LONG, HEDGE_SHORT]],
+        orders=[{"retCode": 0, "result": {"orderId": uuid}}],
+        executions=[[{"execPrice": "60000", "execQty": "0.003", "execFee": "0.1", "closedPnl": "1.0"}]],
+    )
+    result = BybitAdapter(api).place_market_exit("BTCUSDT", "LONG", 0.003)
+    assert result["orderId"] == bybit_api.order_number(uuid)
+    assert result["orderIdRaw"] == uuid
+
+    # A fresh adapter, as the deferred bookkeeping may build: the id is still known.
+    pnl, price = BybitAdapter(api).fill_summary_once("BTCUSDT", result["orderId"])
+    assert asked == [uuid]
+    assert price == 60000.0 and pnl is not None
+
+
+def test_a_numeric_order_id_is_unchanged():
+    adapter, _api = _adapter(positions=[[HEDGE_LONG, HEDGE_SHORT]])
+    result = adapter.place_market_exit("BTCUSDT", "LONG", 0.003)
+    assert result["orderId"] == 1321003749386327552
+
+
 # --- The gross/net switch -----------------------------------------------------
 
 def test_closed_gross_pnl_prefers_the_value_fields():

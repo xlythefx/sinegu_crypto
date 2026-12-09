@@ -259,3 +259,30 @@ def test_the_mexc_poller_uses_its_own_watermark_files():
     assert fmh.FEES_WATERMARK_FILE.name == "last_mexc_fees_sync.json"
     import binance_abcd.fetch_past_positions as fpp
     assert fpp.WATERMARK_FILE != fmh.WATERMARK_FILE and fpp.FEES_WATERMARK_FILE != fmh.FEES_WATERMARK_FILE
+    assert fmh.FEES_SENT_FILE.name == "last_mexc_fees_sent.json"
+
+
+# --- A receipt the backend already accepted is not sent again --------------------
+
+def _fees(posts):
+    return [p["rows"] for path, _ex, p in posts if path == "fees"]
+
+
+def test_a_quiet_mexc_account_does_not_resend_what_the_backend_already_has():
+    """Prod, 2026-12-09: '[mexc-fees] synced 1 receipt(s): inserted=0' every
+    tick on an account with nothing new — the overlap re-read the last charge
+    before the fee mark and it was POSTed again, forever."""
+    first = _run(FakeMexc())
+    assert len(_fees(first)) == 1
+    second = _run(FakeMexc())     # the same history: nothing new on MEXC
+    assert _fees(second) == []
+
+
+def test_a_new_mexc_charge_is_sent_on_its_own():
+    _run(FakeMexc())
+    later = {"id": 4, "orderId": "104", "side": 1, "vol": 10, "price": 106.0, "fee": 0.02,
+             "feeCurrency": "USDT", "profit": 0, "timestamp": T_CLOSE + 60_000}
+    orders = ORDERS + [{"orderId": "104", "symbol": "LTC_USDT", "side": 1, "state": 3, "vol": 10,
+                        "dealVol": 10, "dealAvgPrice": 106.0, "updateTime": T_CLOSE + 60_000}]
+    posts = _run(FakeMexc(orders=orders, deals={"LTC_USDT": LTC_DEALS + [later], "BTC_USDT": BTC_DEALS}))
+    assert [r["ref"] for r in _fees(posts)[0]] == [4]

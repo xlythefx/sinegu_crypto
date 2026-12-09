@@ -96,6 +96,8 @@ def _isolate_watermarks(tmp_path, monkeypatch):
     monkeypatch.setattr(fetch_mexc_history, "FEES_WATERMARK_FILE", tmp_path / "last_mexc_fees_sync.json")
     monkeypatch.setattr(fetch_bybit_history, "WATERMARK_FILE", tmp_path / "last_bybit_closes_sync.json")
     monkeypatch.setattr(fetch_bybit_history, "FEES_WATERMARK_FILE", tmp_path / "last_bybit_fees_sync.json")
+    monkeypatch.setattr(fetch_mexc_history, "FEES_SENT_FILE", tmp_path / "last_mexc_fees_sent.json")
+    monkeypatch.setattr(fetch_bybit_history, "FEES_SENT_FILE", tmp_path / "last_bybit_fees_sent.json")
 
 
 @pytest.fixture(autouse=True)

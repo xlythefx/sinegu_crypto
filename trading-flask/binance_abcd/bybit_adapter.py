@@ -33,7 +33,9 @@ absorbed here:
 from __future__ import annotations
 
 import logging
+import threading
 import time
+from collections import OrderedDict
 from typing import Any, Dict, Optional
 
 from binance_abcd.bybit_api import (
@@ -47,6 +49,7 @@ from binance_abcd.bybit_api import (
     SIDE_SELL,
     BybitFuturesAPI,
     num,
+    order_number,
     to_symbol,
 )
 from binance_abcd.exchange_api import failure, is_failure, not_listed_reason
@@ -87,6 +90,35 @@ CLOSED_PNL_NETS_FUNDING = False
 # handle_exit RE-READS before deciding: a flat re-read becomes "no position to
 # close", not a red MANUAL ACTION alert for a position that is already closed.
 _CODES_NOTHING_TO_CLOSE = frozenset({110017})
+
+# order_number() -> the id Bybit gave the order. The core carries the NUMBER
+# (it is what the DB keys on), but asking Bybit for the order's fills needs the
+# id Bybit knows. Module-level because the core may build a fresh adapter for
+# the fill summary; bounded, since only the last few minutes' orders are ever
+# looked up.
+_RAW_ORDER_IDS: "OrderedDict[int, str]" = OrderedDict()
+_RAW_ORDER_IDS_LOCK = threading.Lock()
+_RAW_ORDER_IDS_MAX = 4096
+
+
+def _remember_raw_order_id(number: Optional[int], raw: Any) -> None:
+    if number is None or raw is None or str(raw) == str(number):
+        return
+    with _RAW_ORDER_IDS_LOCK:
+        _RAW_ORDER_IDS[number] = str(raw)
+        _RAW_ORDER_IDS.move_to_end(number)
+        while len(_RAW_ORDER_IDS) > _RAW_ORDER_IDS_MAX:
+            _RAW_ORDER_IDS.popitem(last=False)
+
+
+def raw_order_id(order_id: Any) -> str:
+    """The id to send Bybit for an order the core knows by its number."""
+    try:
+        number = int(order_id)
+    except (TypeError, ValueError):
+        return str(order_id)
+    with _RAW_ORDER_IDS_LOCK:
+        return _RAW_ORDER_IDS.get(number, str(order_id))
 
 # Sentinel for `self._idx`: this symbol's legs came back hedge-numbered, so an
 # order must carry 1 or 2 depending on its side. Not a real positionIdx.
@@ -341,11 +373,14 @@ class BybitAdapter:
     def _success(self, result: dict, qty: str, **extra: Any) -> dict:
         data = result.get("result") if isinstance(result.get("result"), dict) else {}
         order_id = data.get("orderId")
+        # The number is what joins a close to its fee receipts (a bigint
+        # column). Bybit's linear ids are UUIDs, so order_number() maps them
+        # the same way the history poller does; the raw id is kept for asking
+        # Bybit about the order.
+        number = order_number(order_id)
+        _remember_raw_order_id(number, order_id)
         return {
-            # A numeric orderId is what joins a close to its fee receipts, and
-            # the DB column is a bigint — so a non-numeric one is surfaced as
-            # None rather than mangled into a wrong join.
-            "orderId": int(order_id) if str(order_id or "").isdigit() else None,
+            "orderId": number,
             "orderIdRaw": order_id,
             "avgPrice": None,  # /v5/order/create returns only ids; the fills say the price
             "qty": qty,
@@ -442,11 +477,12 @@ class BybitAdapter:
             symbol = self.ticker_to_symbol(ticker)
         except ValueError:
             return None, None
-        rows, _complete = self.api.executions(symbol=symbol, order_id=str(order_id), max_pages=2)
+        bybit_id = raw_order_id(order_id)
+        rows, _complete = self.api.executions(symbol=symbol, order_id=bybit_id, max_pages=2)
         if rows is None:
             return None
         if not rows:
-            order = self.api.order(str(order_id), symbol)
+            order = self.api.order(bybit_id, symbol)
             if order and str(order.get("orderStatus")) in ORDER_STATUSES_DEAD:
                 return None, None
             return None

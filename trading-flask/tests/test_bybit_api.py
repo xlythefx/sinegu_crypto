@@ -360,3 +360,36 @@ def test_to_symbol_guards_the_usdt_quote():
     assert to_symbol("BTCUSD") is None
     assert to_symbol("BTCPERP") is None
     assert to_symbol("") is None
+
+
+# --- order_number: Bybit's UUID order ids as the number the DB keys on ---------
+
+UUID = "fd4300ae-7847-404e-b947-b46980a4d140"
+
+
+def test_order_number_keeps_a_numeric_id_as_it_is():
+    assert bybit_api.order_number("1321003749386327552") == 1321003749386327552
+    assert bybit_api.order_number(9001) == 9001
+
+
+def test_order_number_turns_a_uuid_into_the_same_fitting_number_every_time():
+    """Bybit's linear orderIds are UUIDs (seen on prod 2026-12-09). Read as
+    'no id', every close was dropped and every receipt lost its order."""
+    number = bybit_api.order_number(UUID)
+    assert isinstance(number, int)
+    assert 0 < number < 2**63                       # a signed bigint, never 0
+    assert bybit_api.order_number(UUID) == number   # stable: the joins depend on it
+    assert bybit_api.order_number(UUID.upper()) == number
+    assert bybit_api.order_number(f" {UUID} ") == number
+    assert bybit_api.order_number("0b6f1a52-0000-4000-8000-000000000001") != number
+
+
+def test_order_number_is_none_only_when_there_is_no_id():
+    assert bybit_api.order_number(None) is None
+    assert bybit_api.order_number("") is None
+    assert bybit_api.order_number("   ") is None
+    assert bybit_api.order_number(True) is None
+    # "0" is the API's "venue returned no id" marker, so it is never produced
+    # from a real id; an id that does not fit a bigint is mapped, not dropped.
+    assert bybit_api.order_number("0") != 0
+    assert 0 < bybit_api.order_number("9" * 25) < 2**63

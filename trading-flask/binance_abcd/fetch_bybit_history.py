@@ -31,13 +31,17 @@ from typing import Iterable, Optional
 from binance_abcd import engine_client
 from binance_abcd.accounts_api import fetch_accounts
 from binance_abcd.bybit_adapter import closed_gross_pnl, execution_gross_pnl
-from binance_abcd.bybit_api import SIDE_BUY, SIDE_SELL, BybitFuturesAPI, num
+from binance_abcd.bybit_api import SIDE_BUY, SIDE_SELL, BybitFuturesAPI, num, order_number
 from binance_abcd.exchanges import client_for, tradeable
 from binance_abcd.fee_receipts import (
     FEE_OVERLAP_MS,
     load_marks,
+    load_sent,
     newest_charge,
+    remember,
     save_marks,
+    save_sent,
+    unsent,
 )
 from binance_abcd.hooks import (
     FEES_LOOKBACK_HOURS,
@@ -51,6 +55,8 @@ log = logging.getLogger(__name__)
 EXCHANGE = "bybit"
 WATERMARK_FILE = OUT_DIR / "last_bybit_closes_sync.json"
 FEES_WATERMARK_FILE = OUT_DIR / "last_bybit_fees_sync.json"
+# Receipts the backend already accepted inside the overlap (fee_receipts.unsent).
+FEES_SENT_FILE = OUT_DIR / "last_bybit_fees_sent.json"
 
 _MAX_CLOSED_PNL_PAGES = 5   # limit 100 -> 500 closes per tick
 _MAX_EXEC_PAGES = 10        # limit 100 -> 1000 executions per tick
@@ -83,7 +89,10 @@ def closed_pnl_rows(rows: Iterable[dict], since_ms: int, cutoff_ms: int) -> list
         if not isinstance(row, dict):
             continue
         closed_ms = _int(row.get("updatedTime"))
-        order_id = _int(row.get("orderId"))
+        # Bybit's linear orderIds are UUIDs; read with _int they were "no id"
+        # and every close was dropped here (2026-12-09). order_number() gives
+        # the same number the bot's own exit row and the receipts carry.
+        order_id = order_number(row.get("orderId"))
         symbol = str(row.get("symbol") or "").upper()
         qty = num(row.get("closedSize")) or 0.0
         if closed_ms is None or order_id is None or not symbol or qty <= 0:
@@ -192,7 +201,7 @@ def execution_receipts(rows: Iterable[dict], since_ms: int, cutoff_ms: int) -> l
         out.append({
             "symbol": symbol, "kind": "fill",
             "ref": str(ref)[:64],
-            "order_id": _int(row.get("orderId")),
+            "order_id": order_number(row.get("orderId")),
             "side": "BUY" if side == SIDE_BUY else "SELL",
             "position_side": position_side,
             "qty": num(row.get("execQty")),
@@ -212,6 +221,7 @@ def fetch_and_save() -> dict | None:
 
     close_marks = load_marks(WATERMARK_FILE)
     fee_marks = load_marks(FEES_WATERMARK_FILE)
+    sent = load_sent(FEES_SENT_FILE)
     now_ms = int(time.time() * 1000)
     cutoff_ms = now_ms - int(PAST_POSITIONS_INDEXING_LAG_SECONDS * 1000)
     default_close_since = now_ms - INCOME_LOOKBACK_HOURS * 3600 * 1000
@@ -221,6 +231,7 @@ def fetch_and_save() -> dict | None:
     receipts: list[dict] = []
     new_close_marks = dict(close_marks)
     new_fee_marks = dict(fee_marks)
+    new_sent = dict(sent)
 
     for account in accounts:
         api_key = account["api_key"]
@@ -239,12 +250,14 @@ def fetch_and_save() -> dict | None:
             continue
 
         close_mark = close_since
+        closed_symbols: set[str] = set()
         for close in closed_pnl_rows(closes, close_since, cutoff_ms):
             close_mark = max(close_mark, close["closed_ms"])
             row = dict(tag, **close)
             row["closed_at"] = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(row.pop("closed_ms") / 1000))
             row["strategy"] = None
             close_rows.append(row)
+            closed_symbols.add(row["symbol"])
         new_close_marks[api_key] = close_mark
 
         execs, execs_complete = api.executions(
@@ -258,12 +271,14 @@ def fetch_and_save() -> dict | None:
             log.warning("[bybit-history] execution read failed for %s — fee mark held", api_key[:6])
             continue
         account_receipts = [dict(tag, **r) for r in execution_receipts(execs, fee_since, cutoff_ms)]
-        receipts.extend(account_receipts)
+        accepted = sent.get(api_key, {})
+        receipts.extend(unsent(account_receipts, accepted, closed_symbols))
         if execs_complete and closes_complete:
             new_fee_marks[api_key] = newest_charge(account_receipts, fee_since)
+        new_sent[api_key] = remember(accepted, account_receipts, new_fee_marks.get(api_key, fee_since))
 
     result = _sync_closes(close_rows, new_close_marks)
-    _sync_receipts(receipts, new_fee_marks)
+    _sync_receipts(receipts, new_fee_marks, new_sent)
     return result
 
 
@@ -284,14 +299,17 @@ def _sync_closes(rows: list[dict], marks: dict[str, int]) -> dict | None:
     return result
 
 
-def _sync_receipts(rows: list[dict], marks: dict[str, int]) -> dict | None:
+def _sync_receipts(rows: list[dict], marks: dict[str, int], sent: dict[str, dict[str, int]]) -> dict | None:
     if not rows:
         save_marks(FEES_WATERMARK_FILE, marks)
+        save_sent(FEES_SENT_FILE, sent)
         return None
 
     result = engine_client.post_json("fees", {"rows": rows}, exchange=EXCHANGE)
     if result is not None:
+        # Marks and the accepted list move together, and only on success.
         save_marks(FEES_WATERMARK_FILE, marks)
+        save_sent(FEES_SENT_FILE, sent)
         log.info(
             "[bybit-fees] synced %d receipt(s): inserted=%s rebased=%s unconfirmed=%s errors=%s",
             len(rows), result.get("inserted"), result.get("rebased"),

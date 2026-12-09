@@ -220,6 +220,85 @@ def funding_receipts(
     return receipts
 
 
+# --- receipts the backend already accepted (MEXC + Bybit) -------------------------
+#
+# Those two pollers build receipts from every charge newer than the fee mark
+# MINUS the overlap, so on a quiet account the last charge before the mark came
+# back every tick and was POSTed again, forever: harmless (insertOrIgnore drops
+# it), but a request, a rebase and a log line every 3 minutes per account for
+# nothing (seen on prod 2026-12-09). Binance's poller does not have this: it
+# only reads a symbol whose COMMISSION is newer than the mark.
+#
+# The overlap stays: it is what catches a charge the exchange indexed a moment
+# after the mark was taken. What changes is that a receipt the backend already
+# ACCEPTED is not sent again. Two rules keep that safe:
+# * a receipt is remembered only after the POST that carried it succeeded, so a
+#   rejected batch is re-sent whole next tick;
+# * a symbol that has a CLOSE in this tick re-sends its receipts anyway. The
+#   backend rebases a close from its receipts when a fees POST names the pair,
+#   and a close can land one tick after its own fills did.
+
+
+def receipt_key(receipt: dict) -> str:
+    """The identity the backend's unique key gives a receipt (per account)."""
+    return f"{receipt.get('kind')}|{str(receipt.get('symbol') or '').upper()}|{receipt.get('ref')}"
+
+
+def load_sent(path: Path) -> dict[str, dict[str, int]]:
+    """``{api_key: {receipt_key: charged_at}}``; empty on a missing or bad file."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, dict[str, int]] = {}
+    for api_key, seen in data.items():
+        if not isinstance(seen, dict):
+            continue
+        try:
+            out[str(api_key)] = {str(k): int(v) for k, v in seen.items()}
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def save_sent(path: Path, sent: dict[str, dict[str, int]]) -> None:
+    """Atomic replace, like save_marks."""
+    tmp = path.with_suffix(".json.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(sent, fh)
+        os.replace(tmp, path)
+    except OSError:
+        log.exception("could not persist sent receipts to %s", path)
+
+
+def unsent(receipts: Iterable[dict], accepted: dict[str, int], resend_symbols: Iterable[str] = ()) -> list[dict]:
+    """The receipts to POST: those the backend has not accepted yet, plus every
+    receipt of a symbol in ``resend_symbols`` (a close arrived for it)."""
+    again = {str(s).upper() for s in resend_symbols}
+    return [
+        r for r in receipts
+        if receipt_key(r) not in accepted or str(r.get("symbol") or "").upper() in again
+    ]
+
+
+def remember(accepted: dict[str, int], receipts: Iterable[dict], mark: int) -> dict[str, int]:
+    """What to remember once this tick's batch is accepted: everything seen,
+    old and new, that the next tick's overlap (``mark - FEE_OVERLAP_MS``) can
+    still return. Older entries can never come back, so they are dropped."""
+    floor = mark - FEE_OVERLAP_MS
+    merged = dict(accepted)
+    for r in receipts:
+        try:
+            merged[receipt_key(r)] = int(r["charged_at"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return {k: at for k, at in merged.items() if at > floor}
+
+
 def newest_charge(receipts: Iterable[dict], floor: int) -> int:
     """The watermark a batch of accepted receipts earns: its newest charge time."""
     mark = floor

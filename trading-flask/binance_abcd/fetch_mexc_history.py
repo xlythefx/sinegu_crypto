@@ -47,8 +47,12 @@ from binance_abcd.exchanges import client_for, tradeable
 from binance_abcd.fee_receipts import (
     FEE_OVERLAP_MS,
     load_marks,
+    load_sent,
     newest_charge,
+    remember,
     save_marks,
+    save_sent,
+    unsent,
 )
 from binance_abcd.hooks import (
     FEES_LOOKBACK_HOURS,
@@ -73,6 +77,8 @@ log = logging.getLogger(__name__)
 EXCHANGE = "mexc"
 WATERMARK_FILE = OUT_DIR / "last_mexc_closes_sync.json"
 FEES_WATERMARK_FILE = OUT_DIR / "last_mexc_fees_sync.json"
+# Receipts the backend already accepted inside the overlap (fee_receipts.unsent).
+FEES_SENT_FILE = OUT_DIR / "last_mexc_fees_sent.json"
 
 _MAX_ORDER_PAGES = 5
 _ORDER_PAGE = 100
@@ -325,6 +331,7 @@ def fetch_and_save() -> dict | None:
 
     close_marks = load_marks(WATERMARK_FILE)
     fee_marks = load_marks(FEES_WATERMARK_FILE)
+    sent = load_sent(FEES_SENT_FILE)
     now_ms = int(time.time() * 1000)
     cutoff_ms = now_ms - int(PAST_POSITIONS_INDEXING_LAG_SECONDS * 1000)
     default_close_since = now_ms - INCOME_LOOKBACK_HOURS * 3600 * 1000
@@ -334,6 +341,7 @@ def fetch_and_save() -> dict | None:
     receipts: list[dict] = []
     new_close_marks = dict(close_marks)
     new_fee_marks = dict(fee_marks)
+    new_sent = dict(sent)
 
     for account in accounts:
         api_key = account["api_key"]
@@ -368,12 +376,14 @@ def fetch_and_save() -> dict | None:
                 dict(tag, **r) for r in deal_receipts(deals, symbol, contracts, fee_since, cutoff_ms)
             )
 
+        closed_symbols: set[str] = set()
         for close in history_closes(orders, deals_by_symbol, contracts, close_since, cutoff_ms):
             close_mark = max(close_mark, close["closed_ms"])
             row = dict(tag, **close)
             row["closed_at"] = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(row.pop("closed_ms") / 1000))
             row["strategy"] = None
             close_rows.append(row)
+            closed_symbols.add(row["symbol"])
 
         funding = _fetch_funding(api, fee_since - FEE_OVERLAP_MS, now_ms)
         if funding is None:
@@ -382,12 +392,14 @@ def fetch_and_save() -> dict | None:
             account_receipts.extend(dict(tag, **r) for r in funding_receipts_mexc(funding, fee_since, cutoff_ms))
 
         new_close_marks[api_key] = close_mark
-        receipts.extend(account_receipts)
+        accepted = sent.get(api_key, {})
+        receipts.extend(unsent(account_receipts, accepted, closed_symbols))
         if fees_complete:
             new_fee_marks[api_key] = newest_charge(account_receipts, fee_since)
+        new_sent[api_key] = remember(accepted, account_receipts, new_fee_marks.get(api_key, fee_since))
 
     result = _sync_closes(close_rows, new_close_marks)
-    _sync_receipts(receipts, new_fee_marks)
+    _sync_receipts(receipts, new_fee_marks, new_sent)
     return result
 
 
@@ -408,14 +420,17 @@ def _sync_closes(rows: list[dict], marks: dict[str, int]) -> dict | None:
     return result
 
 
-def _sync_receipts(rows: list[dict], marks: dict[str, int]) -> dict | None:
+def _sync_receipts(rows: list[dict], marks: dict[str, int], sent: dict[str, dict[str, int]]) -> dict | None:
     if not rows:
         save_marks(FEES_WATERMARK_FILE, marks)
+        save_sent(FEES_SENT_FILE, sent)
         return None
 
     result = engine_client.post_json("fees", {"rows": rows}, exchange=EXCHANGE)
     if result is not None:
+        # Marks and the accepted list move together, and only on success.
         save_marks(FEES_WATERMARK_FILE, marks)
+        save_sent(FEES_SENT_FILE, sent)
         log.info(
             "[mexc-fees] synced %d receipt(s): inserted=%s rebased=%s unconfirmed=%s errors=%s",
             len(rows), result.get("inserted"), result.get("rebased"),

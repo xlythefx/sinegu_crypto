@@ -11,6 +11,7 @@ from unittest.mock import patch
 import pytest
 
 import binance_abcd.fetch_bybit_history as fbh
+from binance_abcd.bybit_api import order_number
 from binance_abcd.fee_receipts import FEE_OVERLAP_MS
 from binance_abcd.hooks import PAST_POSITIONS_INDEXING_LAG_SECONDS
 
@@ -312,3 +313,86 @@ def test_the_bybit_poller_uses_its_own_watermark_files():
 def test_no_accounts_is_not_an_error():
     with patch.object(fbh, "fetch_accounts", return_value=[]):
         assert fbh.fetch_and_save() is None
+
+
+# --- Bybit's UUID order ids (2026-12-09) ------------------------------------------
+
+UUID_ORDER = "fd4300ae-7847-404e-b947-b46980a4d140"
+
+
+def test_a_uuid_order_close_is_kept_and_joins_its_receipts():
+    """Bybit's linear orderIds are UUIDs. Read as 'no id', every close was
+    dropped here and every receipt lost its order, so no Bybit close was ever
+    recorded by the poller. The close and its fills must carry ONE number."""
+    close = dict(CLOSE_LONG, orderId=UUID_ORDER)
+    fill = dict(FILL_EXIT, orderId=UUID_ORDER)
+    posts = _run(FakeBybit(closes=(close,), executions=(fill,)))
+    [row] = _rows(posts, "past-positions/sync")[0]
+    [receipt] = _rows(posts, "fees")[0]
+    assert row["order_id"] == order_number(UUID_ORDER)
+    assert receipt["order_id"] == row["order_id"]
+    assert 0 < row["order_id"] < 2**63
+
+
+# --- A receipt the backend already accepted is not sent again --------------------
+
+def _run_rejecting_fees(api):
+    """One tick whose fees POST the backend refuses."""
+    calls = []
+
+    def post_json(path, payload, *, exchange=None):
+        calls.append(path)
+        return None if path == "fees" else {"success": True}
+
+    class _Client:
+        def __init__(self, a):
+            self.api = api
+
+    with (
+        patch.object(fbh, "fetch_accounts", return_value=[ACCOUNT]),
+        patch.object(fbh, "client_for", _Client),
+        patch.object(fbh.time, "time", return_value=NOW_MS / 1000),
+        patch.object(fbh.engine_client, "post_json", side_effect=post_json),
+    ):
+        fbh.fetch_and_save()
+    return calls
+
+
+def test_a_quiet_account_does_not_resend_what_the_backend_already_has():
+    """The overlap re-reads the last minutes before the fee mark, so on a quiet
+    account the last charge came back every tick and was POSTed again, forever
+    (prod, 2026-12-09: '[bybit-fees] synced 1 receipt(s): inserted=0')."""
+    first = _run(FakeBybit(closes=(), executions=(FILL_EXIT,)), fee_marks={"bybitkey": T_CLOSE - 60_000})
+    assert [r["ref"] for r in _rows(first, "fees")[0]] == [FILL_EXIT["execId"]]
+
+    second = _run(FakeBybit(closes=(), executions=(FILL_EXIT,)))
+    assert _rows(second, "fees") == []
+    assert _marks(fbh.FEES_WATERMARK_FILE) == {"bybitkey": T_CLOSE}
+
+
+def test_a_new_charge_is_sent_on_its_own():
+    _run(FakeBybit(closes=(), executions=(FILL_EXIT,)), fee_marks={"bybitkey": T_CLOSE - 60_000})
+    newer = dict(FILL_EXIT, execId="newer-fill", execTime=str(T_CLOSE + 60_000))
+    posts = _run(FakeBybit(closes=(), executions=(FILL_EXIT, newer)))
+    assert [r["ref"] for r in _rows(posts, "fees")[0]] == ["newer-fill"]
+
+
+def test_a_close_sends_its_coins_receipts_again_so_the_backend_rebases_it():
+    """The backend moves a close from its estimated fee to the real one when a
+    fees POST names the pair, and a close can land a tick after its own fills."""
+    early = T_CLOSE - 60_000
+    _run(FakeBybit(closes=(), executions=(FILL_EXIT,)), close_marks={"bybitkey": early}, fee_marks={"bybitkey": early})
+    posts = _run(FakeBybit(closes=(CLOSE_LONG,), executions=(FILL_EXIT,)))
+    assert len(_rows(posts, "past-positions/sync")[0]) == 1
+    assert [r["ref"] for r in _rows(posts, "fees")[0]] == [FILL_EXIT["execId"]]
+
+
+def test_a_refused_batch_is_not_remembered_and_goes_again():
+    fbh.FEES_WATERMARK_FILE.write_text(json.dumps({"bybitkey": T_CLOSE - 60_000}))
+    assert "fees" in _run_rejecting_fees(FakeBybit(closes=(), executions=(FILL_EXIT,)))
+    posts = _run(FakeBybit(closes=(), executions=(FILL_EXIT,)))
+    assert [r["ref"] for r in _rows(posts, "fees")[0]] == [FILL_EXIT["execId"]]
+
+
+def test_the_bybit_poller_keeps_its_own_accepted_list():
+    assert fbh.FEES_SENT_FILE.name == "last_bybit_fees_sent.json"
