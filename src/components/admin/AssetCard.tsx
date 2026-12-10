@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
-import { Gauge, History, Pencil, ShieldAlert, Trash2, TrendingUpDown } from 'lucide-react'
+import { Gauge, History, Pencil, ShieldAlert, Trash2, TrendingUpDown, UsersRound } from 'lucide-react'
 import AssetLogo from './assets/AssetLogo'
 import EntryPips from './assets/EntryPips'
 import KilledAssetStrip from './assets/KilledAssetStrip'
 import PendingSizingStrip from './assets/PendingSizingStrip'
 import { EXCHANGE_META, exchangeFromBroker } from '../exchanges/meta'
+import { feedsLabel } from '../../lib/assetFeeds'
 import { displaySymbol } from '../../lib/chart'
 import { fmtMediumDate, fmtQty } from '../../lib/format'
 import { isKilled, killSwitchArmedText } from '../../lib/killSwitch'
@@ -90,6 +91,7 @@ export default function AssetCard({
   const exchange = exchangeFromBroker(asset.broker)
   const venue = exchange ? EXCHANGE_META[exchange].label : asset.broker?.trim() || 'No exchange'
   const killed = isKilled(asset)
+  const feedsText = feedsLabel(asset.feeds)
 
   return (
     <article
@@ -196,6 +198,17 @@ export default function AssetCard({
           <span>
             <b className="font-semibold text-text">{asset.leverage}× leverage</b> on every entry, whatever the alert
             asks for.
+          </span>
+        </p>
+      )}
+
+      {/* Who trades it (2026-12-10). Nothing is shown when everyone does. */}
+      {feedsText && (
+        <p className="-mt-1 flex items-start gap-2 px-0.5 text-[11.5px] leading-[1.45] text-muted">
+          <UsersRound size={13} className="mt-px flex-none text-faint" aria-hidden="true" />
+          <span>
+            <b className="font-semibold text-text">{feedsText}.</b> Everyone else&rsquo;s entries on this coin are
+            refused.
           </span>
         </p>
       )}

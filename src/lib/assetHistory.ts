@@ -1,3 +1,4 @@
+import { feedsLabel, feedsOf } from './assetFeeds'
 import { fmtSize, ladderShortText } from './streakSizing'
 import type { AssetChangeEvent, AssetChangeRow, AssetStreakSize } from '../types/admin'
 
@@ -31,6 +32,7 @@ export const EVENT_TONE: Record<AssetChangeEvent, EventTone> = {
 /** Fields in the order a person reads them — sizing first. */
 const FIELDS: { key: string; label: string }[] = [
   { key: 'enabled', label: 'Trading' },
+  { key: 'feeds', label: 'Who trades it' },
   { key: 'base_size', label: 'Base size' },
   { key: 'max_increments', label: 'Max position size' },
   { key: 'leverage', label: 'Leverage' },
@@ -54,9 +56,12 @@ export function formatValue(key: string, v: unknown): string {
     if (key === 'kill_switch_losses') return 'off'
     if (key === 'streak_sizes') return 'none'
     if (key === 'leverage') return 'from the alert'
+    if (key === 'feeds') return 'everyone'
     return '—'
   }
   switch (key) {
+    case 'feeds':
+      return feedsLabel(feedsOf(v)) ?? 'everyone'
     case 'leverage':
       return `${Number(v)}×`
     case 'enabled':

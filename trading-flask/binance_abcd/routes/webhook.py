@@ -31,7 +31,7 @@ from flask import Blueprint, jsonify, request
 
 from binance_abcd import daily_alerts, engine_client, exchange_limit, hooks, key_status, notify, stuck_exits, symbol_locks
 from binance_abcd.accounts_api import fetch_accounts
-from binance_abcd.assets_api import STRATEGY_PAUSED, get_asset, strategy_paused
+from binance_abcd.assets_api import ASSET_FEED_OFF, STRATEGY_PAUSED, feed_allowed, get_asset, strategy_paused
 from binance_abcd.assets_api import rejection as asset_rejection
 from binance_abcd.exchange_api import ExchangeClient
 from binance_abcd.exchanges import client_for, exchange_of, label, labels, tradeable
@@ -1256,6 +1256,11 @@ def _plan_exchange(
         if asset is None:
             reason, detail = asset_rejection(symbol, exchange)
             return {"reject": reason, "reject_detail": detail}
+        # The coin is on, but only for some feeds (2026-12-10: DEXE and
+        # SANTOS for the sub-master only). Exits never reach this.
+        if feed is not None and not feed_allowed(asset, feed):
+            return {"reject": ASSET_FEED_OFF,
+                    "reject_detail": {"feed": feed, "feeds": sorted(asset.get("feeds") or ())}}
         if not asset.get("base_size"):
             return {"reject": "asset_misconfigured_base_size"}
         # Directional gate from the asset's side column (ALL | LONG | SHORT).
@@ -1267,6 +1272,10 @@ def _plan_exchange(
     accounts = fetch_accounts(exchange=exchange)
     if feed is not None:
         accounts = [a for a in accounts if account_feed(a) == feed]
+    elif is_entry and asset is not None:
+        # No feed named (only a manual close does that today): an entry still
+        # reaches only the feeds the coin is on.
+        accounts = [a for a in accounts if feed_allowed(asset, account_feed(a))]
     if uni_filter is not None:
         accounts = [a for a in accounts if a.get("uni_id") in uni_filter]
     if not accounts:
@@ -1406,7 +1415,8 @@ def _process_trade_job(
         # is a paused strategy (2026-11-27): both are a switch doing what it
         # was told. Any other cause on any venue still alerts every time: that
         # one needs a human. The Signal Log row below is written either way.
-        daily = all(r in ("asset_disabled", STRATEGY_PAUSED) for r in reasons.values())
+        # A coin on for other feeds only (2026-12-10) is the same kind of switch.
+        daily = all(r in ("asset_disabled", STRATEGY_PAUSED, ASSET_FEED_OFF) for r in reasons.values())
         if daily and not daily_alerts.first_today(
             _daily_reject_key(reasons[ex], ex, symbol, strategy) for ex in run
         ):

@@ -33,7 +33,7 @@ import threading
 
 from binance_abcd import engine_client, exchanges
 from binance_abcd.cache import TTLCache
-from binance_abcd.hooks import ASSETS_CACHE_TTL, ENGINE_EXCHANGE
+from binance_abcd.hooks import ASSETS_CACHE_TTL, ENGINE_EXCHANGE, FEEDS
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +63,8 @@ ASSET_DISABLED = "asset_disabled"          # the row exists, switched off
 ASSET_NOT_ADDED = "asset_not_added"        # no row for this ticker on the venue
 ASSET_NOT_CONFIGURED = "asset_not_configured"  # either — an API too old to say
 ASSETS_UNAVAILABLE = "assets_unavailable"  # the list never loaded
+# The coin is on, but only for other signal feeds (see _asset_feeds()).
+ASSET_FEED_OFF = "asset_feed_off"
 
 
 def _disabled_map(data: dict) -> dict[str, dict] | None:
@@ -121,10 +123,35 @@ def _loader(exchange: str):
                 "side": str(asset.get("side") or "ALL").upper(),
                 "streak_sizes": _streak_ladder(asset),
                 "leverage": _asset_leverage(asset),
+                "feeds": _asset_feeds(asset),
             }
         return by_ticker
 
     return _load_assets
+
+
+def _asset_feeds(asset: dict) -> frozenset[str] | None:
+    """The signal feeds that may OPEN trades on this coin (hooks.FEEDS), or
+    None = every feed.
+
+    Owner, 2026-12-10: DEXE and SANTOS trade for the sub-master only. The
+    on/off switch is one per coin per venue, so switching a coin off for the
+    master and customers also stopped the sub-master's own signals on it.
+    An older API sends no key (None, every feed, as before). A list FAILS
+    CLOSED like the rest of the entry gate: an unknown name is dropped, so a
+    list holding none we know allows no feed rather than every one."""
+    raw = asset.get("feeds")
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        return frozenset()
+    return frozenset(str(f).strip().lower() for f in raw if str(f).strip().lower() in FEEDS)
+
+
+def feed_allowed(asset: dict, feed: str) -> bool:
+    """May an account on `feed` open a trade on this coin? Exits never ask."""
+    feeds = asset.get("feeds")
+    return feeds is None or feed in feeds
 
 
 def _asset_leverage(asset: dict) -> int | None:

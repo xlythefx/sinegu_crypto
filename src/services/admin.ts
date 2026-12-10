@@ -2,6 +2,7 @@ import { apiFetch, API_URL, ApiError } from './api'
 import { getToken } from '../lib/session'
 import { mapApiInvoice, type ApiInvoice, type Invoice } from '../lib/billing'
 import { sortSteps } from '../lib/streakSizing'
+import { feedsOf } from '../lib/assetFeeds'
 import type {
   AdminApiKey,
   AdminApiKeyCounts,
@@ -166,6 +167,8 @@ function normalizeAsset(asset: AdminAsset): AdminAsset {
     kill_switch_losses: kill !== null && Number.isInteger(kill) && kill > 0 ? kill : null,
     // An API older than the column sends none: "not set", the alert's leverage applies.
     leverage: leverageOf(asset.leverage),
+    // Who trades it; an API older than the column sends none: everyone.
+    feeds: feedsOf(asset.feeds),
     killed_at: asset.killed_at || null,
     killed_reason: asset.killed_reason || null,
     kill_switch_armed_at: asset.kill_switch_armed_at || null,
@@ -321,6 +324,10 @@ function buildAssetForm(input: AssetInput, image?: AssetImageChange): FormData {
   // And for the coin's leverage: absent = unchanged, '' = not set (the alert's applies).
   if (input.leverage !== undefined) {
     form.append('leverage', input.leverage === null ? '' : String(input.leverage))
+  }
+  // And for who trades it: absent = unchanged, '' = everyone, else "submaster" / "main,submaster".
+  if (input.feeds !== undefined) {
+    form.append('feeds', input.feeds === null ? '' : input.feeds.join(','))
   }
   if (image?.file) form.append('asset_image', image.file)
   else if (image?.remove) form.append('remove_image', '1')

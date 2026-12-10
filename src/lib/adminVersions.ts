@@ -14,6 +14,28 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'asset-who-trades-it',
+    date: '2026-12-10',
+    kind: 'new',
+    area: 'Trading assets',
+    title: 'Choose who trades each coin: DEXE and SANTOS now trade for the sub-master only',
+    summary:
+      'Until now a coin was either on for everyone or off for everyone. Switching DEXE off for the master and customers (after it lost $98 for the master and $112 for customers on 7–8 Dec) also stopped the sub-master, which trades DEXE on its own signals. The same had happened to SANTOS since 23 Nov. Each coin now has a "Who trades it" choice: the master & customers, the sub-master, testers, or any mix. DEXE and SANTOS are set to the sub-master only.',
+    howItWorks: [
+      'Open a coin in Trading Assets (Edit). Under Trading, tick who may open trades on it. All three ticked is "everyone", which is what every other coin stays on.',
+      'Example: DEXE set to "Sub-master only". When the sub-master\'s signal says "sell DEXE", the sub-master opens the trade. When the master\'s signal says "sell DEXE", nobody trades it, and the admin chat says so once a day.',
+      'Closing is never blocked: anyone who still holds the coin closes it on the next exit signal.',
+      'The coin\'s on/off switch still comes first: a coin that is off trades for no one.',
+      'The card shows "Sub-master only" under the sizes, and every change is in the coin\'s Change history.',
+    ],
+    technical: [
+      'API: assets.feeds JSON (migration 2026_12_10_000001), NULL = every feed; Asset::normalizeFeeds (WebhookPaths::FEEDS order, all three = NULL). PUT/POST /admin/assets take `feeds` (absent = unchanged, "" = everyone, CSV or list; unknown name or an empty list = 422). GET /engine/{x}/assets carries feeds; the trader catalog GET /assets hides coins the caller\'s feed (feedForRole) cannot trade. AssetHistory records feeds; the Grok assets tool shows trades_for_feeds.',
+      'Engine: assets_api._asset_feeds (missing key = every feed; unknown names dropped, so a list naming none we know allows none) and feed_allowed(); _plan_exchange rejects an ENTRY on a feed not listed with asset_feed_off (exits untouched); once a day per venue + coin like asset_disabled; notify.reject_hint line. SignalHealth: asset_feed_off → asset_other_feeds (normal).',
+      'Deploy order: engine first, then API, then website. An older engine ignores the list and would trade the coin for every feed.',
+    ],
+    links: [{ label: 'Trading Assets', href: '/admin/assets' }],
+  },
+  {
     id: 'bybit-closes-recorded',
     date: '2026-12-09',
     kind: 'fixed',

@@ -740,6 +740,16 @@ def render_report(kind: str, summary: dict, exchange: Optional[str] = None) -> s
 
 _ASSETS_PAGE = "Admin → Trading Assets"
 
+# The words Trading Assets uses for each signal feed ("Who trades it").
+_FEED_WORDS = {"main": "the master & customers", "submaster": "the sub-master", "test": "testers"}
+
+
+def _feeds_text(feeds) -> str:
+    words = [_esc(_FEED_WORDS.get(f, str(f))) for f in feeds]
+    if not words:
+        return "no one"
+    return words[0] + " only" if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1] + " only"
+
 
 def reject_hint(
     reason: str, ticker: str, venue: str, detail: Optional[dict] = None, *, action: str = "",
@@ -764,6 +774,10 @@ def reject_hint(
             return (f"🛑 {t} was switched off by the <b>kill switch</b> on {v}{why}. "
                     f"Turn it back on in {_ASSETS_PAGE} when you are ready.")
         return f"🔴 {t} is <b>turned off</b> on {v}. Turn it back on in {_ASSETS_PAGE} to trade it."
+    if reason == "asset_feed_off":
+        who = _feeds_text(detail.get("feeds") or ())
+        return (f"🔒 {t} on {v} is set to trade for <b>{who}</b>, so this signal was not traded. "
+                f"Open positions still close. Change \"Who trades it\" in {_ASSETS_PAGE} to allow it.")
     if reason == "asset_not_added":
         return f"➕ {t} is <b>not added</b> on {v} yet. Add it in {_ASSETS_PAGE} (with a base size) to trade it."
     if reason == "asset_not_configured":

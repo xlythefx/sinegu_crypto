@@ -1,6 +1,7 @@
 import type { AssetSide } from './assets'
 import type { FeeSource, PeriodReturns, TradeStreak } from './dashboard'
 import type { ExchangeKind } from './exchanges'
+import type { SignalFeed } from '../lib/assetFeeds'
 import type { ApiInvoice } from '../lib/billing'
 import type { TradeSide } from '../lib/tradeSide'
 
@@ -321,6 +322,12 @@ export interface AdminAsset {
    */
   leverage: number | null
   enabled: boolean
+  /**
+   * "Who trades it" (2026-12-10): the signal feeds that may OPEN trades on
+   * this coin, e.g. ['submaster'] = the sub-master only; null = everyone.
+   * Exits are never refused. See lib/assetFeeds.
+   */
+  feeds: SignalFeed[] | null
   /** Streak sizing switch. Off = every entry uses base_size. */
   streak_sizing_enabled: boolean
   /**
@@ -434,6 +441,8 @@ export interface AssetInput {
   kill_switch_losses?: number | null
   /** Absent = unchanged (the card's on/off switch), null = not set (the alert's leverage applies). */
   leverage?: number | null
+  /** Who trades it: absent = unchanged (the card's on/off switch), null = everyone. */
+  feeds?: SignalFeed[] | null
 }
 
 /**

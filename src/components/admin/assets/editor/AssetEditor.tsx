@@ -22,6 +22,7 @@ import {
   isBinanceDraft,
   type DraftProblem,
 } from '../../../../lib/assetDraft'
+import { feedsLabel, sameFeeds } from '../../../../lib/assetFeeds'
 import { baseCoin } from '../../../../lib/assetSizing'
 import { displaySymbol } from '../../../../lib/chart'
 import { isKilled } from '../../../../lib/killSwitch'
@@ -43,6 +44,7 @@ interface AssetEditorProps {
 const SECTION_ANCHOR: Record<DraftProblem['section'], string> = {
   identity: 'asset-identity',
   sizing: 'asset-sizing',
+  trading: 'asset-trading',
   streak: 'asset-streak',
 }
 
@@ -149,6 +151,10 @@ export default function AssetEditor({ asset, defaultBroker, onSave, onLeave }: A
     : `This updates ${asset.ticker}${where}.${
         pending && changesSizing(asset, pending)
           ? ' If the main account has this coin open, the new size waits for that position to close; otherwise it applies from the next signal.'
+          : ''
+      }${
+        pending && pending.feeds !== undefined && !sameFeeds(pending.feeds, asset.feeds)
+          ? ` Who trades it becomes: ${feedsLabel(pending.feeds) ?? 'everyone'}, from the next signal. Open positions still close.`
           : ''
       }${
         revives

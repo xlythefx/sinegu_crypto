@@ -1,3 +1,4 @@
+import { feedsValue, sameFeeds, SIGNAL_FEEDS, tickedFeeds, type SignalFeed } from './assetFeeds'
 import { intendedSizing } from './assetSizing'
 import { maxFor, multipleOf, type MaxMultiple } from './binanceSizingCheck'
 import { killDraftError, killDraftFrom, killDraftValue, type KillSwitchDraft } from './killSwitch'
@@ -23,6 +24,8 @@ export interface AssetDraft {
   broker: string | null
   side: AssetSide
   enabled: boolean
+  /** Who trades it: the ticked signal feeds (all three = everyone). */
+  feeds: SignalFeed[]
   baseSize: string
   /** Typed max position; read only when the picker is 'custom' or the venue is not Binance. */
   maxPosition: string
@@ -58,6 +61,7 @@ export function draftFrom(asset: AdminAsset | null, defaultBroker: string | null
       broker: defaultBroker ?? 'Binance',
       side: 'ALL',
       enabled: true,
+      feeds: [...SIGNAL_FEEDS],
       baseSize: '0.001',
       maxPosition: '0.003',
       maxMultiple: 3,
@@ -74,6 +78,7 @@ export function draftFrom(asset: AdminAsset | null, defaultBroker: string | null
     broker: asset.broker,
     side: asset.side,
     enabled: asset.enabled,
+    feeds: tickedFeeds(asset.feeds),
     baseSize: String(sizing.base_size),
     maxPosition: String(sizing.max_increments),
     // A max that is not exactly 1×/2×/3× the base opens on Custom, untouched.
@@ -122,6 +127,7 @@ export function draftToInput(d: AssetDraft): AssetInput {
     broker: d.broker,
     side: d.side,
     enabled: d.enabled,
+    feeds: feedsValue(d.feeds),
     base_size: draftBase(d),
     max_increments: draftMax(d),
     leverage: draftLeverage(d),
@@ -132,7 +138,7 @@ export function draftToInput(d: AssetDraft): AssetInput {
 }
 
 /** Where a problem lives, so the page can scroll to it and open its section. */
-export type DraftSection = 'identity' | 'sizing' | 'streak'
+export type DraftSection = 'identity' | 'sizing' | 'trading' | 'streak'
 
 export interface DraftProblem {
   section: DraftSection
@@ -150,6 +156,9 @@ export function draftProblems(d: AssetDraft): DraftProblem[] {
   }
   if (Number.isNaN(draftLeverage(d))) {
     out.push({ section: 'sizing', message: 'Leverage must be a whole number from 1 to 125, or empty.' })
+  }
+  if (d.feeds.length === 0) {
+    out.push({ section: 'trading', message: 'Pick who trades this coin, or switch trading off.' })
   }
   if (ladderHasErrors(d.streakRows)) {
     out.push({ section: 'streak', message: 'Fix the streak steps marked in red.' })
@@ -173,6 +182,7 @@ export function draftChanged(initial: AssetDraft, current: AssetDraft): boolean 
     a.broker !== b.broker ||
     a.side !== b.side ||
     a.enabled !== b.enabled ||
+    !sameFeeds(a.feeds, b.feeds) ||
     !sameNumber(a.base_size, b.base_size) ||
     !sameNumber(a.max_increments, b.max_increments) ||
     !sameNumber(a.leverage ?? undefined, b.leverage ?? undefined) ||
