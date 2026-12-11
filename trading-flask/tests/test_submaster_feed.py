@@ -129,9 +129,12 @@ def test_ann_v3_on_the_sub_master_gets_its_own_name(client, sub_feed_on):
     """A second QuantLab strategy on the sub-master (2026-12-11) gets its own
     card; VWMA and anything unknown keep the VWMA label, as before."""
     cases = {
-        "ANN Strategy V3": "ANN Strategy V3 - QuantLab (Submaster)",
-        "ann_strategy_v3": "ANN Strategy V3 - QuantLab (Submaster)",
-        "ANN Strategy V3 - QuantLab (Submaster)": "ANN Strategy V3 - QuantLab (Submaster)",
+        "ANN Strategy V3": "ANN Strategy V3 (QL)",
+        "ann_strategy_v3": "ANN Strategy V3 (QL)",
+        "ANN Strategy V3 (QL)": "ANN Strategy V3 (QL)",
+        # Its name on the morning of 11 Dec: a position tagged with it still
+        # closes as ANN, under the new name.
+        "ANN Strategy V3 - QuantLab (Submaster)": "ANN Strategy V3 (QL)",
         "VWMA-Reversion": "VWMA Reversion - QuantLab (Submaster)",
         "VWMA Reversion - QuantLab (Submaster)": "VWMA Reversion - QuantLab (Submaster)",
         "Manual-Test": "VWMA Reversion - QuantLab (Submaster)",

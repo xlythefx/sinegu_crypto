@@ -119,9 +119,15 @@ SUBMASTER_STRATEGY = "VWMA Reversion - QuantLab (Submaster)"
 # alert's `strategy`, compared like strategy_key(). Any other name, or none (the
 # manual console's "Manual-Test", an old alert), still gets SUBMASTER_STRATEGY,
 # exactly as before 2026-12-11.
-SUBMASTER_ANN_V3_STRATEGY = "ANN Strategy V3 - QuantLab (Submaster)"
+# Shown as "ANN Strategy V3 (QL)" since the evening of 2026-12-11 (owner); it
+# went live that morning as "ANN Strategy V3 - QuantLab (Submaster)", which is
+# kept as an alias so a position opened under that tag still closes here. The
+# API migration 2026_12_11_000001_rename_ann_v3_submaster_label renamed those
+# first rows.
+SUBMASTER_ANN_V3_STRATEGY = "ANN Strategy V3 (QL)"
 SUBMASTER_STRATEGIES = {
     "ann-strategy-v3": SUBMASTER_ANN_V3_STRATEGY,
+    "ann-strategy-v3-quantlab-(submaster)": SUBMASTER_ANN_V3_STRATEGY,
 }
 
 

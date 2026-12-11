@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'submaster-ann-v3-short-name',
+    date: '2026-12-11',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'The sub-master\'s ANN strategy is now called "ANN Strategy V3 (QL)"',
+    summary:
+      'The sub-master\'s second QuantLab strategy has a shorter name on the Strategies page, the Signal Log and everywhere else: "ANN Strategy V3 (QL)", where QL stands for QuantLab. This morning it went live as "ANN Strategy V3 - QuantLab (Submaster)". The trades it made under that name were renamed too, so there is still one ANN card.',
+    howItWorks: [
+      'Example: the RUNE short closed at 10:00 UTC today (−$3.97) and the RUNE long opened at the same minute both show under "ANN Strategy V3 (QL)". When that long closes, it closes under the same name.',
+      'Nothing else changes: same coins (BTC, ETH, BNB, RUNE), same sizes, same on/off switch. VWMA keeps its own name and card.',
+    ],
+    technical: [
+      'Engine: hooks.SUBMASTER_ANN_V3_STRATEGY = "ANN Strategy V3 (QL)"; SUBMASTER_STRATEGIES also maps the morning\'s label (strategy_key "ann-strategy-v3-quantlab-(submaster)") to it, so an old open-position tag resolves to the new name.',
+      'API migration 2026_12_11_000001_rename_ann_v3_submaster_label: the sub-master\'s pastpositions + open_strategies (every venue), its trade_logs rows (feed = submaster) and a strategies pause row under the old name. down() restores the old label. GuideTools (Grok) says the new name.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'strategy-sizing-tab',
     date: '2026-12-11',
     kind: 'new',

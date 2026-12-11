@@ -534,6 +534,20 @@ paragraph below describes another method, this section wins.
   green / red dots from `dayResults`, after fees; UTC). Each strategy's page
   opens with `StrategyCover` (`lib/strategyCover`): fixed colours, the art
   from EVERY trade, the words and tiles from the filtered ones.
+- **Strategies → Sizing tab** (`?tab=sizing`, 2026-12-11, Dima: "compute the
+  percentage earnings using past sizes"; full admins only, hidden for
+  collaborators): one coin, master or everyone (real money), its curve with a
+  dashed line at every base-size / max change, each size period's result, a
+  date range and a what-if line at another size. `GET /admin/strategy-sizing`
+  → `App\Services\Admin\StrategySizing`. Changes come from `asset_changes`
+  (created / updated / applied; prod's starts 2026-10-25), and BEFORE that
+  are inferred from the Signal Log's entry `sizing.base_size` (dated by the
+  first entry at the new size, shown "≈"). Each close's % is its
+  `day_share` (ReturnCalculator over ALL the accounts' trades, then the coin
+  picked out), and `size_used` = its own filled entries' size (streak size
+  when a step applied: same uni_id + side, after the previous close), which
+  is what the what-if divides by. The page adds days rounded to 2 dp
+  (`lib/strategySizing`), like `ReturnCalculator::period`.
 
 ## Activity log + Notifications (Dima, 2026-11-23)
 
@@ -1411,8 +1425,11 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   **Each QuantLab strategy on it has its own name (since 2026-12-11)**:
   `hooks.submaster_strategy()` looks up the alert's `strategy` in
   `hooks.SUBMASTER_STRATEGIES` (compared by `strategy_key`, lower case with
-  spaces/`_`/`-` folded): `ANN Strategy V3` → "ANN Strategy V3 - QuantLab
-  (Submaster)". A name that already is a label is kept; anything else
+  spaces/`_`/`-` folded): `ANN Strategy V3` → **"ANN Strategy V3 (QL)"**
+  (owner, evening of 2026-12-11; it ran that morning as "ANN Strategy V3 -
+  QuantLab (Submaster)", which stays in the map as an alias, and migration
+  `2026_12_11_000001` renamed those first rows). A name that already is a
+  label is kept; anything else
   (VWMA-Reversion, the console's Manual-Test, none) still gets the VWMA label.
   A new QuantLab strategy on the sub-master gets a line in that map BEFORE its
   rules are switched on, or it shares VWMA's card and pause switch. The API
