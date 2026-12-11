@@ -1129,6 +1129,75 @@ const STRATEGY_TRADES = (() => {
 })()
 const STRATEGIES_BODY = { success: true, enabled: {}, trades: STRATEGY_TRADES }
 
+/** GET /admin/strategy-sizing — an invented RENDER history: the size doubled
+ *  for two days (before the change history, so from the Signal Log), then a
+ *  raise to 75 by an invented admin. Invented closes and figures throughout. */
+const SIZING_PERIODS = [
+  { from: '2026-10-04 09:00:00', to: '2026-10-12 07:45:00', base_size: 60, max_size: 180 },
+  { from: '2026-10-12 07:45:00', to: '2026-10-14 09:00:00', base_size: 120, max_size: 360 },
+  { from: '2026-10-14 09:00:00', to: '2026-11-15 10:00:00', base_size: 60, max_size: 180 },
+  { from: '2026-11-15 10:00:00', to: null, base_size: 75, max_size: 225 },
+]
+const SIZING_CHANGES = [
+  { at: '2026-10-12 07:45:00', base_from: 60, base_to: 120, max_from: 180, max_to: 360, source: 'signal_log', by: null, after: '2026-10-11 15:30:00' },
+  { at: '2026-10-14 09:00:00', base_from: 120, base_to: 60, max_from: 360, max_to: 180, source: 'signal_log', by: null, after: '2026-10-13 05:30:00' },
+  { at: '2026-11-15 10:00:00', base_from: 60, base_to: 75, max_from: 180, max_to: 225, source: 'history', by: 'Sample Admin', applied_after_close: false },
+]
+function sizingTrades(scope) {
+  const owners = [['Master', 'master', 's-master', 1]]
+  if (scope === 'all') owners.push(['Alex Rivera', 'user', 's-alex', 0.12], ['Mia Santos', 'user', 's-mia', 0.05])
+  const rows = []
+  let seed = 7
+  const rand = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280)
+  const start = Date.UTC(2026, 9, 4, 12)
+  for (let i = 0; i < 70; i++) {
+    const at = new Date(start + i * 0.95 * 86_400_000 + Math.floor(rand() * 8) * 3_600_000)
+    const closed = at.toISOString().slice(0, 19).replace('T', ' ')
+    const period = SIZING_PERIODS.reduce((hit, p, k) => (p.from <= closed ? k : hit), 0)
+    const base = SIZING_PERIODS[period].base_size
+    const win = rand() < 0.78
+    // The doubled stretch carries one big loss, like the case it was built for.
+    const pctOf = closed.startsWith('2026-10-13') ? -2.4 : win ? 0.12 + rand() * 0.35 : -(0.15 + rand() * 0.55)
+    const step = !win && rand() < 0.4 ? base * (2 / 3) : base
+    owners.forEach(([name, role, uni, weight], k) => {
+      const pct = (pctOf * (base / 60)) * (k === 0 ? 1 : 0.9 + rand() * 0.2)
+      const pnl = Math.round(pct * (k === 0 ? 120 : 30)) / 1
+      rows.push({
+        id: 5000 + i * 3 + k, closed_at: closed,
+        opened_at: new Date(at.getTime() - 5 * 3_600_000).toISOString().slice(0, 19).replace('T', ' '),
+        strategy: i % 9 === 4 ? 'ABCD-v1' : 'VWMA-Reversion', side: i % 3 === 0 ? 'LONG' : 'SHORT',
+        uni_id: uni, owner_name: name, owner_role: role, increments: 1 + (i % 3),
+        pnl, pnl_gross: pnl + 0.9, share: Math.round(pct * weight * 10000) / 10000,
+        share_gross: Math.round((pct + 0.01) * weight * 10000) / 10000,
+        base_size: base, size_used: step, size_source: 'entries',
+      })
+    })
+  }
+  return rows
+}
+const SIZING = (_user, _path, query) => {
+  const ticker = query.get('ticker')
+  if (!ticker) {
+    return {
+      success: true,
+      coins: [
+        { exchange: 'binance', ticker: 'RENDERUSDT', base_size: 75, max_size: 225, enabled: true, trades: 210 },
+        { exchange: 'binance', ticker: 'LTCUSDT', base_size: 1.8, max_size: 5.4, enabled: true, trades: 160 },
+        { exchange: 'binance', ticker: 'SANTOSUSDT', base_size: 400, max_size: 1200, enabled: true, trades: 52 },
+        { exchange: 'binance', ticker: 'ALGOUSDT', base_size: null, max_size: null, enabled: null, trades: 19 },
+        { exchange: 'mexc', ticker: 'LTC_USDT', base_size: 1.8, max_size: 5.4, enabled: true, trades: 12 },
+      ],
+    }
+  }
+  const scope = query.get('scope') === 'all' ? 'all' : 'master'
+  return {
+    success: true, exchange: 'binance', ticker: 'RENDERUSDT', scope,
+    asset: { id: 7, base_size: 75, max_size: 225, enabled: true, pending: null },
+    history_since: '2026-10-25 03:47:52', signal_log_since: '2026-07-29 10:00:00',
+    changes: SIZING_CHANGES, periods: SIZING_PERIODS, trades: sizingTrades(scope),
+  }
+}
+
 /** GET /admin/insights/vs-master — invented customers beside an invented master. */
 const VS_MASTER_BODY = (() => {
   const people = [
@@ -1570,6 +1639,7 @@ const GET = {
   '/admin/affiliate/users/': { success: true, referrals: [] },
   '/admin/users': USERS_BODY,
   '/admin/strategies': STRATEGIES_BODY,
+  '/admin/strategy-sizing': SIZING,
   '/admin/insights/vs-master': VS_MASTER_BODY,
   '/admin/insights/monthly-earnings': MONTHLY_EARNINGS,
   // One customer beside the master, day by day (invented daily %).

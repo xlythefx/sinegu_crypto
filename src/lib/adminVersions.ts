@@ -14,6 +14,30 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-sizing-tab',
+    date: '2026-12-11',
+    kind: 'new',
+    area: 'Strategies',
+    title: 'Strategies → Sizing: see when a coin\'s size changed and what each size earned',
+    summary:
+      'A new Sizing tab on the Strategies page. Pick a coin and see its result over time, with a dashed line at every size change an admin made, labelled with the old and new size and the date and time. A table lists every size the coin has had, with what it made in % and $, the win rate and the result per close. A teal line shows the same trades as if every entry had been one size you pick, so you can see what a bigger or smaller size would have made. Built because the RENDER drop on 13 Oct happened while its size was doubled from 60 to 120.',
+    howItWorks: [
+      'Choose the coin at the top. "Master account" shows the master alone; "Everyone" adds customers and the sub-master, each account counted by how much money it holds.',
+      'Pick dates (this month, last month, or your own From / To) to see what the coin made in that window, overall and per strategy.',
+      '"Size before vs size now" puts the last two sizes side by side: % and $ made, closes, win rate, days live and the result per close. "Per close" is the fair comparison when one size has been live much longer than the other.',
+      'The teal "what if" line: pick 60, 75, 120 or type any size. Each trade is scaled by that size ÷ the size it was really opened at. Example: a trade opened at 120 that lost 2.6% reads −1.3% at 60. Loss or win steps are left out.',
+      'A trade counts under the size it was opened at, even if the size changed before it closed.',
+      'Size changes before 25 Oct come from the Signal Log, which recorded the size of every entry: those are dated by the first entry at the new size, marked "≈". From 25 Oct on, the change history gives the exact time and who made it.',
+      'Percentages are the same as everywhere else on the platform (each day\'s % added, after fees).',
+    ],
+    technical: [
+      'API: GET /admin/strategy-sizing (admin group, full admins only) → StrategySizingController → App\\Services\\Admin\\StrategySizing. No ticker = the coin list (assets + coins with closes, real-money close counts). With exchange + ticker + scope=master|all: changes (asset_changes created/updated/applied with base_size or max_increments; before the first asset_changes row, inferred from trade_logs entry details sizing.base_size / max_size), periods between changes, and every close with share = ReturnCalculator day_share (dailyReturns over all of the accounts\' trades and transfers, then the coin picked out), base_size and size_used (its own filled entries in trade_logs: same uni_id + side, after the previous close; streak_size counts as used). Sub-master closes before SUBMASTER_STRATEGIES_SINCE are left out, as on the Strategies page.',
+      'Website: pages/admin/AdminStrategies now has tabs (?tab=sizing, hidden for collaborators); the old body moved to components/admin/strategies/StrategyListView. Sizing: components/admin/strategies/sizing/*, hooks/useSizingFilters (URL keys coin, who, strat, range, since, until, ifsize), math in lib/strategySizing (days rounded to 2 dp then added, like ReturnCalculator::period).',
+      'Tests: tests/Feature/StrategySizingTest.php, OneReturnTest (the coin\'s shares add up to the same 1.98%), src/lib/strategySizing.test.ts.',
+    ],
+    links: [{ label: 'Strategies → Sizing', href: '/admin/strategies?tab=sizing' }],
+  },
+  {
     id: 'submaster-ann-v3',
     date: '2026-12-11',
     kind: 'new',

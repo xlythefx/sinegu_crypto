@@ -73,6 +73,7 @@ import type {
 import type { AdminSignupInfo } from '../types/signupInfo'
 import type { VsHeadToHead, VsMasterData } from '../types/vsMaster'
 import type { MonthlyEarningsData } from '../types/monthlyEarnings'
+import type { SizingCoin, SizingScope, StrategySizingData } from '../types/strategySizing'
 import type { ActivityPage, ActivitySource, TeamNotice } from '../types/activity'
 
 export async function getMasterStats(): Promise<MasterStats> {
@@ -474,6 +475,26 @@ export async function getStrategies(
     { auth: true },
   )
   return { enabled: res.enabled, trades: res.trades }
+}
+
+/** Strategies → Sizing: the coins the tab can open (full admins). */
+export async function getSizingCoins(): Promise<SizingCoin[]> {
+  const res = await apiFetch<{ success: boolean; coins: SizingCoin[] }>('/admin/strategy-sizing', { auth: true })
+  return Array.isArray(res.coins) ? res.coins : []
+}
+
+/** Strategies → Sizing: one coin's size changes, periods and closes. */
+export async function getStrategySizing(
+  exchange: string,
+  ticker: string,
+  scope: SizingScope,
+): Promise<StrategySizingData> {
+  const params = new URLSearchParams({ exchange, ticker, scope })
+  const { success: _ok, ...data } = await apiFetch<{ success: boolean } & StrategySizingData>(
+    `/admin/strategy-sizing?${params.toString()}`,
+    { auth: true },
+  )
+  return data
 }
 
 export async function setStrategyEnabled(
