@@ -1408,8 +1408,23 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   (2026-11-20 04:00 UTC), with a "Sub-master" accounts chip. Its TradingView
   closes before that ("SubMaster-v1", 19–20 Nov) are left OFF the Strategies
   page (owner, 2026-12-07) — never deleted; its own dashboard keeps them.
-  A second QuantLab strategy on the sub-master would need its own name here
-  first, or it would share this card.
+  **Each QuantLab strategy on it has its own name (since 2026-12-11)**:
+  `hooks.submaster_strategy()` looks up the alert's `strategy` in
+  `hooks.SUBMASTER_STRATEGIES` (compared by `strategy_key`, lower case with
+  spaces/`_`/`-` folded): `ANN Strategy V3` → "ANN Strategy V3 - QuantLab
+  (Submaster)". A name that already is a label is kept; anything else
+  (VWMA-Reversion, the console's Manual-Test, none) still gets the VWMA label.
+  A new QuantLab strategy on the sub-master gets a line in that map BEFORE its
+  rules are switched on, or it shares VWMA's card and pause switch. The API
+  needs nothing: AdminInsights groups sub-master closes by their stored name.
+  - **ANN Strategy V3 on the sub-master (2026-12-11, owner: "still deploy",
+    real money):** 4 QuantLab rules on lab.nexafamily.com, `ANN Strategy V3
+    {BTC,ETH,BNB,RUNE}USDT.P 15m - Pixel Alpha Sub-master` (Binance futures
+    prices, 25x, alias `ANN Strategy V3`), same params as Nexa's `- Nexa Main`
+    V3 rules: BTC long only, bounce 9 %; ETH + BNB long only, 10 %; RUNE both
+    sides, 18 %; volume check 1×. The 4 coins stay open to every feed and keep
+    their usual sizes. On Nexa staging V3 had not passed the deploy criteria
+    yet (28–34 trades per coin, ETH and RUNE in loss, mostly on the old settings).
 - **The Grok connector knows it** (2026-12-08): `who=submaster` (closed
   trades, accounts, users — `Props::WHO`; `who=staff` excludes it,
   `Props::NOT_STAFF`), `feed=submaster` on the signal tools, a `submaster`

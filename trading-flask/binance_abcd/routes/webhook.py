@@ -1951,10 +1951,12 @@ def _handle_webhook(exchange: str, feed: str = MAIN_FEED):
     leverage = _parse_leverage(data.get("leverage"))
     strategy = (str(data.get("strategy")).strip() or None) if data.get("strategy") else None
     # The sub-master's trades carry their own name, never the alert's: QuantLab
-    # sends the master's (hooks.SUBMASTER_STRATEGY). Swapped before the job, so
-    # the pause check, the entry tag, the close and the Signal Log agree.
+    # sends the master's (hooks.SUBMASTER_STRATEGY). Each QuantLab strategy on
+    # it has its own (hooks.submaster_strategy: ANN Strategy V3 since
+    # 2026-12-11). Swapped before the job, so the pause check, the entry tag,
+    # the close and the Signal Log agree.
     if feed == SUBMASTER_FEED:
-        strategy = hooks.SUBMASTER_STRATEGY
+        strategy = hooks.submaster_strategy(strategy)
     target_uni_ids = _normalize_target_uni_ids(data.get("target_uni_ids"))
     # Measured up to the hand-off: what is left (submit + the JSON reply) is
     # microseconds, and the job must not read a value written after it starts.

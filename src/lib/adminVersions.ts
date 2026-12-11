@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'submaster-ann-v3',
+    date: '2026-12-11',
+    kind: 'new',
+    area: 'Strategies',
+    title: 'The sub-master also trades ANN Strategy V3 on BTC, ETH, BNB and RUNE, on its own card',
+    summary:
+      'QuantLab now sends a second strategy to the sub-master account (real money): ANN Strategy V3 on BTC, ETH, BNB and RUNE, with the settings it runs on Nexa since 10 Dec. Until now every sub-master trade was filed under "VWMA Reversion - QuantLab (Submaster)", whatever the signal said, so ANN trades would have been mixed into VWMA\'s results. ANN trades now carry "ANN Strategy V3 - QuantLab (Submaster)" and get their own card and their own on/off switch.',
+    howItWorks: [
+      'Only the sub-master receives these signals. The master and customers never do.',
+      'BTC, ETH and BNB take long trades only. RUNE takes both longs and shorts. Each coin uses its usual size from Trading Assets, up to 3 entries.',
+      'Example: QuantLab buys BTC for ANN. The sub-master opens about 0.005 BTC (around $240 at 25x), and the trade shows on Strategies under "ANN Strategy V3 - QuantLab (Submaster)", not under VWMA.',
+      'Switching the ANN card off stops new ANN trades only. VWMA keeps trading, and the other way round. Closing is never blocked.',
+    ],
+    technical: [
+      'Engine: hooks.submaster_strategy() replaces hooks.SUBMASTER_STRATEGY in routes/webhook._handle_webhook for feed = submaster. SUBMASTER_STRATEGIES maps the alert\'s strategy (strategy_key: lower case, spaces/_/- folded) to its label: "ann-strategy-v3" → "ANN Strategy V3 - QuantLab (Submaster)". A name that already is a label is kept; anything else (VWMA-Reversion, Manual-Test, none) still gets the VWMA label. Tests in tests/test_submaster_feed.py.',
+      'QuantLab (lab.nexafamily.com): 4 rules "ANN Strategy V3 {SYM}USDT.P 15m - Pixel Alpha Sub-master" (ann_v3, Binance futures prices, 25x, alias "ANN Strategy V3"), the same params as the Nexa Main rules, posting to /binance_submaster_webhook with the sub-master secret reused from the VWMA rules.',
+      'API: no logic change. AdminInsights groups sub-master closes by their stored name, so the new card appears with the first ANN close. GuideTools\' sub-master text names both strategies.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'asset-who-trades-it',
     date: '2026-12-10',
     kind: 'new',

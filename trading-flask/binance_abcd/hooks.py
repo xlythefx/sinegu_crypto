@@ -113,6 +113,36 @@ FEED_PATHS = {
 # 2026_12_07_000001_label_submaster_quantlab_trades renamed the history.
 SUBMASTER_STRATEGY = "VWMA Reversion - QuantLab (Submaster)"
 
+# A second QuantLab strategy on the sub-master (owner, 2026-12-11: ANN Strategy
+# V3 on BTC, ETH, BNB and RUNE) keeps a name of its own, so its trades get their
+# own card and its own pause switch instead of folding into VWMA's. Keyed by the
+# alert's `strategy`, compared like strategy_key(). Any other name, or none (the
+# manual console's "Manual-Test", an old alert), still gets SUBMASTER_STRATEGY,
+# exactly as before 2026-12-11.
+SUBMASTER_ANN_V3_STRATEGY = "ANN Strategy V3 - QuantLab (Submaster)"
+SUBMASTER_STRATEGIES = {
+    "ann-strategy-v3": SUBMASTER_ANN_V3_STRATEGY,
+}
+
+
+def strategy_key(name: Optional[str]) -> str:
+    """Lower case, every run of spaces / `_` / `-` as one `-`:
+    "ANN Strategy V3" and "ann_strategy-v3" are the same strategy."""
+    return "-".join((name or "").replace("_", " ").replace("-", " ").lower().split())
+
+
+def submaster_strategy(alert_strategy: Optional[str]) -> str:
+    """The name a sub-master signal trades under (see SUBMASTER_STRATEGY).
+    A name that already IS a sub-master label is kept, so re-sending an open
+    position's own tag names it the same way."""
+    key = strategy_key(alert_strategy)
+    if key in SUBMASTER_STRATEGIES:
+        return SUBMASTER_STRATEGIES[key]
+    for label in (SUBMASTER_STRATEGY, *SUBMASTER_STRATEGIES.values()):
+        if key == strategy_key(label):
+            return label
+    return SUBMASTER_STRATEGY
+
 # TradingView -> webhook shared secret. Required; compared with hmac.compare_digest.
 WEBHOOK_SECRET = _env_str("WEBHOOK_SECRET")
 # The TEST feed's own secret. A separate token so whatever holds it — a test

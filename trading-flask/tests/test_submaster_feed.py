@@ -125,6 +125,50 @@ def test_a_sub_master_signal_carries_its_own_strategy_name_whatever_the_alert_sa
         assert response.get_json()["strategy"] == "VWMA Reversion - QuantLab (Submaster)"
 
 
+def test_ann_v3_on_the_sub_master_gets_its_own_name(client, sub_feed_on):
+    """A second QuantLab strategy on the sub-master (2026-12-11) gets its own
+    card; VWMA and anything unknown keep the VWMA label, as before."""
+    cases = {
+        "ANN Strategy V3": "ANN Strategy V3 - QuantLab (Submaster)",
+        "ann_strategy_v3": "ANN Strategy V3 - QuantLab (Submaster)",
+        "ANN Strategy V3 - QuantLab (Submaster)": "ANN Strategy V3 - QuantLab (Submaster)",
+        "VWMA-Reversion": "VWMA Reversion - QuantLab (Submaster)",
+        "VWMA Reversion - QuantLab (Submaster)": "VWMA Reversion - QuantLab (Submaster)",
+        "Manual-Test": "VWMA Reversion - QuantLab (Submaster)",
+        "ANN Strategy (Original) - QuantLab": "VWMA Reversion - QuantLab (Submaster)",
+    }
+    for sent, expected in cases.items():
+        response, submit = _post(client, "/binance_submaster_webhook",
+                                 {"secret": SUB_SECRET, "action": "BUY", "symbol": "DOGEUSDT", "strategy": sent})
+        assert response.status_code == 200
+        assert submit.call_args.args[5] == expected, sent
+        assert response.get_json()["strategy"] == expected, sent
+
+
+def test_the_main_feed_keeps_ann_v3_as_sent(client):
+    response, submit = _post(client, "/binance_abcd_webhook",
+                             {"secret": MAIN_SECRET, "action": "BUY", "symbol": "DOGEUSDT",
+                              "strategy": "ANN Strategy V3"})
+    assert response.status_code == 200
+    assert submit.call_args.args[5] == "ANN Strategy V3"
+
+
+def test_pausing_one_sub_master_card_leaves_the_other_trading(monkeypatch):
+    import binance_abcd.assets_api as assets_api
+
+    monkeypatch.setitem(assets_api._paused_strategies, "binance",
+                        frozenset({hooks.SUBMASTER_STRATEGY.lower()}))
+    summary, mocks = _run([DIMA], feed="submaster", strategy=hooks.SUBMASTER_ANN_V3_STRATEGY)
+    mocks["entry"].assert_called_once()
+
+    monkeypatch.setitem(assets_api._paused_strategies, "binance",
+                        frozenset({hooks.SUBMASTER_ANN_V3_STRATEGY.lower()}))
+    summary, mocks = _run([DIMA], feed="submaster", strategy=hooks.SUBMASTER_ANN_V3_STRATEGY)
+    mocks["entry"].assert_not_called()
+    summary, mocks = _run([DIMA], feed="submaster", strategy=hooks.SUBMASTER_STRATEGY)
+    mocks["entry"].assert_called_once()
+
+
 def test_the_main_feed_keeps_the_alerts_own_strategy_name(client):
     response, submit = _post(client, "/binance_abcd_webhook",
                              {"secret": MAIN_SECRET, "action": "BUY", "symbol": "DOGEUSDT",
