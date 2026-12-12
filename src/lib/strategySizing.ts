@@ -10,7 +10,8 @@
  * actually placed at (a streak step included): every entry at that size, the
  * loss / win steps left out. Same balance, so its % scales the same way.
  */
-import type { SizingChange, SizingPeriod, SizingTrade } from '../types/strategySizing'
+import type { ExchangeKind } from '../types/exchanges'
+import type { SizingChange, SizingCoin, SizingPeriod, SizingScope, SizingTrade } from '../types/strategySizing'
 
 /** The UTC day of a stored 'YYYY-MM-DD HH:MM:SS'. */
 export function utcDay(at: string): string {
@@ -210,4 +211,88 @@ export function sizeChoices(periods: SizingPeriod[], current: number | null): nu
 export function periodDays(p: SizingPeriod, now: number = Date.now()): number {
   const end = p.to ? atMs(p.to) : now
   return Math.max(1, Math.round((end - atMs(p.from)) / 86_400_000))
+}
+
+/* ── The coin picker ─────────────────────────────────────────────────── */
+
+/** Closes a coin has in the view picked: the master's, or everyone's. */
+export function coinCount(c: SizingCoin, who: SizingScope): number {
+  return who === 'master' ? c.master_trades : c.trades
+}
+
+/** The newest close in the view picked (UTC 'YYYY-MM-DD HH:MM:SS'), or null. */
+export function coinLastClosed(c: SizingCoin, who: SizingScope): string | null {
+  return who === 'master' ? c.master_last_closed_at : c.last_closed_at
+}
+
+/** "RENDERUSDT", "render/usdt", "Render" → the letters a search compares. */
+const searchKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+export interface CoinGroup {
+  exchange: ExchangeKind
+  /** Coins with closes in this view, most first (ties A–Z). */
+  active: SizingCoin[]
+  /** Coins with none in this view, A–Z — still pickable. */
+  quiet: SizingCoin[]
+}
+
+/**
+ * The picker's list: coins matching `query` (any part of the ticker, so
+ * "rend", "LTC/USDT" and "ltc_usdt" all work), on `exchange` or every one,
+ * grouped by exchange in the usual order. Groups with no match are dropped.
+ */
+export function rankCoins(
+  coins: SizingCoin[],
+  who: SizingScope,
+  query = '',
+  exchange: ExchangeKind | 'all' = 'all',
+): CoinGroup[] {
+  const q = searchKey(query)
+  const order: ExchangeKind[] = ['binance', 'bybit', 'mexc']
+  const byName = (a: SizingCoin, b: SizingCoin) => a.ticker.localeCompare(b.ticker)
+  return order
+    .filter((x) => exchange === 'all' || x === exchange)
+    .map((x) => {
+      const mine = coins.filter((c) => c.exchange === x && (!q || searchKey(c.ticker).includes(q)))
+      return {
+        exchange: x,
+        active: mine
+          .filter((c) => coinCount(c, who) > 0)
+          .sort((a, b) => coinCount(b, who) - coinCount(a, who) || byName(a, b)),
+        quiet: mine.filter((c) => coinCount(c, who) === 0).sort(byName),
+      }
+    })
+    .filter((g) => g.active.length + g.quiet.length > 0)
+}
+
+/* ── The guide's live example ────────────────────────────────────────── */
+
+export interface WhatIfExample {
+  trade: SizingTrade
+  /** The size it was opened at. */
+  used: number
+  /** The "what if" size. */
+  size: number
+  /** Its share of the return as it happened, and at `size` (% points). */
+  actual: number
+  whatIf: number
+}
+
+/**
+ * The close the "what if" moves most, to explain the teal line with a real
+ * trade of the coin on screen. Null when every close was opened at that size
+ * (the teal line then sits on the gold one).
+ */
+export function whatIfExample(trades: SizingTrade[], size: number | null): WhatIfExample | null {
+  if (size === null || !(size > 0)) return null
+  let best: WhatIfExample | null = null
+  for (const t of trades) {
+    const used = t.size_used ?? t.base_size
+    if (t.share === null || !used || !(used > 0) || Math.abs(used - size) < 1e-9) continue
+    const whatIf = t.share * (size / used)
+    if (!best || Math.abs(whatIf - t.share) > Math.abs(best.whatIf - best.actual)) {
+      best = { trade: t, used, size, actual: t.share, whatIf }
+    }
+  }
+  return best
 }

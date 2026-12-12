@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Info, LineChart } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { GraduationCap, HelpCircle, LineChart } from 'lucide-react'
 import DataState from '../../../dashboard/DataState'
 import {
   ActiveFilters,
@@ -10,15 +10,15 @@ import {
   Segmented,
   type ActiveFilterItem,
 } from '../../../ui/filters'
-import { EXCHANGE_META } from '../../../exchanges/meta'
 import { useApiData } from '../../../../hooks/useApiData'
 import { useSizingFilters } from '../../../../hooks/useSizingFilters'
 import { displaySymbol } from '../../../../lib/chart'
 import { MONTH_DATE_PRESETS, dateRangeLabel } from '../../../../lib/dateRange'
-import { fmtDateTimeUtc, fmtMediumDate } from '../../../../lib/format'
+import { fmtSignedMoney, fmtSignedPct } from '../../../../lib/format'
 import {
   atMs,
   closedBetween,
+  type CurvePoint,
   dailyCurve,
   fmtSize,
   periodIndexOf,
@@ -28,9 +28,12 @@ import {
   summarize,
 } from '../../../../lib/strategySizing'
 import { getSizingCoins, getStrategySizing } from '../../../../services/admin'
-import type { SizingCoin, SizingScope, StrategySizingData } from '../../../../types/strategySizing'
+import type { SizingCoin, SizingScope } from '../../../../types/strategySizing'
+import CoinPickerModal from './CoinPickerModal'
+import SizingCoinHeader from './SizingCoinHeader'
+import SizingGuideModal from './SizingGuideModal'
 import SizingChart from './SizingChart'
-import { WHAT_IF_COLOR } from './sizingShared'
+import { GUIDE_SEEN_KEY, WHAT_IF_COLOR, coinValue, type GuideStep } from './sizingShared'
 import SizingCompareCard from './SizingCompareCard'
 import SizingPeriodsCard, { type PeriodRow } from './SizingPeriodsCard'
 import SizingRangeCard from './SizingRangeCard'
@@ -39,8 +42,6 @@ const WHO_OPTIONS: { value: SizingScope; label: string }[] = [
   { value: 'master', label: 'Master account' },
   { value: 'all', label: 'Everyone' },
 ]
-
-const coinValue = (c: Pick<SizingCoin, 'exchange' | 'ticker'>) => `${c.exchange}:${c.ticker}`
 
 /** The coin in the URL, else the most traded one on Binance (then anywhere). */
 function pickCoin(value: string, coins: SizingCoin[]): SizingCoin | null {
@@ -59,6 +60,21 @@ function pickCoin(value: string, coins: SizingCoin[]): SizingCoin | null {
 export default function SizingTab() {
   const f = useSizingFilters()
   const [unit, setUnit] = useState<'pct' | 'usd'>('pct')
+  const [picking, setPicking] = useState(false)
+  const [guide, setGuide] = useState<GuideStep | null>(null)
+  const [guideSeen, setGuideSeen] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_SEEN_KEY) === '1'
+    } catch {
+      return true
+    }
+  })
+  const closePicker = useCallback(() => setPicking(false), [])
+  const closeGuide = useCallback(() => setGuide(null), [])
+  const openGuide = (step: GuideStep) => {
+    setGuide(step)
+    setGuideSeen(true)
+  }
   const coins = useApiData(getSizingCoins)
   const coinList = useMemo(() => coins.data ?? [], [coins.data])
   const coin = pickCoin(f.coin, coinList)
@@ -103,13 +119,6 @@ export default function SizingTab() {
   const end = f.to ? Math.min(now, Date.parse(`${f.to}T23:59:59Z`)) : now
   const changesInView = (data?.changes ?? []).filter((c) => atMs(c.at) >= start && atMs(c.at) <= end)
 
-  const coinOptions = coinList.map((c) => ({
-    value: coinValue(c),
-    label: displaySymbol(c.ticker) + (c.base_size === null ? ' (removed)' : ''),
-    count: c.trades,
-    group: EXCHANGE_META[c.exchange]?.label ?? c.exchange,
-  }))
-
   const chips: ActiveFilterItem[] = [
     ...(f.who !== 'master' ? [{ key: 'who', label: 'Trades: everyone', onRemove: () => f.setWho('master') }] : []),
     ...(strat ? [{ key: 'strat', label: `Strategy: ${strat}`, onRemove: () => f.setStrat('') }] : []),
@@ -128,16 +137,16 @@ export default function SizingTab() {
 
   return (
     <div className="flex flex-col gap-[18px]">
+      {coin && (
+        <SizingCoinHeader
+          coin={coin}
+          who={f.who}
+          data={data && coinValue(data) === coinValue(coin) ? data : null}
+          onOpen={() => setPicking(true)}
+        />
+      )}
       <div className="flex flex-col gap-2.5">
         <FilterPanel activeCount={chips.length} onClearAll={clearAll} summary={data ? `${inRange.length.toLocaleString()} closes${inRange.length !== trades.length ? ` of ${trades.length.toLocaleString()}` : ''}` : undefined}>
-          <FilterGroup label="Coin">
-            <FilterSelect
-              value={coin ? coinValue(coin) : ''}
-              onChange={f.setCoin}
-              options={coinOptions}
-              ariaLabel="Coin"
-            />
-          </FilterGroup>
           <FilterGroup label="Whose trades">
             <Segmented size="sm" value={f.who} onChange={f.setWho} options={WHO_OPTIONS} ariaLabel="Whose trades" />
           </FilterGroup>
@@ -167,8 +176,6 @@ export default function SizingTab() {
         />
       ) : (
         <div key={`${coinValue(data)}|${f.who}|${strat}|${f.range}|${f.from}|${f.to}`} className="flex flex-col gap-[18px] animate-[fadeup_0.35s_ease-out]">
-          <SizeNowStrip data={data} />
-
           <section className="rounded-card border border-border bg-surface p-card">
             <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -184,16 +191,29 @@ export default function SizingTab() {
                   </div>
                 </div>
               </div>
-              <Segmented
-                size="sm"
-                value={unit}
-                onChange={setUnit}
-                options={[
-                  { value: 'pct', label: '%' },
-                  { value: 'usd', label: '$' },
-                ]}
-                ariaLabel="Show the result in"
-              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openGuide('line')}
+                  className="relative flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-pill border border-border bg-surface2 px-3 text-[12px] font-semibold text-text transition-colors hover:border-accent-line"
+                >
+                  <GraduationCap size={14} className="text-accent" aria-hidden="true" />
+                  How to read this
+                  {!guideSeen && (
+                    <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface bg-accent" aria-hidden="true" />
+                  )}
+                </button>
+                <Segmented
+                  size="sm"
+                  value={unit}
+                  onChange={setUnit}
+                  options={[
+                    { value: 'pct', label: '%' },
+                    { value: 'usd', label: '$' },
+                  ]}
+                  ariaLabel="Show the result in"
+                />
+              </div>
             </div>
 
             {points.length === 0 ? (
@@ -201,22 +221,33 @@ export default function SizingTab() {
                 No closes on {displaySymbol(data.ticker)} in these dates.
               </p>
             ) : (
-              <SizingChart
-                points={points}
-                changes={changesInView}
-                periods={data.periods}
-                start={start}
-                end={end}
-                unit={unit}
-                whatIf={whatIf}
-              />
+              <>
+                <SizingLegend last={points[points.length - 1]} unit={unit} whatIf={whatIf} changes={changesInView.length} />
+                <SizingChart
+                  points={points}
+                  changes={changesInView}
+                  periods={data.periods}
+                  start={start}
+                  end={end}
+                  unit={unit}
+                  whatIf={whatIf}
+                />
+              </>
             )}
 
             {/* The "what if" size: the coin's sizes so far, or any typed one. */}
             <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-hair pt-3">
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
-                <span className="inline-block h-0.5 w-4 rounded" style={{ background: WHAT_IF_COLOR }} aria-hidden="true" />
-                Compare with every entry at size
+              <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-text">
+                <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: WHAT_IF_COLOR }} aria-hidden="true" />
+                What if every entry was size
+                <button
+                  type="button"
+                  onClick={() => openGuide('whatif')}
+                  className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-surface2 hover:text-accent"
+                  aria-label="What is the teal line?"
+                >
+                  <HelpCircle size={15} />
+                </button>
               </span>
               <Segmented
                 size="sm"
@@ -230,9 +261,17 @@ export default function SizingTab() {
               />
               <WhatIfInput key={String(whatIf)} initial={whatIf} onApply={(v) => f.setIfSize(v)} />
             </div>
-            <p className="mt-2 text-[11.5px] leading-relaxed text-faint">
-              The teal line is the same closes as if every entry had been that size: each close scaled by that size ÷ the
-              size it was opened at. Loss or win steps are left out, and fills are assumed the same.
+            <p className="mt-2 text-[12px] leading-relaxed text-muted">
+              {whatIf === null
+                ? 'Pick a size to draw the teal line: the same closes, as if every entry had been that size.'
+                : `Teal = the same closes, each resized to ${fmtSize(whatIf)} (a trade opened at ${fmtSize(whatIf * 2)} counts half). Same balance and prices; streak steps ignored.`}{' '}
+              <button
+                type="button"
+                onClick={() => openGuide('whatif')}
+                className="cursor-pointer font-semibold text-accent underline-offset-2 hover:underline"
+              >
+                How it works
+              </button>
             </p>
           </section>
 
@@ -244,38 +283,27 @@ export default function SizingTab() {
           {rows.length > 0 && <SizingPeriodsCard rows={rows} whatIf={whatIf} />}
         </div>
       )}
-    </div>
-  )
-}
 
-/** "Size now 60 · max 180", a waiting change, and where the old sizes come from. */
-function SizeNowStrip({ data }: { data: StrategySizingData }) {
-  const a = data.asset
-  return (
-    <div className="flex flex-wrap items-start gap-x-5 gap-y-1.5 rounded-row border border-border bg-surface2 px-3.5 py-2.5 text-[12.5px]">
-      <span className="font-semibold text-text">
-        {a ? (
-          <>
-            Size now <b className="font-mono">{fmtSize(a.base_size)}</b> · max <b className="font-mono">{fmtSize(a.max_size)}</b>
-            {!a.enabled && <span className="ml-1.5 text-muted">(switched off)</span>}
-          </>
-        ) : (
-          'This coin is no longer in Trading Assets'
-        )}
-      </span>
-      {a?.pending && (
-        <span className="text-accent">
-          Waiting to go live after the open position closes: size {fmtSize(a.pending.base_size)}
-          {a.pending.max_size !== null && ` · max ${fmtSize(a.pending.max_size)}`}
-        </span>
-      )}
-      {data.history_since && (
-        <span className="flex items-start gap-1.5 text-muted">
-          <Info size={13} className="mt-[3px] flex-none" aria-hidden="true" />
-          Changes before {fmtMediumDate(data.history_since)} are read from the Signal Log (≈ the first entry at the new
-          size); from then on, from the change history.
-          {data.signal_log_since && ` The Signal Log starts ${fmtDateTimeUtc(data.signal_log_since)} UTC.`}
-        </span>
+      <CoinPickerModal
+        open={picking}
+        coins={coinList}
+        who={f.who}
+        value={coin ? coinValue(coin) : ''}
+        onPick={f.setCoin}
+        onClose={closePicker}
+      />
+      {data && (
+        <SizingGuideModal
+          open={guide !== null}
+          startAt={guide ?? 'line'}
+          onClose={closeGuide}
+          ticker={data.ticker}
+          who={f.who}
+          trades={inRange}
+          changes={changesInView}
+          size={whatIf ?? current}
+          historySince={data.history_since}
+        />
       )}
     </div>
   )
@@ -313,5 +341,45 @@ function WhatIfInput({ initial, onApply }: { initial: number | null; onApply: (v
         Show
       </button>
     </form>
+  )
+}
+
+/** What each line is, with where it ends — the two figures the chart compares. */
+function SizingLegend({
+  last,
+  unit,
+  whatIf,
+  changes,
+}: {
+  last: CurvePoint
+  unit: 'pct' | 'usd'
+  whatIf: number | null
+  changes: number
+}) {
+  const fmt = (v: number) => (unit === 'pct' ? fmtSignedPct(v, 2) : fmtSignedMoney(v))
+  const actual = unit === 'pct' ? last.pct : last.pnl
+  const other = unit === 'pct' ? last.whatIfPct : last.whatIfPnl
+  const tone = (v: number) => (v < 0 ? 'text-red' : 'text-green')
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-muted">
+      <span className="flex items-center gap-1.5">
+        <span className="inline-block w-4 border-t-[2.5px] border-accent" aria-hidden="true" />
+        As it happened
+        <b className={`font-mono font-bold ${tone(actual)}`}>{fmt(actual)}</b>
+      </span>
+      {whatIf !== null && (
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: WHAT_IF_COLOR }} aria-hidden="true" />
+          If every entry was {fmtSize(whatIf)}
+          <b className={`font-mono font-bold ${tone(other)}`}>{fmt(other)}</b>
+        </span>
+      )}
+      {changes > 0 && (
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-3 border-l-[1.5px] border-dashed border-accent" aria-hidden="true" />
+          Size change
+        </span>
+      )}
+    </div>
   )
 }

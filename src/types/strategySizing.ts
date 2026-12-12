@@ -16,8 +16,17 @@ export interface SizingCoin {
   base_size: number | null
   max_size: number | null
   enabled: boolean | null
-  /** Real-money closes on it, every account. */
+  /** The coin's logo (`assets.asset_image`), null when none or no asset row. */
+  asset_image: string | null
+  /** Signal feeds that may open trades on it; null = every feed. */
+  feeds: string[] | null
+  /** Real-money closes on it, counted like the "Everyone" view counts them. */
   trades: number
+  /** The master account's closes on it (the "Master account" view). */
+  master_trades: number
+  /** UTC 'YYYY-MM-DD HH:MM:SS' of the newest close, per scope; null = none. */
+  last_closed_at: string | null
+  master_last_closed_at: string | null
 }
 
 /** A size change an admin made (base size and / or max position size). */

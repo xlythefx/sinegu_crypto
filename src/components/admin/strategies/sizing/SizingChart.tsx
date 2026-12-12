@@ -155,6 +155,21 @@ export default function SizingChart({ points, changes, periods, start, end, unit
             />
           ))}
           <g data-axis="">
+            {/* Each stretch says the size it traded at, at its foot. */}
+            {bands.length > 1 &&
+              bands.map((b) =>
+                b.w >= 64 && periods[b.i].base_size !== null ? (
+                  <text
+                    key={`size-${b.i}`}
+                    x={b.x + b.w / 2}
+                    y={TOP + PLOT - 7}
+                    textAnchor="middle"
+                    className="fill-muted font-mono text-[10.5px]"
+                  >
+                    size {fmtSize(periods[b.i].base_size)}
+                  </text>
+                ) : null,
+              )}
             {axis.ticks.map((t) => (
               <g key={t}>
                 {t !== 0 && <line x1={AXIS} y1={yOf(t)} x2={width} y2={yOf(t)} stroke="var(--hair)" strokeWidth="1" />}

@@ -3,6 +3,9 @@ import {
   atMs,
   changeLabel,
   closedBetween,
+  coinCount,
+  rankCoins,
+  whatIfExample,
   dailyCurve,
   fmtSize,
   periodIndexOf,
@@ -10,7 +13,7 @@ import {
   sizeFactor,
   summarize,
 } from './strategySizing'
-import type { SizingPeriod, SizingTrade } from '../types/strategySizing'
+import type { SizingCoin, SizingPeriod, SizingTrade } from '../types/strategySizing'
 
 function trade(over: Partial<SizingTrade>): SizingTrade {
   return {
@@ -101,5 +104,76 @@ describe('strategySizing', () => {
     expect(changeLabel({ at: '', base_from: 60, base_to: 120, max_from: 180, max_to: 360, source: 'history', by: null })).toBe('60 → 120')
     expect(changeLabel({ at: '', base_from: 60, base_to: 60, max_from: 180, max_to: 240, source: 'history', by: null })).toBe('max 180 → 240')
     expect(sizeChoices(periods, 75)).toEqual([60, 75, 120])
+  })
+})
+
+function coin(over: Partial<SizingCoin>): SizingCoin {
+  return {
+    exchange: 'binance',
+    ticker: 'RENDERUSDT',
+    base_size: 60,
+    max_size: 180,
+    enabled: true,
+    asset_image: null,
+    feeds: null,
+    trades: 0,
+    master_trades: 0,
+    last_closed_at: null,
+    master_last_closed_at: null,
+    ...over,
+  }
+}
+
+describe('rankCoins', () => {
+  const coins = [
+    coin({ ticker: 'RENDERUSDT', trades: 286, master_trades: 47 }),
+    coin({ ticker: 'LTCUSDT', trades: 373, master_trades: 90 }),
+    coin({ ticker: 'QNTUSDT', trades: 33, master_trades: 0 }),
+    coin({ ticker: 'ETHUSDT' }),
+    coin({ exchange: 'mexc', ticker: 'LTC_USDT', trades: 4, master_trades: 4 }),
+    coin({ exchange: 'bybit', ticker: 'RENDERUSDT' }),
+  ]
+
+  it('counts the view on screen: the master or everyone', () => {
+    expect(coinCount(coins[0], 'master')).toBe(47)
+    expect(coinCount(coins[0], 'all')).toBe(286)
+  })
+
+  it('groups by exchange in the usual order, most closes first, none-yet apart', () => {
+    const g = rankCoins(coins, 'master')
+    expect(g.map((x) => x.exchange)).toEqual(['binance', 'bybit', 'mexc'])
+    expect(g[0].active.map((c) => c.ticker)).toEqual(['LTCUSDT', 'RENDERUSDT'])
+    // QNT has everyone's closes but none of the master's.
+    expect(g[0].quiet.map((c) => c.ticker)).toEqual(['ETHUSDT', 'QNTUSDT'])
+    expect(rankCoins(coins, 'all')[0].active.map((c) => c.ticker)).toEqual(['LTCUSDT', 'RENDERUSDT', 'QNTUSDT'])
+  })
+
+  it('matches any part of the ticker, however it is typed', () => {
+    const g = rankCoins(coins, 'master', 'ltc/usdt')
+    expect(g.map((x) => [x.exchange, x.active.map((c) => c.ticker)])).toEqual([
+      ['binance', ['LTCUSDT']],
+      ['mexc', ['LTC_USDT']],
+    ])
+    expect(rankCoins(coins, 'master', 'rend', 'bybit')[0].quiet[0].exchange).toBe('bybit')
+    expect(rankCoins(coins, 'master', 'doge')).toEqual([])
+  })
+})
+
+describe('whatIfExample', () => {
+  it('picks the close the size moves most, from the size it was opened at', () => {
+    const trades = [
+      trade({ id: 1, share: 0.5, size_used: 60 }),
+      trade({ id: 2, share: -2.5855, size_used: 120, base_size: 120 }),
+      trade({ id: 3, share: 0.2468, size_used: 40 }),
+    ]
+    const ex = whatIfExample(trades, 60)!
+    expect(ex.trade.id).toBe(2)
+    expect(ex.used).toBe(120)
+    expect(ex.whatIf).toBeCloseTo(-1.29275, 5)
+  })
+
+  it('has nothing to show when every close was opened at that size', () => {
+    expect(whatIfExample([trade({ size_used: 60 })], 60)).toBeNull()
+    expect(whatIfExample([trade({})], null)).toBeNull()
   })
 })

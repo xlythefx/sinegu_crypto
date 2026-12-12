@@ -1180,13 +1180,26 @@ const SIZING = (_user, _path, query) => {
   if (!ticker) {
     return {
       success: true,
+      // Invented coins and counts. Fields: base, max, enabled, image, feeds,
+      // everyone's closes, the master's, days since the last close.
       coins: [
-        { exchange: 'binance', ticker: 'RENDERUSDT', base_size: 75, max_size: 225, enabled: true, trades: 210 },
-        { exchange: 'binance', ticker: 'LTCUSDT', base_size: 1.8, max_size: 5.4, enabled: true, trades: 160 },
-        { exchange: 'binance', ticker: 'SANTOSUSDT', base_size: 400, max_size: 1200, enabled: true, trades: 52 },
-        { exchange: 'binance', ticker: 'ALGOUSDT', base_size: null, max_size: null, enabled: null, trades: 19 },
-        { exchange: 'mexc', ticker: 'LTC_USDT', base_size: 1.8, max_size: 5.4, enabled: true, trades: 12 },
-      ],
+        ['binance', 'RENDERUSDT', 75, 225, true, '/render-logo.jpg', null, 210, 70, 0],
+        ['binance', 'LTCUSDT', 1.8, 5.4, true, '/litecoin-logo.jpg', null, 160, 64, 1],
+        ['binance', 'SANTOSUSDT', 400, 1200, true, null, ['submaster'], 52, 18, 2],
+        ['binance', 'ATOMUSDT', 40, 120, true, null, null, 31, 11, 4],
+        ['binance', 'QNTUSDT', 0.5, 1.5, true, null, ['submaster'], 22, 0, 1],
+        ['binance', 'BTCUSDT', 0.005, 0.015, false, null, null, 28, 9, 40],
+        ['binance', 'ETHUSDT', 0.1, 0.3, true, null, null, 0, 0, null],
+        ['binance', 'ALGOUSDT', null, null, null, null, null, 19, 7, 60],
+        ['bybit', 'LTCUSDT', 0.5, 1.5, true, '/litecoin-logo.jpg', null, 0, 0, null],
+        ['mexc', 'LTC_USDT', 1.8, 5.4, true, '/litecoin-logo.jpg', null, 12, 4, 6],
+      ].map(([exchange, ticker, base_size, max_size, enabled, asset_image, feeds, trades, master_trades, days]) => {
+        const last = days === null ? null : new Date(Date.now() - days * 86_400_000 - 3_600_000).toISOString().slice(0, 19).replace('T', ' ')
+        return {
+          exchange, ticker, base_size, max_size, enabled, asset_image, feeds, trades, master_trades,
+          last_closed_at: last, master_last_closed_at: master_trades ? last : null,
+        }
+      }),
     }
   }
   const scope = query.get('scope') === 'all' ? 'all' : 'master'

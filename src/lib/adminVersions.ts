@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-sizing-coin-picker-guide',
+    date: '2026-12-12',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'Sizing tab: a coin picker, a step-by-step guide, and clearer "what if" wording',
+    summary:
+      'The coin is now picked from a window with a search box, every coin\'s logo, how many closes it has, when it last traded and its size now. A "How to read this" guide walks through the chart in four short steps, each shown on the coin you have open. The teal comparison line is now called "What if every entry was size…", and the chart says where both lines end.',
+    howItWorks: [
+      'Click the coin at the top (or "Change"). Type "ren" to find RENDER, or pick an exchange. Coins with no closes in this view are folded at the bottom.',
+      'The closes count follows "Whose trades": RENDER shows 47 for the master account and 286 for everyone. Before, the list always showed everyone\'s count (287, one too many) even while the page showed the master.',
+      'Example from the guide on RENDER: the 13 Oct short was opened at size 120 and lost 2.59%. At size 60 it would have lost 1.29%. In total, +2.41% as it happened, +3.92% if every entry had been 60.',
+      'Each shaded stretch of the chart now says the size it traded at ("size 120").',
+    ],
+    technical: [
+      'GET /admin/strategy-sizing (no ticker) now returns per coin: master_trades, last_closed_at, master_last_closed_at, asset_image, feeds. Counts leave out the sub-master\'s closes before AdminInsights::SUBMASTER_STRATEGIES_SINCE, as forCoin() does.',
+      'Frontend: sizing/CoinPickerModal (bottom sheet on a phone, arrow keys between tiles), SizingCoinHeader (replaces the "Size now" strip and the Coin select), SizingGuideModal (4 steps, live example from lib/strategySizing whatIfExample), rankCoins.',
+    ],
+    links: [{ label: 'Sizing tab', href: '/admin/strategies?tab=sizing' }],
+  },
+  {
     id: 'submaster-ann-v3-short-name',
     date: '2026-12-11',
     kind: 'improved',

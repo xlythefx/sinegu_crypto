@@ -1,6 +1,7 @@
-import { fmtDateTimeUtc } from '../../../../lib/format'
-import { fmtSize } from '../../../../lib/strategySizing'
-import type { SizingChange } from '../../../../types/strategySizing'
+import { displaySymbol } from '../../../../lib/chart'
+import { fmtAgo, fmtDateTimeUtc } from '../../../../lib/format'
+import { atMs, fmtSize } from '../../../../lib/strategySizing'
+import type { SizingChange, SizingCoin } from '../../../../types/strategySizing'
 
 /** The "what if" line's colour, the theme's teal (light and dark). */
 export const WHAT_IF_COLOR = 'var(--teal)'
@@ -14,3 +15,20 @@ export function changeTitle(c: SizingChange): string {
   }
   return `Size ${fmtSize(c.base_from)} → ${fmtSize(c.base_to)}${max}${who}, live ${fmtDateTimeUtc(c.at)} UTC${c.applied_after_close ? ' (saved while a position was open, live when it closed)' : ''}.`
 }
+
+export const coinValue = (c: Pick<SizingCoin, 'exchange' | 'ticker'>) => `${c.exchange}:${c.ticker}`
+
+/** "1 d ago" for a stored UTC 'YYYY-MM-DD HH:MM:SS'. */
+export const agoUtc = (at: string | null) => (at ? fmtAgo(new Date(atMs(at)).toISOString()) : 'never')
+
+/** "RENDER" and "/USDT", so the coin reads first and the quote stays quiet. */
+export function coinParts(ticker: string): [string, string] {
+  const [base, quote] = displaySymbol(ticker).split('/')
+  return [base || ticker, quote ? `/${quote}` : '']
+}
+
+/** Remembered per device: once opened, the "new" dot on the button goes. */
+export const GUIDE_SEEN_KEY = 'pixel-alpha.sizing-guide-seen'
+
+export const GUIDE_STEPS = ['line', 'changes', 'whatif', 'cards'] as const
+export type GuideStep = (typeof GUIDE_STEPS)[number]

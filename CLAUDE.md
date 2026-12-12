@@ -548,6 +548,15 @@ paragraph below describes another method, this section wins.
   when a step applied: same uni_id + side, after the previous close), which
   is what the what-if divides by. The page adds days rounded to 2 dp
   (`lib/strategySizing`), like `ReturnCalculator::period`.
+  **2026-12-12 (the user):** the coin is picked in `CoinPickerModal` (a
+  search, exchange chips, tiles with logo / closes / last close / size;
+  a bottom sheet on a phone), opened from `SizingCoinHeader`. The coin list
+  carries counts for BOTH scopes (`trades` = everyone, `master_trades`) and
+  must count exactly as `forCoin()` does (the sub-master's closes before
+  QuantLab left out — a test compares the two), so the picker's number is
+  the page's. "How to read this" = `SizingGuideModal`, four steps, each
+  with a live line worked out from the coin on screen (`whatIfExample`).
+  The what-if is labelled "What if every entry was size …".
 
 ## Activity log + Notifications (Dima, 2026-11-23)
 
