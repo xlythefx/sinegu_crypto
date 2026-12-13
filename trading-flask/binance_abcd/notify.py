@@ -921,10 +921,13 @@ def _credential_fixes(failures: list[tuple]) -> list[str]:
 
 def notify_retry_abandoned(
     action: str, ticker: str, uni_ids: list, attempts: int, *, test_feed: bool = False,
-    feed: Optional[str] = None,
+    feed: Optional[str] = None, why: Optional[str] = None,
 ) -> None:
     """The engine has STOPPED retrying — the one moment a human is actually
     needed, and until now it was a log line nobody reads.
+
+    `why` replaces "gave up after N attempt(s)" when the reason is not the
+    attempts running out (a retry too old to run after a restart).
 
     Sent both when the attempts run out and when a retry run hits a failure
     that is no longer worth repeating. Identifies users by uni_id rather than
@@ -937,12 +940,13 @@ def notify_retry_abandoned(
     if not uni_ids:
         return
     is_exit = action.upper().startswith("EXIT")
+    gave_up = _esc(why) if why else f"gave up after {attempts} attempt(s)"
     if is_exit:
         head = "🔴 <b>EXIT FAILED — MANUAL ACTION REQUIRED</b>"
-        sub = f"gave up after {attempts} attempt(s) — positions may still be OPEN for:"
+        sub = f"{gave_up} — positions may still be OPEN for:"
     else:
         head = "⚠️ <b>ENTRY ABANDONED</b>"
-        sub = f"gave up after {attempts} attempt(s) — no order was placed for:"
+        sub = f"{gave_up} — no order was placed for:"
     if test_feed:
         head = f"{_feed_banner(feed)}\n{head}"
     lines = [head, f"{_esc(ticker)} ({_esc(action)}) — {sub}"]
@@ -1142,6 +1146,28 @@ def notify_duplicate_signal(
         _send_private(f"{_feed_banner(feed)}\n{text}")
     else:
         _send_admin(text)
+
+
+def notify_restart_leftovers(rerun: list[dict], reported: list[dict]) -> None:
+    """ADMIN-only note after a restart that cut signals off mid-way
+    (restart_safety.recover): which exits were run again, and which signals
+    a person must check. Private — never the public fallback — because the
+    exits were re-run silently and only the admins need to look."""
+    from binance_abcd.restart_safety import describe
+
+    lines = ["🔄 <b>Engine restarted while signals were still running</b>"]
+    if rerun:
+        lines.append("Run again (closes re-read every position first, so nothing closes twice):")
+        lines += [f"• {_esc(describe(e))}" for e in rerun]
+    if reported:
+        lines.append("<b>Not run again — please check Admin → Open positions:</b>")
+        lines += [f"• {_esc(describe(e))}" for e in reported]
+        lines.append(
+            "An entry is never repeated, because some accounts may have filled before the restart "
+            "and a second run would open them twice. A close older than "
+            f"{hooks.RESTART_REPLAY_SECONDS / 60:.0f} minutes is not repeated either."
+        )
+    _send_private("\n".join(lines))
 
 
 def _send_private(text: str) -> None:

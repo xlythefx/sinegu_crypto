@@ -29,7 +29,19 @@ from typing import Any, Optional, Sequence
 
 from flask import Blueprint, jsonify, request
 
-from binance_abcd import daily_alerts, engine_client, exchange_limit, hooks, key_status, notify, stuck_exits, symbol_locks
+from binance_abcd import (
+    coin_queue,
+    daily_alerts,
+    engine_client,
+    exchange_limit,
+    hooks,
+    key_status,
+    notify,
+    restart_safety,
+    state_file,
+    stuck_exits,
+    symbol_locks,
+)
 from binance_abcd.accounts_api import fetch_accounts
 from binance_abcd.assets_api import ASSET_FEED_OFF, STRATEGY_PAUSED, feed_allowed, get_asset, strategy_paused
 from binance_abcd.assets_api import rejection as asset_rejection
@@ -1411,9 +1423,52 @@ def _process_trade_job(
     feed: Optional[str] = MAIN_FEED,
     delivery: Optional[dict] = None,
     received_perf: Optional[float] = None,
+    journal_id: Optional[str] = None,
+) -> dict:
+    """Every trade job — a live signal, a retry, an admin's close — runs
+    through here (2026-12-13):
+    - one at a time per coin, in arrival order (coin_queue): the job waits
+      for the one ahead of it on the same coin, so it reads the open size
+      that one wrote and a close never overtakes the entry before it;
+    - counted as running, so a stop waits for it (restart_safety.wait_idle);
+    - and, for a live signal, taken off the restart journal when it ends
+      (`journal_id`, written by the webhook when it accepted the signal).
+    The job itself is _trade_job."""
+    restart_safety.job_started()
+    try:
+        with coin_queue.turn(ticker, hooks.COIN_QUEUE_WAIT_SECONDS) as queued_ms:
+            return _trade_job(
+                action, ticker, price, leverage, strategy, target_uni_ids,
+                is_retry=is_retry, announce=announce, exchanges=exchanges, targets=targets,
+                feed=feed, delivery=delivery, received_perf=received_perf, queued_ms=queued_ms,
+            )
+    finally:
+        restart_safety.end(journal_id)
+        restart_safety.job_finished()
+
+
+def _trade_job(
+    action: str,
+    ticker: str,
+    price: Optional[float],
+    leverage: Optional[int],
+    strategy: Optional[str],
+    target_uni_ids: Optional[set[str]] = None,
+    is_retry: bool = False,
+    announce: bool = True,
+    exchanges: Optional[Sequence[str]] = None,
+    targets: Optional[dict[str, set[str]]] = None,
+    feed: Optional[str] = MAIN_FEED,
+    delivery: Optional[dict] = None,
+    received_perf: Optional[float] = None,
+    queued_ms: float = 0.0,
 ) -> dict:
     """Runs on the dispatch pool. Fans the signal out to every account on every
     exchange it applies to, and returns the MERGED summary.
+
+    `queued_ms` is how long the job waited for the signal ahead of it on the
+    same coin (coin_queue); it is stamped on every account that sent an
+    order, beside `order_ms`, so a slow first order can be explained.
 
     `received_perf` is the webhook's time.perf_counter() at arrival: each
     account's `order_ms` is measured from it (from the job's start for a retry
@@ -1552,6 +1607,10 @@ def _process_trade_job(
                 "error": f"crash: {exc}",
                 "retryable": False,
             })
+    if queued_ms >= 1:
+        for r in results:
+            if "order_ms" in r:
+                r["queued_ms"] = round(queued_ms, 1)
 
     filled = sum(1 for r in results if r["status"] == "filled")
     failed = sum(1 for r in results if r["status"] == "failed")
@@ -1991,9 +2050,13 @@ def _delivery(raw_sent_at: Any, received_at: datetime, started: float) -> dict:
 # A close taken on a coin ends its entry's window (EXIT_LONG forgets the BUY,
 # EXIT_SHORT the SELL), so BUY → EXIT_LONG → BUY inside the window still
 # trades the second BUY: that is a new position, not a copy.
+# The memory is saved in out/ (RECENT_SIGNALS_FILE) and read back at start,
+# so a copy arriving just after a restart is still caught; that is why the
+# times are wall-clock, not monotonic (which restarts from zero).
 
 DUPLICATE_SIGNAL = "duplicate_signal"
 
+RECENT_SIGNALS_FILE = OUT_DIR / "recent_signals.json"
 _RECENT_SIGNALS: dict[tuple, float] = {}
 _RECENT_LOCK = threading.Lock()
 # The entry each exit closes, for the rule above.
@@ -2020,7 +2083,7 @@ def _seen_recently(key: tuple, now: Optional[float] = None) -> Optional[float]:
     window = hooks.DUPLICATE_SIGNAL_SECONDS
     if window <= 0:
         return None
-    now = time.monotonic() if now is None else now
+    now = time.time() if now is None else now
     with _RECENT_LOCK:
         for old_key, taken_at in list(_RECENT_SIGNALS.items()):
             if now - taken_at > window:
@@ -2035,7 +2098,36 @@ def _seen_recently(key: tuple, now: Optional[float] = None) -> Optional[float]:
             for old_key in list(_RECENT_SIGNALS):
                 if old_key[:4] == (feed, exchange, closes, ticker):
                     del _RECENT_SIGNALS[old_key]
+        state_file.save_later(RECENT_SIGNALS_FILE, _recent_snapshot)
         return None
+
+
+def _recent_snapshot() -> list:
+    with _RECENT_LOCK:
+        return [[list(k), t] for k, t in _RECENT_SIGNALS.items()]
+
+
+def restore_recent_signals(now: Optional[float] = None) -> int:
+    """At start: read back the signals taken in the last window, so a copy
+    arriving just after a restart is still ignored. Returns how many."""
+    window = hooks.DUPLICATE_SIGNAL_SECONDS
+    now = time.time() if now is None else now
+    restored = 0
+    with _RECENT_LOCK:
+        for item in state_file.load(RECENT_SIGNALS_FILE, []):
+            try:
+                key, taken_at = item
+                key = list(key)
+                if len(key) != 7:
+                    continue
+                key[5] = tuple(key[5]) if key[5] else None  # the targets, a tuple in memory
+                taken_at = float(taken_at)
+            except (TypeError, ValueError):
+                continue
+            if window > 0 and 0 <= now - taken_at <= window:
+                _RECENT_SIGNALS[tuple(key)] = taken_at
+                restored += 1
+    return restored
 
 
 def reset_recent_signals() -> None:
@@ -2064,6 +2156,23 @@ def _report_duplicate(
             notify.notify_duplicate_signal(action, ticker, gap_s, label=label(exchange), feed=feed)
     except Exception:  # noqa: BLE001 - reporting a copy must never fail anything
         log.exception("could not report the duplicate %s %s", action, ticker)
+
+
+def rerun_after_restart(entry: dict) -> None:
+    """Run one unfinished EXIT again after a restart (restart_safety.recover).
+
+    A normal run in every way — failures still go to the retry queue and the
+    red alert — except that it posts nothing public (announce=False): the
+    first run may already have published the close before it was cut off.
+    Accounts the first run closed read flat and are skipped."""
+    if entry.get("action") not in ("EXIT_LONG", "EXIT_SHORT"):
+        raise ValueError("only an exit is ever run again after a restart")
+    targets = entry.get("target_uni_ids")
+    _DISPATCH_EXECUTOR.submit(
+        _process_trade_job, entry["action"], entry["ticker"], entry.get("price"), entry.get("leverage"),
+        entry.get("strategy"), set(targets) if targets else None,
+        announce=False, exchanges=entry.get("exchanges") or None, feed=entry.get("feed") or MAIN_FEED,
+    )
 
 
 def _feed_secret(feed: str) -> str:
@@ -2170,10 +2279,24 @@ def _handle_webhook(exchange: str, feed: str = MAIN_FEED):
             "message": "Same signal already taken moments ago — this copy was not traded.",
         }), 200
 
-    _DISPATCH_EXECUTOR.submit(
-        _process_trade_job, action, ticker, price, leverage, strategy, target_uni_ids,
-        exchanges=[exchange], feed=feed, delivery=delivery, received_perf=started,
-    )
+    # On the restart journal until the job ends (restart_safety): a stop
+    # waits for it, and a crash leaves it for the next start to deal with.
+    journal_id = restart_safety.begin({
+        "action": action, "ticker": ticker, "price": price, "leverage": leverage,
+        "strategy": strategy, "exchanges": [exchange], "feed": feed,
+        "target_uni_ids": sorted(target_uni_ids) if target_uni_ids else None,
+    })
+    try:
+        _DISPATCH_EXECUTOR.submit(
+            _process_trade_job, action, ticker, price, leverage, strategy, target_uni_ids,
+            exchanges=[exchange], feed=feed, delivery=delivery, received_perf=started,
+            journal_id=journal_id,
+        )
+    except RuntimeError:
+        # The process is shutting down and the pool takes no more work.
+        restart_safety.end(journal_id)
+        _bump("rejected")
+        return jsonify({"error": "engine is restarting — signal not taken"}), 503
     _bump("jobs_dispatched")
 
     response = {

@@ -2557,8 +2557,9 @@ for the overlay's `position: fixed` and trap it inside.
   close trades. **Any sender that MEANS identical payloads as separate trades
   sends its own `signal_id` per copy** (the console's increments:
   `console-<uuid>`; `webhook_tester.py`), or copies 2..N are dropped — so the
-  API ships before the engine. In-process memory; retries and the admin
-  close path never pass the webhook. No max-age check by decision.
+  API ships before the engine. The memory is saved in `out/` (below);
+  retries and the admin close path never pass the webhook. No max-age check
+  by decision.
 - **The signal path reads nothing it can have ready (2026-12-13).**
   `cache_warmer` reloads the account + asset lists `CACHE_REFRESH_LEAD` (30 s)
   before their 90 s TTL, and at once on `invalidate()` (`cache.REFRESH_WANTED`);
@@ -2570,7 +2571,37 @@ for the overlay's `position: fixed` and trap it inside.
   read < 30 s ago. Streaks and positions/check run side by side on
   `ENGINE_API_SIGNAL_TIMEOUT` (3 s; slower = per-account venue read and base
   size, the existing unknown rules). Each detail carries `order_ms` since
-  arrival; the job log line shows first / last.
+  arrival; the Signal Log's Delivery box shows first / last ("Orders sent",
+  `SignalDelivery::orderTimes`) and each account row its own.
+- **One signal at a time per COIN (2026-12-13, `coin_queue`).** Two signals
+  on one coin used to run side by side: both read the same open size and
+  passed the stack cap together, and a close could overtake the entry ahead
+  of it. `_process_trade_job` now holds the coin's FIFO turn (ticker
+  upper-cased, any feed or venue) for the whole job, position upsert
+  included, so the next signal reads the size the last one wrote. Other
+  coins never wait. Past `COIN_QUEUE_WAIT_SECONDS` (30) a signal runs out of
+  turn (logged, `/health` → `coin_queue.out_of_turn`) — a late order is
+  worse. Details carry `queued_ms`. `DISPATCH_WORKERS` 8 → 16, because a
+  waiting signal holds a dispatch thread (a box `.env` pinning 8 keeps 8).
+  **A new caller of `_process_trade_job` gets the turn for free; never call
+  `_trade_job` directly**, and never run one job from inside another on the
+  same coin (it would wait for itself until the timeout).
+- **Signals survive a restart (2026-12-13, `restart_safety`).** SIGTERM waits
+  `SHUTDOWN_DRAIN_SECONDS` (20, under the unit's default 90 s stop timeout)
+  for accepted signals and running retries, then flushes the state files. A
+  journal (`out/inflight_signals.json`, written on accept, cleared when the
+  job ends) catches what a crash cut off: at the next start an EXIT younger
+  than `RESTART_REPLAY_SECONDS` (600) runs again with `announce=False` (it
+  re-reads positions, so nothing closes twice); **an ENTRY is never re-run**
+  (some accounts may have filled — a second run doubles them), only reported
+  with the old exits in one `_send_private` note. The retry queue
+  (`out/retry_queue.json`, young jobs carry on, old ones raise the red
+  abandoned alert with a `why`) and the duplicate memory
+  (`out/recent_signals.json`, wall-clock times) are saved too. Every write
+  goes through `state_file`: atomic, never raises, and on a background writer
+  so a signal never waits for the disk (tests call `state_file.flush()`). A
+  submit refused by a shut-down pool answers 503. All of `out/` is already
+  writable for `pixelalpha` (`ENGINE_WRITABLE_DIRS`).
 - **Poller weight is not evenly spread.** Per account per tick, balances /
   positions / transfers cost weight 5; past-positions (`/fapi/v1/income`) costs
   **30**. Against Binance's 2400/min per-IP ceiling that one loop is ~95% of the

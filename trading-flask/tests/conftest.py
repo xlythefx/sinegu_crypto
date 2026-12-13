@@ -126,17 +126,37 @@ def _reset_exchange_state():
 
 
 @pytest.fixture(autouse=True)
-def _reset_signal_memory():
-    """Per-test amnesia for the duplicate-signal memory and the position-limit
-    cache, so a signal or a bracket read in one test never decides the next."""
+def _reset_signal_memory(tmp_path, monkeypatch):
+    """Per-test amnesia for the duplicate-signal memory, the position-limit
+    cache, the per-coin queue, the restart journal and the retry queue — and
+    their files in out/ point at tmp_path, so a test never reads or writes
+    the real engine's restart state."""
+    import binance_abcd.coin_queue as coin_queue
     import binance_abcd.exchange_limit as exchange_limit
+    import binance_abcd.restart_safety as restart_safety
+    import binance_abcd.retry_queue as retry_queue
+    import binance_abcd.state_file as state_file
     import binance_abcd.routes.webhook as webhook
 
-    webhook.reset_recent_signals()
-    exchange_limit.reset_cache()
+    files = {
+        (webhook, "RECENT_SIGNALS_FILE"): tmp_path / "recent_signals.json",
+        (restart_safety, "JOURNAL_FILE"): tmp_path / "inflight_signals.json",
+        (retry_queue, "STATE_FILE"): tmp_path / "retry_queue.json",
+    }
+    for (module, name), path in files.items():
+        monkeypatch.setattr(module, name, path)
+
+    def forget():
+        webhook.reset_recent_signals()
+        exchange_limit.reset_cache()
+        coin_queue.reset()
+        restart_safety.reset()
+        retry_queue.reset()
+        state_file.flush()
+
+    forget()
     yield
-    webhook.reset_recent_signals()
-    exchange_limit.reset_cache()
+    forget()
 
 
 @pytest.fixture(autouse=True)

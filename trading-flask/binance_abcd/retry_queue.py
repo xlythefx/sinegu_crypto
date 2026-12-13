@@ -5,8 +5,11 @@ those accounts, as {exchange: [uni_ids]}; a single timekeeper thread
 re-dispatches it through _process_trade_job(..., targets=..., is_retry=True)
 after RETRY_INTERVAL_SECONDS, up to RETRY_MAX_ATTEMPTS. Deduped per
 (action, ticker, targets) so a burst of identical failures queues once.
-State is in-memory only — a restart drops pending retries (accepted; the
-past-positions poller reconciles the books either way).
+Saved to out/retry_queue.json on every change (2026-12-13 — until then a
+restart dropped every pending retry, an exit that had not closed included).
+At start, a job younger than hooks.RESTART_REPLAY_SECONDS carries on where it
+was; an older one ends like an abandoned retry: the red MANUAL ACTION alert,
+because the moment it was for has passed.
 
 Targets are keyed by EXCHANGE, not by user alone: a user with an account on
 Binance and one on MEXC whose MEXC entry timed out must be replayed on MEXC
@@ -25,15 +28,19 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Iterable, Optional
 
-from binance_abcd import notify, stuck_exits
+from binance_abcd import hooks, notify, state_file, stuck_exits
 from binance_abcd.exchanges import enabled as enabled_exchanges
 from binance_abcd.exchanges import label
 from binance_abcd.hooks import MAIN_FEED, RETRY_ENABLED, RETRY_INTERVAL_SECONDS, RETRY_MAX_ATTEMPTS, PRIVATE_FEEDS, TEST_FEED
 
 log = logging.getLogger(__name__)
+
+STATE_FILE = hooks.OUT_DIR / "retry_queue.json"
+# How soon a job restored at start runs (its old due time may be long past).
+RESTORE_DELAY_SECONDS = 5.0
 
 
 def _normalize_targets(targets: dict[str, Iterable[str]] | None) -> dict[str, list[str]]:
@@ -72,6 +79,8 @@ class RetryJob:
     # (a manual close, which names its accounts).
     feed: Optional[str] = MAIN_FEED
     due_at: float = field(default_factory=lambda: time.time() + RETRY_INTERVAL_SECONDS)
+    # When the live run failed — what a restart measures the job's age from.
+    created_at: float = field(default_factory=time.time)
 
     @property
     def key(self) -> tuple:
@@ -91,7 +100,30 @@ class RetryJob:
 _LOCK = threading.Lock()
 _QUEUE: list[RetryJob] = []
 _ACTIVE_KEYS: set[tuple] = set()
+# Every job not yet over — waiting in _QUEUE or running right now. What is
+# saved to STATE_FILE, so a job mid-run at a restart is not lost either.
+_LIVE: list[RetryJob] = []
 _started = False
+
+
+def _save_locked() -> None:
+    """Have the live jobs written to disk (by the background writer — the
+    snapshot is taken then, under _LOCK). The caller holds _LOCK."""
+    state_file.save_later(STATE_FILE, _snapshot)
+
+
+def _snapshot() -> list[dict]:
+    with _LOCK:
+        return [asdict(job) for job in _LIVE]
+
+
+def _forget_locked(job: RetryJob) -> None:
+    """The job is over: drop it from the live list and save. Caller holds _LOCK."""
+    try:
+        _LIVE.remove(job)
+    except ValueError:
+        pass
+    _save_locked()
 
 
 def enqueue_retry(
@@ -115,6 +147,8 @@ def enqueue_retry(
             return False
         _ACTIVE_KEYS.add(job.key)
         _QUEUE.append(job)
+        _LIVE.append(job)
+        _save_locked()
     log.info("retry queued: %s %s for %d account(s) on %s",
              action, ticker, len(job.uni_ids), ",".join(clean))
     return True
@@ -125,6 +159,18 @@ def queue_depth() -> int:
         return len(_QUEUE)
 
 
+def _announce_abandoned(job: RetryJob, why: Optional[str] = None) -> None:
+    # The engine is done trying: NOW it is manual action, and the alert has
+    # to say so out loud rather than in the journal.
+    notify.notify_retry_abandoned(job.action, job.ticker, _describe(job.targets), job.attempts,
+                                  test_feed=job.feed in PRIVATE_FEEDS, feed=job.feed, why=why)
+    if job.feed != TEST_FEED:
+        stuck_exits.report(job.action, job.ticker, [
+            {"exchange": exchange, "uni_id": uni_id}
+            for exchange, ids in job.targets.items() for uni_id in ids
+        ], why="abandoned", attempts=job.attempts)
+
+
 def _requeue(job: RetryJob) -> None:
     job.attempts += 1
     if job.attempts >= RETRY_MAX_ATTEMPTS:
@@ -132,21 +178,15 @@ def _requeue(job: RetryJob) -> None:
             "retry abandoned after %d attempts: %s %s (%s)",
             job.attempts, job.action, job.ticker, ",".join(job.uni_ids),
         )
-        # The engine is done trying: NOW it is manual action, and the alert has
-        # to say so out loud rather than in the journal.
-        notify.notify_retry_abandoned(job.action, job.ticker, _describe(job.targets), job.attempts,
-                                      test_feed=job.feed in PRIVATE_FEEDS, feed=job.feed)
-        if job.feed != TEST_FEED:
-            stuck_exits.report(job.action, job.ticker, [
-                {"exchange": exchange, "uni_id": uni_id}
-                for exchange, ids in job.targets.items() for uni_id in ids
-            ], why="abandoned", attempts=job.attempts)
+        _announce_abandoned(job)
         with _LOCK:
             _ACTIVE_KEYS.discard(job.key)
+            _forget_locked(job)
         return
     job.due_at = time.time() + RETRY_INTERVAL_SECONDS
     with _LOCK:
         _QUEUE.append(job)
+        _save_locked()
 
 
 def _run_due_job(job: RetryJob) -> None:
@@ -205,6 +245,60 @@ def _run_due_job(job: RetryJob) -> None:
     else:
         with _LOCK:
             _ACTIVE_KEYS.discard(job.key)
+            _forget_locked(job)
+
+
+_FIELDS = tuple(RetryJob.__dataclass_fields__)
+
+
+def restore(now: Optional[float] = None) -> dict:
+    """At start: put back the jobs the previous process left. A job younger
+    than hooks.RESTART_REPLAY_SECONDS runs again shortly, with the attempts
+    it had; an older one is announced as abandoned (manual action). Never
+    raises. Returns the counts."""
+    now = time.time() if now is None else now
+    restored = expired = 0
+    for raw in state_file.load(STATE_FILE, []):
+        try:
+            job = RetryJob(**{k: raw[k] for k in _FIELDS if isinstance(raw, dict) and k in raw})
+        except TypeError:
+            continue
+        job.targets = _normalize_targets(job.targets)
+        if not job.targets:
+            continue
+        if 0 <= now - float(job.created_at) <= hooks.RESTART_REPLAY_SECONDS:
+            job.due_at = now + RESTORE_DELAY_SECONDS
+            with _LOCK:
+                if job.key in _ACTIVE_KEYS:
+                    continue
+                _ACTIVE_KEYS.add(job.key)
+                _QUEUE.append(job)
+                _LIVE.append(job)
+            restored += 1
+            log.info("retry restored after restart: %s %s for %d account(s)",
+                     job.action, job.ticker, len(job.uni_ids))
+        else:
+            expired += 1
+            log.warning("retry too old to restore after restart: %s %s (%s)",
+                        job.action, job.ticker, ",".join(job.uni_ids))
+            try:
+                _announce_abandoned(job, why=(
+                    f"the engine restarted and this retry is now "
+                    f"{(now - float(job.created_at)) / 60:.0f} min old, too old to run"
+                ))
+            except Exception:  # noqa: BLE001 - an alert must never stop the start
+                log.exception("could not announce the expired retry")
+    with _LOCK:
+        _save_locked()
+    return {"restored": restored, "expired": expired}
+
+
+def reset() -> None:
+    """Tests only."""
+    with _LOCK:
+        _QUEUE.clear()
+        _ACTIVE_KEYS.clear()
+        _LIVE.clear()
 
 
 def _timekeeper(stop_event: threading.Event) -> None:
@@ -225,6 +319,10 @@ def start_retry_queue(stop_event: threading.Event | None = None) -> None:
     if _started or not RETRY_ENABLED:
         return
     _started = True
+    counts = restore()
+    if counts["restored"] or counts["expired"]:
+        log.info("retry queue after restart: %d restored, %d too old (announced)",
+                 counts["restored"], counts["expired"])
     event = stop_event or threading.Event()
     thread = threading.Thread(target=_timekeeper, args=(event,), name="retry-queue", daemon=True)
     thread.start()

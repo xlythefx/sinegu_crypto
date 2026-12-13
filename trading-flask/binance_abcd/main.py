@@ -15,7 +15,7 @@ import time
 
 from flask import Flask, jsonify
 
-from binance_abcd import hooks, notify
+from binance_abcd import coin_queue, hooks, notify, restart_safety, state_file
 from binance_abcd.accounts_api import accounts_cache_age, fetch_accounts
 from binance_abcd.assets_api import assets_cache_age, fetch_assets
 from binance_abcd.cache_warmer import start_cache_warmer, warmer_status
@@ -30,7 +30,13 @@ from binance_abcd.monthly_invoices import monthly_invoices_status, start_monthly
 from binance_abcd.reports import reports_status, start_reporter
 from binance_abcd.retry_queue import queue_depth, start_retry_queue
 from binance_abcd.routes.admin import admin_bp
-from binance_abcd.routes.webhook import metrics_snapshot, webhook_bp, webhook_catalogue
+from binance_abcd.routes.webhook import (
+    metrics_snapshot,
+    rerun_after_restart,
+    restore_recent_signals,
+    webhook_bp,
+    webhook_catalogue,
+)
 from binance_abcd.warm_pool import start_connection_warmer, warm_status
 
 log = logging.getLogger(__name__)
@@ -69,6 +75,11 @@ def create_app() -> Flask:
             "warm_connections": warm_status(),
             # Account + coin lists reloaded in the background (cache_warmer).
             "list_refresh": warmer_status(),
+            # One signal at a time per coin (coin_queue): coins with a signal
+            # waiting, how many waited, how many ran out of turn.
+            "coin_queue": coin_queue.status(),
+            # Signals accepted and not finished; jobs running (restart_safety).
+            "in_flight": restart_safety.status(),
             # The test feed (hooks.FEEDS) and every path this engine answers,
             # for the admin Webhooks page. Paths and an on/off flag only —
             # never a secret.
@@ -231,8 +242,20 @@ def main() -> None:
             "BINANCE_ABCD_ADMIN_SECRET not set — /admin/* accepts the TradingView "
             "webhook secret; set it to separate the two"
         )
+    # What the previous process left (restart_safety): read before the first
+    # signal can arrive, so a new signal is never mistaken for a leftover.
+    leftovers = restart_safety.take_leftovers()
+    remembered = restore_recent_signals()
+    if remembered:
+        log.info("duplicate guard: %d signal(s) from before the restart remembered", remembered)
     account_counts, asset_counts = startup_checks()
     notify.notify_startup(account_counts, asset_counts)
+    if leftovers:
+        # After the lists are loaded, off the start path.
+        threading.Thread(
+            target=restart_safety.recover, args=(leftovers, rerun_after_restart),
+            name="restart-recover", daemon=True,
+        ).start()
     start_retry_queue(_shutdown)
     start_reporter(_shutdown)
     # Every account's order on a signal leaves on an open connection, not only
@@ -252,6 +275,20 @@ def main() -> None:
     def _handle_signal(signum, frame):  # noqa: ARG001
         log.info("signal %s — shutting down", signum)
         _shutdown.set()
+        # Let the signals already accepted finish (restart_safety): they run
+        # on the worker threads, which do not need this one. Whatever is still
+        # running at the deadline stays in the journal for the next start.
+        busy = restart_safety.busy()
+        if busy:
+            log.info("waiting up to %.0fs for %d signal(s) still running", hooks.SHUTDOWN_DRAIN_SECONDS, busy)
+            if restart_safety.wait_idle(hooks.SHUTDOWN_DRAIN_SECONDS):
+                log.info("all signals finished — exiting")
+            else:
+                log.warning("%d signal(s) still running after %.0fs — exiting anyway; "
+                            "the next start reports them", restart_safety.busy(), hooks.SHUTDOWN_DRAIN_SECONDS)
+        # The journal, retry queue and duplicate memory are written by a
+        # background thread; write what is pending before the process ends.
+        state_file.flush()
         raise SystemExit(0)
 
     signal.signal(signal.SIGINT, _handle_signal)

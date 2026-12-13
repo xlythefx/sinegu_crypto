@@ -278,7 +278,10 @@ SYNC_POSITION_MODE_ON_STARTUP = _env_bool("SYNC_POSITION_MODE_ON_STARTUP", True)
 POSITION_MODE_CACHE_TTL = _env_float("POSITION_MODE_CACHE_TTL", 21600.0)  # 6h
 
 # --- Concurrency (queue + workers, fast ACK) ----------------------------------
-DISPATCH_WORKERS = _env_int("DISPATCH_WORKERS", 8)     # concurrent signals
+# Concurrent signals. 16 since 2026-12-13 (was 8): a signal may now wait its
+# turn behind another on the same coin (coin_queue), holding a thread while it
+# waits, and that must never leave other coins short of one.
+DISPATCH_WORKERS = _env_int("DISPATCH_WORKERS", 16)
 FANOUT_WORKERS = _env_int("FANOUT_WORKERS", 32)        # global in-flight account ceiling
 HTTP_POOL_MAXSIZE = _env_int("HTTP_POOL_MAXSIZE", 64)  # shared requests.Session pool
 WAITRESS_THREADS = _env_int("WAITRESS_THREADS", 16)
@@ -315,6 +318,22 @@ CACHE_RETRY_AFTER_FAILURE = _env_float("CACHE_RETRY_AFTER_FAILURE", 15.0)
 # + `signal_id` (a sender that means two copies as two trades — the admin
 # console's increments — gives each its own id). 0 = off.
 DUPLICATE_SIGNAL_SECONDS = _env_float("DUPLICATE_SIGNAL_SECONDS", 30.0)
+
+# --- One signal at a time per coin (coin_queue, 2026-12-13) ---------------------
+# Signals on the same coin run one after another, in the order they arrived,
+# so the second reads the open size the first just wrote (the stack cap) and a
+# close never overtakes the entry before it. A signal waits at most this long
+# for the one ahead of it, then runs anyway (logged). 0 = off (all parallel).
+COIN_QUEUE_WAIT_SECONDS = _env_float("COIN_QUEUE_WAIT_SECONDS", 30.0)
+
+# --- Restarts (restart_safety, 2026-12-13) ---------------------------------------
+# On a stop (deploy, update, systemctl restart) the engine lets the signals it
+# already accepted finish for up to this long before it exits.
+SHUTDOWN_DRAIN_SECONDS = _env_float("SHUTDOWN_DRAIN_SECONDS", 20.0)
+# After a restart: a pending retry or an unfinished EXIT younger than this is
+# run again; anything older (and every unfinished ENTRY) is reported to the
+# admin chat for a person to check instead.
+RESTART_REPLAY_SECONDS = _env_float("RESTART_REPLAY_SECONDS", 600.0)
 
 # --- Leverage -----------------------------------------------------------------
 # What an entry asks the exchange for, best source first: the coin's own
