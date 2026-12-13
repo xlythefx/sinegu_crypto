@@ -7,6 +7,7 @@ import WeeklyCard from './WeeklyCard'
 import CoinCostCard from './CoinCostCard'
 import PlaceCard from './PlaceCard'
 import AccountsCard from './AccountsCard'
+import GroupsCard from './GroupsCard'
 import { SAME_BPS, TONE_TEXT, fmtMs, fmtNotional, fmtPctOfBps, fmtUsdShort, slipTone, slipWords } from '../../../../lib/execution'
 import type { ExecutionData } from '../../../../types/execution'
 
@@ -37,8 +38,9 @@ function Statement({
 /**
  * The Execution quality page explained in pictures (2026-12-13, the user:
  * "understand everything visually"): four plain sentences on top, then a
- * signal's journey in time, where the price difference comes from, week by
- * week, coins, place in line and each account against the master. Same
+ * signal's journey in time, the master, sub-master and customers side by
+ * side, where the price difference comes from, week by week, coins, place in
+ * line and each account against the master. Same
  * figures as the Details tab, in % and dollars instead of basis points.
  */
 export default function ExecutionOverview({ data }: { data: ExecutionData }) {
@@ -52,7 +54,8 @@ export default function ExecutionOverview({ data }: { data: ExecutionData }) {
         <div className="mb-3 font-display text-[15px] font-extrabold">In short</div>
         <div className="grid grid-cols-4 gap-2.5 max-[1300px]:grid-cols-2 max-[560px]:grid-cols-1">
           <Statement icon={Timer} figure={fmtMs(s.first_fill_ms)}>
-            for a typical account to be filled once the alert reached us. The last account: {fmtMs(s.last_fill_ms)}.
+            for a typical account to be filled once the alert reached us.
+            {s.last_fill_ms !== null && ` The last account: ${fmtMs(s.last_fill_ms)}.`}
           </Statement>
           <Statement icon={Wallet} figure={slipWords(s.slip_signal_bps)} tone={TONE_TEXT[slipTone(s.slip_signal_bps)]}>
             {Math.abs(s.slip_signal_bps ?? 0) < SAME_BPS ? 'as' : 'than'} the price in the alert
@@ -83,6 +86,9 @@ export default function ExecutionOverview({ data }: { data: ExecutionData }) {
         </div>
       </section>
 
+      <div className="mb-4">
+        <GroupsCard groups={data.groups} />
+      </div>
       <div className={GRID}>
         <JourneyCard summary={s} buckets={data.speed_buckets} />
         <PriceSplitCard split={split} summary={s} />
@@ -133,6 +139,10 @@ function HowToRead() {
           <li>
             <b className="text-text">Customers against the master:</b> the master’s price on the same signal is the
             yardstick. 0.03% worse = 30 cents more per $1,000 than the master paid.
+          </li>
+          <li>
+            <b className="text-text">The sub-master</b> trades its own signals, alone: its yardstick is its own alert,
+            and it is left out of place in line and of “the last account”, which need several accounts on one signal.
           </li>
           <li>
             <b className="text-text">Times</b> start when the alert reached us. A typical account is the middle one: half

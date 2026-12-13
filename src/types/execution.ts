@@ -5,8 +5,9 @@
  * sale. Times are ms after the signal reached us.
  */
 
-export type ExecutionScope = 'all' | 'master' | 'customers'
-export type ExecutionFeed = 'main' | 'submaster' | 'all'
+export type ExecutionScope = 'all' | 'master' | 'submaster' | 'customers'
+/** `all` = every real-money feed (main + the sub-master's own), the default since 13 Dec 2026. */
+export type ExecutionFeed = 'all' | 'main' | 'submaster'
 export type ExecutionRole = 'master' | 'customer' | 'submaster' | 'staff'
 
 export interface ExecutionFilters {
@@ -30,7 +31,10 @@ export interface ExecutionSummary {
   /** Median time to an account's first fill. */
   first_fill_ms: number | null
   first_fill_p90_ms: number | null
-  /** Median time until the LAST account of a signal had filled. */
+  /**
+   * Median time until the LAST account of a signal had filled, on signals two
+   * or more accounts traded (null when the view has none, e.g. the sub-master's own).
+   */
   last_fill_ms: number | null
   /** Median time from TradingView firing to us receiving it (alerts with `sent_at`). */
   transit_ms: number | null
@@ -83,6 +87,29 @@ export interface ExecutionWeek {
   customers_gap_bps: number | null
   cost_signal_usd: number | null
   cost_arrival_usd: number | null
+}
+
+/**
+ * One group side by side with the others: the master, the sub-master (its
+ * own signals, so no master gap) and the customers; other staff only when
+ * they traded. The three always come back, zeros when empty.
+ */
+export interface ExecutionGroup {
+  role: ExecutionRole
+  accounts: number
+  signals: number
+  fills: number
+  notional_usd: number
+  first_fill_ms: number | null
+  slip_signal_bps: number | null
+  slip_arrival_bps: number | null
+  cost_signal_usd: number | null
+  cost_arrival_usd: number | null
+  fills_with_quote: number
+  /** Against the master on the same signals: customers (and other staff); null for the master and the sub-master. */
+  gap_master_bps: number | null
+  gap_fills: number
+  cost_gap_usd: number | null
 }
 
 /** One account owner: their fills against the signal and the master. */
@@ -184,6 +211,7 @@ export interface ExecutionData {
   coverage: { signals: number; measured: number; with_quote: number; first_day: string }
   summary: ExecutionSummary
   /** Added 13 Dec 2026 (the Overview tab); optional so an older API still loads. */
+  groups?: ExecutionGroup[]
   split?: ExecutionSplit
   speed_buckets?: ExecutionSpeedBucket[]
   daily: ExecutionDay[]

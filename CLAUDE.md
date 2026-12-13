@@ -1651,8 +1651,12 @@ The user: "order speed over time + slippage estimation for coins", read only.
   exchange + uni_id + coin key + order side, landing in
   `[received_at − 2 s, received_at + 120 s]` (`owningSignal`: latest signal
   received ≤ fill time). Real money only (demo 0, not sandbox, not
-  `SBXINV-`), retries left out, the test feed never; feed `main` by
-  default. The scope filter (master / customers) is applied AFTER the
+  `SBXINV-`), retries left out, the test feed never; **every real-money
+  feed by default (main + sub-master, since 13 Dec 2026, the user: "include
+  submaster as everything")**, with `groups` = master / sub-master /
+  customers side by side. The sub-master trades its own signals alone, so
+  each record carries `line` (accounts on its signal) and `by_place` +
+  `last_fill_ms` read only `line ≥ 2`. The scope filter (master / customers) is applied AFTER the
   master yardstick and place in line are computed, so a customer's gap is
   always against the master. Window ≤ 92 days, not before 2026-10-25
   (`FIRST_DAY`). Receipts land with the past-positions poll, so a signal
@@ -1691,13 +1695,16 @@ The user: "order speed over time + slippage estimation for coins", read only.
   - `summary.first_order_ms` / `last_order_ms`.
 
   `getExecution` in `services/admin.ts` copies fields BY NAME, so a new key
-  must be added there too. Cache key `execution-quality:v2`; bump it when the
+  must be added there too. Cache key `execution-quality:v3`; bump it when the
   shape changes, or a cached old payload is served for 5 minutes.
 - **Weekly note:** `execution:weekly-note` runs Mondays 09:19 Manila
   (01:19 UTC), over the last whole Mon–Sun UTC week, compared with the week
   before. It goes to the admin group through `EngineCache::teamReport` (📊,
   `_send_private`); a week with no fills sends nothing. `--dry-run` prints the
-  note, and `--from` / `--to` pick another week.
+  note, and `--from` / `--to` pick another week. One line per group, and
+  `verdict()` against the 4 weeks before: "⚠️ Worse than usual" (≥ 3 bp AND
+  ≥ 1.5×), "⚠️ Slower than usual" (≥ 150 ms AND ≥ 1.5×), else "A normal
+  week"; < 20 fills in those weeks = no verdict.
 
 ## Security hardening (2026-10-07 audit)
 

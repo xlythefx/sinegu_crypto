@@ -993,7 +993,7 @@ const EXECUTION_BODY = () => {
   })
   return {
     success: true,
-    filters: { from: iso(from), to: iso(today), exchange: 'all', coin: '', type: 'all', side: 'all', scope: 'all', feed: 'main' },
+    filters: { from: iso(from), to: iso(today), exchange: 'all', coin: '', type: 'all', side: 'all', scope: 'all', feed: 'all' },
     coins: ['LTCUSDT', 'RENDERUSDT', 'SANTOSUSDT', 'DEXEUSDT'],
     coverage: { signals: 131, measured: 124, with_quote: 6, first_day: '2026-10-25' },
     summary: {
@@ -1003,6 +1003,14 @@ const EXECUTION_BODY = () => {
       customers_gap_bps: 1.2, cost_signal_usd: 626.69, cost_arrival_usd: 18.42, fills_with_quote: 31,
     },
     // The Overview tab's extra figures (sample only).
+    groups: [
+      { role: 'master', accounts: 1, signals: 124, fills: 124, notional_usd: 690000, first_fill_ms: 151, slip_signal_bps: 2.9,
+        slip_arrival_bps: 0.7, cost_signal_usd: 200.1, cost_arrival_usd: 4.8, fills_with_quote: 6, gap_master_bps: null, gap_fills: 0, cost_gap_usd: null },
+      { role: 'submaster', accounts: 1, signals: 38, fills: 38, notional_usd: 96000, first_fill_ms: 118, slip_signal_bps: 4.4,
+        slip_arrival_bps: 1.3, cost_signal_usd: 42.24, cost_arrival_usd: 3.1, fills_with_quote: 9, gap_master_bps: null, gap_fills: 0, cost_gap_usd: null },
+      { role: 'customer', accounts: 5, signals: 120, fills: 488, notional_usd: 1153000, first_fill_ms: 214, slip_signal_bps: 3.7,
+        slip_arrival_bps: 1.2, cost_signal_usd: 426.6, cost_arrival_usd: 13.6, fills_with_quote: 25, gap_master_bps: 1.2, gap_fills: 480, cost_gap_usd: 92.8 },
+    ],
     split: {
       signals: 6, fills: 31, notional_usd: 92400, total_bps: 3.7, before_bps: 2.6, ours_bps: 1.1,
       total_usd: 34.19, before_usd: 24.02, ours_usd: 10.17,
@@ -1037,6 +1045,8 @@ const EXECUTION_BODY = () => {
     by_account: [
       { uni_id: 'u-daniel', name: 'Master', role: 'master', exchanges: ['binance'], signals: 124, fills: 124, notional_usd: 690000,
         first_fill_ms: 151, place: 1, slip_signal_bps: 2.9, slip_arrival_bps: 0.7, gap_master_bps: null, gap_fills: 0, cost_signal_usd: 200.1, cost_gap_usd: null },
+      { uni_id: 'u-kai', name: 'Kai L.', role: 'submaster', exchanges: ['binance'], signals: 38, fills: 38, notional_usd: 96000,
+        first_fill_ms: 118, place: 1, slip_signal_bps: 4.4, slip_arrival_bps: 1.3, gap_master_bps: null, gap_fills: 0, cost_signal_usd: 42.24, cost_gap_usd: null },
       { uni_id: 'u-noah', name: 'Noah K.', role: 'customer', exchanges: ['binance'], signals: 120, fills: 120, notional_usd: 410000,
         first_fill_ms: 172, place: 2, slip_signal_bps: 3.3, slip_arrival_bps: 0.9, gap_master_bps: 0.4, gap_fills: 118, cost_signal_usd: 135.3, cost_gap_usd: 16.4 },
       { uni_id: 'u-carla', name: 'Carla M.', role: 'customer', exchanges: ['binance'], signals: 118, fills: 118, notional_usd: 290000,

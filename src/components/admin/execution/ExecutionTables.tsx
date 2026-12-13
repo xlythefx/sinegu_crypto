@@ -116,7 +116,7 @@ export function CoinTable({ rows }: { rows: ExecutionCoin[] }) {
 /** Does going later in the queue cost more? One row per place. */
 export function PlaceTable({ rows }: { rows: ExecutionPlace[] }) {
   return (
-    <InsightCard icon={ListOrdered} title="By place in line" subtitle="1st = the first account of a signal to fill">
+    <InsightCard icon={ListOrdered} title="By place in line" subtitle="1st = the first account to fill, on signals several accounts traded">
       {rows.length === 0 ? (
         <EmptyNote>No fills in this view.</EmptyNote>
       ) : (
@@ -206,6 +206,9 @@ const ROLE_LABEL: Record<ExecutionRole, string> = {
   staff: 'Staff',
 }
 
+/** 1 → "1st", 3 → "3rd". */
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
+
 const ACTION_LABEL: Record<string, string> = {
   BUY: 'Long entry',
   SELL: 'Short entry',
@@ -220,15 +223,13 @@ export function WorstFills({ rows }: { rows: ExecutionWorst[] }) {
       {rows.length === 0 ? (
         <EmptyNote>No fill cost anything in this view.</EmptyNote>
       ) : (
-        <Scroll min={1000}>
+        <Scroll min={880}>
           <Head
             cols={[
               { label: 'When (UTC)' },
               { label: 'Signal' },
               { label: 'Account' },
-              { label: 'Place', right: true },
               { label: 'Size', right: true },
-              { label: 'Filled at', right: true },
               { label: 'First fill', right: true },
               { label: 'Vs signal', right: true },
               { label: 'Vs market', right: true },
@@ -249,11 +250,15 @@ export function WorstFills({ rows }: { rows: ExecutionWorst[] }) {
                 </td>
                 <td className={TD}>
                   <div className="max-w-[180px] truncate font-semibold">{r.account}</div>
-                  <div className="text-[11px] text-muted">{ROLE_LABEL[r.role]}</div>
+                  <div className="whitespace-nowrap text-[11px] text-muted">
+                    {ROLE_LABEL[r.role]}
+                    {r.place !== null && ` · ${ordinal(r.place)} in line`}
+                  </div>
                 </td>
-                <td className={NUM}>{r.place ?? '—'}</td>
-                <td className={NUM}>{fmtNotional(r.notional_usd)}</td>
-                <td className={NUM}>{fmtStepPrice(r.price)}</td>
+                <td className={NUM}>
+                  <div>{fmtNotional(r.notional_usd)}</div>
+                  <div className="text-[11px] text-muted">at {fmtStepPrice(r.price)}</div>
+                </td>
                 <td className={NUM}>{fmtMs(r.first_fill_ms)}</td>
                 <td className={`${NUM} font-bold`}>
                   <Bps value={r.slip_signal_bps} />
@@ -265,13 +270,14 @@ export function WorstFills({ rows }: { rows: ExecutionWorst[] }) {
                   <Bps value={r.gap_master_bps} />
                 </td>
                 <td className={`${NUM} text-red`}>{fmtCost(r.cost_signal_usd)}</td>
-                <td className={`${TD} text-right`}>
+                <td className={`${TD} w-px text-right`}>
                   <Link
                     to={signalLogLink(r)}
-                    className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-btn px-2 text-[12px] font-semibold text-accent hover:bg-accent-soft"
+                    title="Open this signal in the Signal Log"
+                    aria-label={`Open the ${displaySymbol(r.coin)} signal in the Signal Log`}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-btn text-accent hover:bg-accent-soft"
                   >
-                    Signal Log
-                    <ArrowUpRight size={13} />
+                    <ArrowUpRight size={16} />
                   </Link>
                 </td>
               </tr>

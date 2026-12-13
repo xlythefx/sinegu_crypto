@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-submaster-groups',
+    date: '2026-12-13',
+    kind: 'improved',
+    area: 'Execution quality',
+    title: 'Order speed and price now count the sub-master, side by side with the master and customers',
+    summary:
+      'Execution quality and the Monday note now include the sub-master\'s trades by default, and show three groups next to each other: the master, the sub-master and the customers. The Monday note also says so when a week is clearly worse or slower than usual. And the tables on the Details tab no longer cut off their last column on a laptop screen.',
+    howItWorks: [
+      'A new card, "Master, sub-master and customers", shows for each group how much worse than its alerts it filled (in % and dollars), our own part after the alert arrived, and how fast it filled. Customers also show the gap to the master on the same signals.',
+      'The sub-master trades its own signals, alone. So its yardstick is its own alert, it has no "against the master" figure, and it is left out of "place in line" and "the last account filled", which only make sense when several accounts trade one signal.',
+      'Filters: "Signals" now defaults to All (main and sub-master); Main or Sub-master shows one alone. "Accounts" gained a Sub-master choice.',
+      'The Monday note adds one line per group, e.g. "Master: 0.03% worse · $200 lost", "Sub-master (its own signals): 0.04% worse · $42 lost", "Customers: 0.04% worse · $427 lost; 0.01% worse than the master".',
+      'Bad week: compared with the 4 weeks before. The note opens with "⚠️ Worse than usual" when prices were at least 0.03% worse AND 1.5 times the usual, or "⚠️ Slower than usual" when a typical account filled at least 0.15 s slower AND 1.5 times slower. Otherwise it ends with "A normal week (the 4 weeks before: …)". With fewer than 20 fills in those 4 weeks it judges nothing.',
+    ],
+    technical: [
+      'API: ExecutionQuality feed default all (TradeLog::REPORTED_FEEDS), scope submaster, payload `groups` (master / submaster / customer, staff when present), records carry `line` (accounts on the signal): by_place and last_fill_ms read line ≥ 2. Cache key execution-quality:v3. ExecutionWeeklyNote::verdict (USUAL_DAYS 28, USUAL_MIN_FILLS 20, WORSE_MIN_BPS 3 × WORSE_RATIO 1.5, SLOWER_MIN_MS 150 × SLOWER_RATIO 1.5). Tests: ExecutionQualityTest.',
+      'Website: overview/GroupsCard.tsx, AccountsCard (sub-master box), getExecution copies `groups`, Details: place / size tables stack below 1600 px, costliest fills fold place and price into their cells.',
+    ],
+    links: [{ label: 'Execution quality', href: '/admin/execution' }],
+  },
+  {
     id: 'execution-weekly-note',
     date: '2026-12-13',
     kind: 'new',

@@ -1548,7 +1548,8 @@ export async function getExecution(filters: Partial<ExecutionFilters>): Promise<
   for (const [key, value] of Object.entries(filters)) {
     if (value && value !== 'all') qs.set(key, String(value))
   }
-  // `feed=all` is a real choice (main + sub-master); keep it.
+  // `feed=all` (main + sub-master) is the API's default too; sent anyway so a
+  // link reads the same on an older API.
   if (filters.feed === 'all') qs.set('feed', 'all')
   const q = qs.toString()
   const res = await apiFetch<{ success: boolean } & ExecutionData>(
@@ -1560,6 +1561,7 @@ export async function getExecution(filters: Partial<ExecutionFilters>): Promise<
     coins: res.coins ?? [],
     coverage: res.coverage,
     summary: res.summary,
+    groups: res.groups ?? [],
     split: res.split,
     speed_buckets: res.speed_buckets ?? [],
     daily: res.daily ?? [],

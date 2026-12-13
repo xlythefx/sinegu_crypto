@@ -33,13 +33,16 @@ function placeLabel(place: number): string {
 export default function AccountsCard({ accounts }: { accounts: ExecutionAccount[] | undefined }) {
   const list = accounts ?? []
   const master = list.find((a) => a.role === 'master')
+  // The sub-master trades its own signals: no master to compare with, so it
+  // gets its own box under the master's instead of a bar from the middle.
+  const own = list.filter((a) => a.role === 'submaster')
   const others = list
-    .filter((a) => a.role !== 'master')
+    .filter((a) => a.role !== 'master' && a.role !== 'submaster')
     .sort((a, b) => (b.gap_master_bps ?? -Infinity) - (a.gap_master_bps ?? -Infinity))
   const maxGap = Math.max(SAME_BPS * 2, ...others.map((a) => Math.abs(a.gap_master_bps ?? 0)))
 
   return (
-    <InsightCard icon={Users} title="Each account against the master" subtitle="The same signals: who paid more than the master, and how much">
+    <InsightCard icon={Users} title="Each account against the master" subtitle="On the same signals: who paid more than the master, and how much">
       {list.length === 0 ? (
         <EmptyNote>No fills in this view.</EmptyNote>
       ) : (
@@ -59,6 +62,22 @@ export default function AccountsCard({ accounts }: { accounts: ExecutionAccount[
               </div>
             </div>
           )}
+
+          {own.map((a) => (
+            <div key={a.uni_id} className="mb-2 rounded-row border border-border bg-surface2 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="min-w-0 truncate text-[13px] font-semibold">
+                  {a.name} <span className="font-normal text-muted">· {ROLE[a.role]}, its own signals</span>
+                </span>
+                <span className={`font-mono text-[12.5px] font-bold ${TONE_TEXT[slipTone(a.slip_signal_bps)]}`}>
+                  {slipVs(a.slip_signal_bps, 'its alert')}
+                </span>
+              </div>
+              <div className="mt-0.5 text-[11.5px] text-muted">
+                {a.fills} fills · filled in {fmtMs(a.first_fill_ms)} · no master to compare with
+              </div>
+            </div>
+          ))}
 
           {others.length > 0 && (
             <div className="mb-1 flex justify-between px-0.5 font-mono text-[10.5px] text-muted" data-axis="">

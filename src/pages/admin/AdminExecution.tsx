@@ -38,7 +38,7 @@ const DEFAULTS = {
   type: 'all',
   side: 'all',
   scope: 'all',
-  feed: 'main',
+  feed: 'all',
   date: '30d',
   from: '',
   to: '',
@@ -60,12 +60,14 @@ const SIDES: SegmentedOption<ExecutionFilters['side']>[] = [
 const SCOPES: SegmentedOption<ExecutionScope>[] = [
   { value: 'all', label: 'Everyone', tone: 'neutral' },
   { value: 'master', label: 'Master' },
+  { value: 'submaster', label: 'Sub-master' },
   { value: 'customers', label: 'Customers' },
 ]
+/** Every real-money feed by default (the user, 13 Dec 2026: "include submaster as everything"). */
 const FEEDS: SegmentedOption<ExecutionFeed>[] = [
-  { value: 'main', label: 'Main', tone: 'neutral' },
+  { value: 'all', label: 'All', tone: 'neutral' },
+  { value: 'main', label: 'Main' },
   { value: 'submaster', label: 'Sub-master' },
-  { value: 'all', label: 'Both' },
 ]
 /** No "All time": the API reads at most 92 days, and nothing before 25 Oct 2026. */
 const PRESETS = MONTH_DATE_PRESETS.filter((p) => p.value !== 'all')
@@ -151,7 +153,7 @@ export default function AdminExecution() {
   if (v.type !== 'all') chip('type', labelOf(TYPES, v.type))
   if (v.side !== 'all') chip('side', labelOf(SIDES, v.side))
   if (v.scope !== 'all') chip('scope', labelOf(SCOPES, v.scope))
-  if (v.feed !== 'main') chip('feed', `Feed: ${labelOf(FEEDS, v.feed)}`)
+  if (v.feed !== 'all') chip('feed', `Signals: ${labelOf(FEEDS, v.feed)}`)
   if (v.date !== '30d') {
     chips.push({ key: 'date', label: dateRangeLabel(preset, v.from, v.to), onRemove: () => f.setMany({ date: '30d', from: '', to: '' }) })
   }
@@ -256,7 +258,8 @@ export default function AdminExecution() {
               <div className="mb-4">
                 <CoinTable rows={data.by_coin} />
               </div>
-              <div className="mb-4 grid grid-cols-2 items-start gap-4 max-[1100px]:grid-cols-1">
+              {/* Side by side only where both tables fit whole (their last column was cut off below that). */}
+              <div className="mb-4 grid grid-cols-2 items-start gap-4 max-[1600px]:grid-cols-1">
                 <PlaceTable rows={data.by_place} />
                 <SizeTable rows={data.by_size} />
               </div>
@@ -268,8 +271,10 @@ export default function AdminExecution() {
           <p className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
             <Info size={14} className="mt-0.5 flex-none text-muted" />
             <span>
-              Read from Binance’s own fill receipts, real money only ({data.coverage.measured} of{' '}
-              {data.coverage.signals} signals in the view had fills to measure). A bp (basis point) is 0.01%: on a
+              Read from Binance’s own fill receipts, real money only: the master, the sub-master (on its own
+              signals) and customers; test signals never ({data.coverage.measured} of {data.coverage.signals}{' '}
+              signals in the view had fills to measure). Place in line and the last account count only signals
+              that two or more accounts traded. A bp (basis point) is 0.01%: on a
               $1,000 order, 1 bp is 10 cents. A plus means worse for us: paid more on a buy, got less on a sale.
               “Vs the signal” includes the seconds the alert spent reaching us, which we cannot speed up; “vs the
               market on arrival” is our own part, measured from Binance’s price the moment the signal arrived

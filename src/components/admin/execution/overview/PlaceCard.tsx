@@ -21,7 +21,11 @@ export default function PlaceCard({ places }: { places: ExecutionPlace[] }) {
   const sentence = placeSentence(places)
 
   return (
-    <InsightCard icon={ListOrdered} title="Does being later in line cost more?" subtitle="Price against the alert, by the order accounts were filled in">
+    <InsightCard
+      icon={ListOrdered}
+      title="Does being later in line cost more?"
+      subtitle="Price against the alert, by the order accounts were filled in, on signals several accounts traded"
+    >
       {places.length === 0 ? (
         <EmptyNote>No fills in this view.</EmptyNote>
       ) : (
