@@ -997,11 +997,57 @@ const EXECUTION_BODY = () => {
     coins: ['LTCUSDT', 'RENDERUSDT', 'SANTOSUSDT', 'DEXEUSDT'],
     coverage: { signals: 131, measured: 124, with_quote: 6, first_day: '2026-10-25' },
     summary: {
-      signals: 124, fills: 612, notional_usd: 1843200, first_fill_ms: 192, first_fill_p90_ms: 388, last_fill_ms: 446,
+      signals: 124, fills: 612, notional_usd: 1843200, first_order_ms: 38, last_order_ms: 112,
+      first_fill_ms: 192, first_fill_p90_ms: 388, last_fill_ms: 446,
       transit_ms: 1310, slip_signal_bps: 3.4, slip_arrival_bps: 1.1, move_before_bps: 2.6, spread_bps: 1.9,
       customers_gap_bps: 1.2, cost_signal_usd: 626.69, cost_arrival_usd: 18.42, fills_with_quote: 31,
     },
+    // The Overview tab's extra figures (sample only).
+    split: {
+      signals: 6, fills: 31, notional_usd: 92400, total_bps: 3.7, before_bps: 2.6, ours_bps: 1.1,
+      total_usd: 34.19, before_usd: 24.02, ours_usd: 10.17,
+    },
+    speed_buckets: [
+      { label: 'Under 100 ms', from_ms: 0, to_ms: 100, fills: 41 },
+      { label: '100–200 ms', from_ms: 100, to_ms: 200, fills: 268 },
+      { label: '200–300 ms', from_ms: 200, to_ms: 300, fills: 171 },
+      { label: '300–500 ms', from_ms: 300, to_ms: 500, fills: 98 },
+      { label: '0.5–1 s', from_ms: 500, to_ms: 1000, fills: 27 },
+      { label: '1–2 s', from_ms: 1000, to_ms: 2000, fills: 6 },
+      { label: '2 s and more', from_ms: 2000, to_ms: null, fills: 1 },
+    ],
     daily,
+    weekly: (() => {
+      const out = []
+      const monday = new Date(from.getTime() - ((from.getUTCDay() + 6) % 7) * 86400000)
+      const sample = [[3.9, 121.4], [4.6, 168.2], [2.8, 96.7], [3.1, 139.9], [2.2, 100.5]]
+      for (let w = 0; w < 5; w++) {
+        const start = new Date(monday.getTime() + w * 7 * 86400000)
+        const end = new Date(start.getTime() + 6 * 86400000)
+        const [bps, usd] = sample[w]
+        out.push({
+          week: iso(start), from: iso(start < from ? from : start), to: iso(end > today ? today : end),
+          signals: 22 + w * 3, fills: 108 + w * 11, notional_usd: 330000 + w * 21000, first_fill_ms: 210 - w * 6,
+          last_fill_ms: 470 - w * 9, slip_signal_bps: bps, slip_arrival_bps: w === 4 ? 1.1 : null,
+          customers_gap_bps: Number((1.6 - w * 0.2).toFixed(1)), cost_signal_usd: usd, cost_arrival_usd: w === 4 ? 10.17 : null,
+        })
+      }
+      return out
+    })(),
+    by_account: [
+      { uni_id: 'u-daniel', name: 'Master', role: 'master', exchanges: ['binance'], signals: 124, fills: 124, notional_usd: 690000,
+        first_fill_ms: 151, place: 1, slip_signal_bps: 2.9, slip_arrival_bps: 0.7, gap_master_bps: null, gap_fills: 0, cost_signal_usd: 200.1, cost_gap_usd: null },
+      { uni_id: 'u-noah', name: 'Noah K.', role: 'customer', exchanges: ['binance'], signals: 120, fills: 120, notional_usd: 410000,
+        first_fill_ms: 172, place: 2, slip_signal_bps: 3.3, slip_arrival_bps: 0.9, gap_master_bps: 0.4, gap_fills: 118, cost_signal_usd: 135.3, cost_gap_usd: 16.4 },
+      { uni_id: 'u-carla', name: 'Carla M.', role: 'customer', exchanges: ['binance'], signals: 118, fills: 118, notional_usd: 290000,
+        first_fill_ms: 236, place: 3.5, slip_signal_bps: 4.6, slip_arrival_bps: 1.7, gap_master_bps: 1.9, gap_fills: 116, cost_signal_usd: 133.4, cost_gap_usd: 55.1 },
+      { uni_id: 'u-ivan', name: 'Ivan P.', role: 'customer', exchanges: ['binance'], signals: 117, fills: 117, notional_usd: 250000,
+        first_fill_ms: 251, place: 4, slip_signal_bps: 4.1, slip_arrival_bps: 1.4, gap_master_bps: 1.2, gap_fills: 115, cost_signal_usd: 102.5, cost_gap_usd: 30.0 },
+      { uni_id: 'u-sofia', name: 'Sofia R.', role: 'customer', exchanges: ['binance'], signals: 115, fills: 115, notional_usd: 160000,
+        first_fill_ms: 262, place: 5, slip_signal_bps: 2.6, slip_arrival_bps: 0.5, gap_master_bps: -0.6, gap_fills: 113, cost_signal_usd: 41.6, cost_gap_usd: -9.6 },
+      { uni_id: 'u-ben', name: 'Ben T.', role: 'customer', exchanges: ['binance'], signals: 18, fills: 18, notional_usd: 43000,
+        first_fill_ms: 288, place: 6, slip_signal_bps: 3.2, slip_arrival_bps: null, gap_master_bps: 0.2, gap_fills: 18, cost_signal_usd: 13.8, cost_gap_usd: 0.9 },
+    ],
     by_coin: [
       coin('SANTOSUSDT', 38, 190, 402300, 214, 6.8, 4.9, 1.6, 4.1, 2.3, 273.56),
       coin('RENDERUSDT', 31, 154, 488900, 201, 3.9, 2.8, 1.2, 2.2, 1.1, 190.67),
@@ -1012,7 +1058,9 @@ const EXECUTION_BODY = () => {
       { place: 1, label: '1st', fills: 124, first_fill_ms: 151, slip_signal_bps: 2.9, slip_arrival_bps: 0.7, customers_gap_bps: null },
       { place: 2, label: '2nd', fills: 121, first_fill_ms: 166, slip_signal_bps: 3.1, slip_arrival_bps: 0.9, customers_gap_bps: 0.4 },
       { place: 3, label: '3rd', fills: 118, first_fill_ms: 212, slip_signal_bps: 3.6, slip_arrival_bps: 1.2, customers_gap_bps: 1.1 },
-      { place: 4, label: '4th and later', fills: 249, first_fill_ms: 268, slip_signal_bps: 4.2, slip_arrival_bps: 1.6, customers_gap_bps: 1.9 },
+      { place: 4, label: '4th', fills: 117, first_fill_ms: 251, slip_signal_bps: 4.0, slip_arrival_bps: 1.4, customers_gap_bps: 1.4 },
+      { place: 5, label: '5th', fills: 114, first_fill_ms: 262, slip_signal_bps: 4.3, slip_arrival_bps: 1.6, customers_gap_bps: 1.8 },
+      { place: 6, label: '6th and later', fills: 18, first_fill_ms: 288, slip_signal_bps: 4.6, slip_arrival_bps: 1.9, customers_gap_bps: 2.1 },
     ],
     by_size: [
       { label: 'Under $1k', from_usd: 0, to_usd: 1000, fills: 96, notional_usd: 61000, first_fill_ms: 181, slip_signal_bps: 2.8, slip_arrival_bps: 0.8, customers_gap_bps: 0.9 },

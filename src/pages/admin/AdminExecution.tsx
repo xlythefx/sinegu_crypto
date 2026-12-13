@@ -1,8 +1,10 @@
 import { useRef } from 'react'
-import { Link, Navigate } from 'react-router-dom'
-import { Gauge, Info, ListTree, Timer } from 'lucide-react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Gauge, Info, LayoutDashboard, ListTree, Table2, Timer } from 'lucide-react'
 import AdminLayout from '../../components/admin/AdminLayout'
 import DataState from '../../components/dashboard/DataState'
+import Tabs, { type TabItem } from '../../components/ui/Tabs'
+import ExecutionOverview from '../../components/admin/execution/overview/ExecutionOverview'
 import { InsightCard, EmptyNote } from '../../components/admin/insights/parts'
 import ExecutionSummary from '../../components/admin/execution/ExecutionSummary'
 import { SlippageChart, SpeedChart } from '../../components/admin/execution/ExecutionCharts'
@@ -68,6 +70,14 @@ const FEEDS: SegmentedOption<ExecutionFeed>[] = [
 /** No "All time": the API reads at most 92 days, and nothing before 25 Oct 2026. */
 const PRESETS = MONTH_DATE_PRESETS.filter((p) => p.value !== 'all')
 
+type View = 'overview' | 'details'
+const VIEWS: TabItem<View>[] = [
+  { key: 'overview', label: 'Overview', Icon: LayoutDashboard },
+  { key: 'details', label: 'Details', Icon: Table2 },
+]
+const LINK_BTN =
+  'inline-flex items-center gap-[6px] rounded-[9px] py-[7px] px-3 text-[12px] font-semibold border border-border bg-surface2 text-muted transition-[border-color,color] duration-150 hover:text-text hover:border-accent'
+
 const labelOf = <V extends string>(options: SegmentedOption<V>[], value: string) =>
   options.find((o) => o.value === value)?.label ?? value
 
@@ -78,6 +88,20 @@ const labelOf = <V extends string>(options: SegmentedOption<V>[], value: string)
  * own fill receipts); this page only filters and draws. Full admins only.
  */
 export default function AdminExecution() {
+  // Overview (pictures, plain words) or Details (every figure): ?view=, which
+  // the filters never touch, so a shared link keeps both.
+  const [params, setParams] = useSearchParams()
+  const view: View = params.get('view') === 'details' ? 'details' : 'overview'
+  const selectView = (next: View) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        if (next === 'overview') p.delete('view')
+        else p.set('view', next)
+        return p
+      },
+      { replace: true },
+    )
   const f = useUrlFilters(DEFAULTS, {
     allowed: {
       exchange: EXCHANGES.map((o) => o.value),
@@ -105,9 +129,10 @@ export default function AdminExecution() {
   const signature = [v.exchange, v.coin, v.type, v.side, v.scope, v.feed, range.from, range.to].join('|')
   const { data, loading, error, reload } = useApiData(() => getExecution(query), [signature])
 
-  // Replay the cards on a filter change, not on the first load (AOS's).
-  const first = useRef(signature)
-  const changed = signature !== first.current
+  // Replay the cards on a filter or tab change, not on the first load (AOS's).
+  const shownKey = `${view}|${signature}`
+  const first = useRef(shownKey)
+  const changed = shownKey !== first.current
 
   if (error instanceof ApiError && error.status === 401) {
     return <Navigate to="/auth" replace />
@@ -144,6 +169,14 @@ export default function AdminExecution() {
       title="Execution quality"
       subtitle="How fast orders fill after a signal, and at what price."
     >
+      <div className="mb-stack flex flex-wrap items-center justify-between gap-3">
+        <Tabs tabs={VIEWS} active={view} onChange={selectView} label="Execution quality views" />
+        <Link to="/admin/trade-logs" className={LINK_BTN}>
+          <ListTree size={13} />
+          Signal Log
+        </Link>
+      </div>
+
       <div className="mb-4 flex flex-col gap-3" data-aos="fade-up">
         <FilterPanel
           activeCount={chips.length}
@@ -196,7 +229,7 @@ export default function AdminExecution() {
         <DataState loading={loading} error={error} onRetry={reload} label="execution figures" />
       ) : (
         <div
-          key={signature}
+          key={shownKey}
           className={`${changed ? STAGGER_REVEAL : ''} transition-opacity duration-200 ${loading ? 'opacity-60' : ''}`}
           aria-busy={loading}
         >
@@ -207,6 +240,8 @@ export default function AdminExecution() {
                 the last signals of today may still be on their way.
               </EmptyNote>
             </InsightCard>
+          ) : view === 'overview' ? (
+            <ExecutionOverview data={data} />
           ) : (
             <>
               <ExecutionSummary data={data} />

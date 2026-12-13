@@ -1680,6 +1680,24 @@ The user: "order speed over time + slippage estimation for coins", read only.
   retries, pollers, engine secret); a key an older engine does not send
   raises nothing. **A new engine setting that the API also holds gets a
   line in `settings_view` AND a check here.** Read only, by decision.
+- **The page opens on an Overview (`?view=overview`, default; `?view=details`
+  = the tables).** The user: "understand everything visually".
+  `components/admin/execution/overview/`, plain-word helpers in
+  `lib/execution.ts`. On these charts WORSE is up and red. The payload carries:
+  - `split`: total = before arrival + ours, per fill, size-weighted, only fills
+    with an arrival quote (13 Dec 2026 on).
+  - `speed_buckets`, plus `weekly` (Mon–Sun UTC, empty weeks kept).
+  - `by_account`: master first, each customer's gap and `cost_gap_usd`.
+  - `summary.first_order_ms` / `last_order_ms`.
+
+  `getExecution` in `services/admin.ts` copies fields BY NAME, so a new key
+  must be added there too. Cache key `execution-quality:v2`; bump it when the
+  shape changes, or a cached old payload is served for 5 minutes.
+- **Weekly note:** `execution:weekly-note` runs Mondays 09:19 Manila
+  (01:19 UTC), over the last whole Mon–Sun UTC week, compared with the week
+  before. It goes to the admin group through `EngineCache::teamReport` (📊,
+  `_send_private`); a week with no fills sends nothing. `--dry-run` prints the
+  note, and `--from` / `--to` pick another week.
 
 ## Security hardening (2026-10-07 audit)
 

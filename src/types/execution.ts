@@ -24,6 +24,9 @@ export interface ExecutionSummary {
   signals: number
   fills: number
   notional_usd: number
+  /** When the orders LEFT, typical signal: its first and last account (engine times, since 13 Dec 2026). */
+  first_order_ms?: number | null
+  last_order_ms?: number | null
   /** Median time to an account's first fill. */
   first_fill_ms: number | null
   first_fill_p90_ms: number | null
@@ -39,6 +42,69 @@ export interface ExecutionSummary {
   cost_signal_usd: number | null
   cost_arrival_usd: number | null
   fills_with_quote: number
+}
+
+/**
+ * Where the price difference comes from, on fills with a quote on arrival
+ * (13 Dec 2026 on): `before` the alert reached us + `ours` = `total`.
+ */
+export interface ExecutionSplit {
+  signals: number
+  fills: number
+  notional_usd: number
+  total_bps: number | null
+  before_bps: number | null
+  ours_bps: number | null
+  total_usd: number | null
+  before_usd: number | null
+  ours_usd: number | null
+}
+
+/** How many fills landed in one time band after the signal reached us. */
+export interface ExecutionSpeedBucket {
+  label: string
+  from_ms: number
+  to_ms: number | null
+  fills: number
+}
+
+/** A Monday-to-Sunday UTC week, clipped to the window (`from`, `to`). */
+export interface ExecutionWeek {
+  week: string
+  from: string
+  to: string
+  signals: number
+  fills: number
+  notional_usd: number
+  first_fill_ms: number | null
+  last_fill_ms: number | null
+  slip_signal_bps: number | null
+  slip_arrival_bps: number | null
+  customers_gap_bps: number | null
+  cost_signal_usd: number | null
+  cost_arrival_usd: number | null
+}
+
+/** One account owner: their fills against the signal and the master. */
+export interface ExecutionAccount {
+  uni_id: string
+  name: string
+  role: ExecutionRole
+  exchanges: string[]
+  signals: number
+  fills: number
+  notional_usd: number
+  first_fill_ms: number | null
+  /** Typical place in line (1 = first to fill). */
+  place: number
+  slip_signal_bps: number | null
+  slip_arrival_bps: number | null
+  /** Null for the master (the yardstick) and on signals the master did not fill. */
+  gap_master_bps: number | null
+  gap_fills: number
+  cost_signal_usd: number | null
+  /** What the gap to the master cost, in dollars (positive = lost). */
+  cost_gap_usd: number | null
 }
 
 export interface ExecutionDay {
@@ -117,10 +183,15 @@ export interface ExecutionData {
   coins: string[]
   coverage: { signals: number; measured: number; with_quote: number; first_day: string }
   summary: ExecutionSummary
+  /** Added 13 Dec 2026 (the Overview tab); optional so an older API still loads. */
+  split?: ExecutionSplit
+  speed_buckets?: ExecutionSpeedBucket[]
   daily: ExecutionDay[]
+  weekly?: ExecutionWeek[]
   by_coin: ExecutionCoin[]
   by_place: ExecutionPlace[]
   by_size: ExecutionSize[]
+  by_account?: ExecutionAccount[]
   worst: ExecutionWorst[]
 }
 

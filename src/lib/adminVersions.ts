@@ -14,6 +14,46 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-weekly-note',
+    date: '2026-12-13',
+    kind: 'new',
+    area: 'Execution quality',
+    title: 'A weekly note on order speed and price in the admin Telegram group',
+    summary:
+      'Every Monday morning the admin Telegram group gets a short note on the week before: how fast accounts filled, how much worse than the alerts the prices were and what that cost in dollars, how much of it happened before the alert even reached us, customers against the master, and the costliest coin. Nobody has to open the page to know whether it was a normal week.',
+    howItWorks: [
+      'Example: "📊 Order speed and price — 7 Dec – 13 Dec 2026 · 34 signals · 96 fills · $41,200 traded · Speed: the first account filled in 0.19 s, the last in 0.45 s · Price vs the alert: 0.12% worse · $140 lost · before the alert reached us: 0.08% worse · our own part: 0.04% worse · Customers vs the master: 0.02% worse · Costliest coin: SANTOS, $62 · The week before: 0.15% worse · $171 lost". A link at the end opens the Execution quality page on that week.',
+      'It covers Monday to Sunday (UTC) and is sent Mondays at 9:19 in the morning, Manila time. A week with no trades sends nothing.',
+      'The "before the alert reached us" line only exists for trades from 13 December on, when the bot started noting Binance\'s price on arrival.',
+      'It goes to the private admin group only, never the public channel.',
+    ],
+    technical: [
+      'API: php artisan execution:weekly-note [--from= --to= --dry-run] (App\\Console\\Commands\\ExecutionWeeklyNote), scheduled mondays 09:19 Asia/Manila (= 01:19 UTC Monday). Reads ExecutionQuality::report for the last whole Mon–Sun UTC week (and the week before for the comparison line) and sends through EngineCache::teamReport → engine POST /admin/team-report (_send_private, 📊). Test: ExecutionQualityTest.',
+    ],
+    links: [{ label: 'Execution quality', href: '/admin/execution' }],
+  },
+  {
+    id: 'execution-quality-overview',
+    date: '2026-12-13',
+    kind: 'new',
+    area: 'Execution quality',
+    title: 'Execution quality opens on an Overview that explains it in pictures',
+    summary:
+      'Admin → Execution quality now opens on an "Overview" tab that tells the story in plain sentences and charts: what happens between TradingView firing an alert and the last account filling, where the price difference comes from, how it moved week by week, whether accounts later in line fill worse, which coins cost most, and how each customer did against the master. The full tables are still there under "Details".',
+    howItWorks: [
+      '"In short" sums it up in four lines, e.g. "The first account filled 0.19 s after a signal reached us", "Fills were 0.15% worse than the alert\'s price, about $522", "Most of that was before the alert reached us", "Customers were about the same as the master".',
+      '"From alert to fill": one coloured bar from the moment the alert fired to the last fill, with how long each stretch took. Most of the wait is usually before the alert reaches us.',
+      '"Where the price difference comes from": the total split into what the market moved before the alert arrived (not ours to fix) and our own part after it arrived. Starts 13 December, when the bot began noting Binance\'s price on arrival.',
+      'Then: dollars lost per week, the price by place in line (1st, 2nd, 3rd to fill…), the costliest coins, and each customer against the master (who is worse, by how much, and what it cost them).',
+      'A "How to read this" card works one example through: alert $100.00, market on arrival $100.03, fill $100.06 = 0.06% worse, or 60 cents per $1,000 traded.',
+      'Same filters as before. Full admins only, read only.',
+    ],
+    technical: [
+      'Website: AdminExecution ?view=overview|details (overview default), components/admin/execution/overview/ (JourneyCard, PriceSplitCard, WeeklyCard, PlaceCard, CoinCostCard, AccountsCard, Columns), helpers in lib/execution.ts. API: ExecutionQuality::report adds split {total/before/ours bps + usd}, speed_buckets, weekly (Mon–Sun UTC), by_account (master first, gap vs master), summary first_order_ms / last_order_ms; cache key execution-quality:v2.',
+    ],
+    links: [{ label: 'Execution quality', href: '/admin/execution' }],
+  },
+  {
     id: 'execution-quality-page',
     date: '2026-12-13',
     kind: 'new',

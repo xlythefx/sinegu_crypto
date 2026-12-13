@@ -1560,10 +1560,14 @@ export async function getExecution(filters: Partial<ExecutionFilters>): Promise<
     coins: res.coins ?? [],
     coverage: res.coverage,
     summary: res.summary,
+    split: res.split,
+    speed_buckets: res.speed_buckets ?? [],
     daily: res.daily ?? [],
+    weekly: res.weekly ?? [],
     by_coin: res.by_coin ?? [],
     by_place: res.by_place ?? [],
     by_size: res.by_size ?? [],
+    by_account: res.by_account ?? [],
     worst: res.worst ?? [],
   }
 }
