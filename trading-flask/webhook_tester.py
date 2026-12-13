@@ -14,6 +14,7 @@ import json
 import os
 import threading
 import tkinter as tk
+import uuid
 from datetime import datetime
 from pathlib import Path
 from tkinter import ttk
@@ -196,6 +197,9 @@ class TesterApp:
             payload["target_uni_ids"] = self.targets_var.get().strip()
         if self.exchanges_var.get().strip():
             payload["exchanges"] = self.exchanges_var.get().strip().lower()
+        # Each click is its own signal: without an id, a second click within
+        # the engine's duplicate window (30 s) would be ignored as a copy.
+        payload["signal_id"] = f"tester-{uuid.uuid4().hex[:12]}"
         return payload
 
     def send(self) -> None:

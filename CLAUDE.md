@@ -2546,6 +2546,31 @@ for the overlay's `position: fixed` and trap it inside.
   `/health` → `warm_connections`. Binance only (every customer is there).
   The same investigation: customers' November gap to the master was mostly
   SANTOS 13-16 Nov sized on a different streak step, then slippage; fees equal.
+- **A duplicate signal is NOT traded (owner, 2026-12-13: "just don't trade
+  duplicated signals").** `webhook._seen_recently`: a copy of a signal TAKEN
+  within `DUPLICATE_SIGNAL_SECONDS` (30, 0 = off) — same feed, venue, action,
+  coin, strategy (any case), targets and `signal_id`; price and leverage do
+  not count — answers 200 `{accepted: false, duplicate: true}`, writes a
+  rejected `duplicate_signal` row (SignalHealth `duplicate`, normal) and one
+  admin note a day per venue + feed + coin. The window runs from the traded
+  copy; EXIT_LONG / EXIT_SHORT forget the BUY / SELL, so a re-entry after a
+  close trades. **Any sender that MEANS identical payloads as separate trades
+  sends its own `signal_id` per copy** (the console's increments:
+  `console-<uuid>`; `webhook_tester.py`), or copies 2..N are dropped — so the
+  API ships before the engine. In-process memory; retries and the admin
+  close path never pass the webhook. No max-age check by decision.
+- **The signal path reads nothing it can have ready (2026-12-13).**
+  `cache_warmer` reloads the account + asset lists `CACHE_REFRESH_LEAD` (30 s)
+  before their 90 s TTL, and at once on `invalidate()` (`cache.REFRESH_WANTED`);
+  after a failed reload the last good list is served for
+  `CACHE_RETRY_AFTER_FAILURE` (15 s) instead of each signal waiting out the
+  timeout. `exchange_limit` is single-flight per host + coin (brackets 1 h),
+  warmed once per host in `_plan_exchange` (`_warm_limits`, never a blocked or
+  exits-only key), and measures at the signal's own price unless a mark was
+  read < 30 s ago. Streaks and positions/check run side by side on
+  `ENGINE_API_SIGNAL_TIMEOUT` (3 s; slower = per-account venue read and base
+  size, the existing unknown rules). Each detail carries `order_ms` since
+  arrival; the job log line shows first / last.
 - **Poller weight is not evenly spread.** Per account per tick, balances /
   positions / transfers cost weight 5; past-positions (`/fapi/v1/income`) costs
   **30**. Against Binance's 2400/min per-IP ceiling that one loop is ~95% of the

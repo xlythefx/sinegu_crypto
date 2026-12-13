@@ -14,6 +14,54 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'engine-duplicate-signals-ignored',
+    date: '2026-12-13',
+    kind: 'new',
+    area: 'Bot engine',
+    title: 'A signal that arrives twice is traded once',
+    summary:
+      'If the same signal reaches the bot twice within 30 seconds, only the first one trades. Before, both copies traded, so a TradingView alert saved twice (or sent twice) opened two entries instead of one.',
+    howItWorks: [
+      'Example: "BUY LTC" arrives at 14:15:02 and trades. The same "BUY LTC" arrives again at 14:15:06. The second one is not traded. The Signal Log shows it as "Duplicate signal ignored", 4 seconds after the first.',
+      '"The same" means the same coin, the same action (buy, sell or close), the same strategy and the same address it was sent to. A different price or leverage on the copy does not make it a new signal.',
+      'A close ends the window: "BUY LTC", then "close LTC long", then "BUY LTC" again 10 seconds later all trade, because the second buy is a new position.',
+      'The admin chat gets one calm note a day per coin when this happens, saying which alert to check in TradingView. It is not counted as a problem on the Signal Log\'s health banner.',
+      'The manual trade console still sends several increments on purpose: each copy it sends is marked as its own signal, so all of them trade.',
+    ],
+    technical: [
+      'Engine: routes/webhook._seen_recently on key (feed, exchange, action, ticker, strategy lowercased, sorted target_uni_ids, signal_id); window hooks.DUPLICATE_SIGNAL_SECONDS (env BINANCE_ABCD_DUPLICATE_SIGNAL_SECONDS, default 30, 0 = off), measured from the copy that traded; EXIT_LONG / EXIT_SHORT forget the BUY / SELL key. A copy answers 200 {accepted: false, duplicate: true}, writes a rejected trade_logs row (reason duplicate_signal, seconds_since_first) and notify.notify_duplicate_signal once a day per venue + feed + coin (daily_alerts; private feeds through _send_private). Memory is in-process (a restart forgets it). Retries and the admin close-positions path do not pass the webhook and are never checked.',
+      'Optional payload field signal_id (≤ 64 chars): a sender that means identical payloads as separate trades sends a different one each time. AdminManualTradeController sends console-<uuid> per increment; webhook_tester.py sends tester-<hex> per click.',
+      'API: SignalHealth rejected reason duplicate_signal → duplicate (normal). Deploy the API before the engine, or console increments after the first are ignored as copies.',
+      'Tests: trading-flask tests/test_duplicate_signal.py; API AdminManualTradeTest::test_each_increment_carries_its_own_signal_id, SignalHealthTest rejected table.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
+    id: 'engine-faster-orders',
+    date: '2026-12-13',
+    kind: 'improved',
+    area: 'Bot engine',
+    title: 'Orders leave sooner after a signal arrives',
+    summary:
+      'The bot used to fetch several things after each signal arrived and before the first order could leave: the list of accounts, the list of coins, and for every account Binance\'s position limit and price for the coin. Most of that is now ready before the signal comes, and the rest is fetched once instead of once per account.',
+    howItWorks: [
+      'The account and coin lists are refreshed in the background every minute or so, so a signal no longer waits for them. When an admin changes a coin or a customer connects, the new list is fetched straight away, as before.',
+      'Binance\'s position limit for a coin is read once for all accounts and kept for an hour (it rarely changes). Before, with signals 15 minutes apart, every account read it again right before its order.',
+      'The coin\'s price for that check is taken from the signal itself, so no extra price read is needed.',
+      'For the two checks made with every signal (how much each account already holds, and the win/loss streak), the bot now waits at most 3 seconds for our own server instead of 10. If the server is slower than that, the bot reads open sizes from Binance itself, and a coin with streak sizing trades at its base size for that one signal, as it already did when the server did not answer at all.',
+      'If our server just failed to give the lists, the next signal uses the last good lists rather than waiting for it again.',
+      'Each signal now records how long after it arrived the first and the last order left, in milliseconds, so the speed can be checked trade by trade.',
+    ],
+    technical: [
+      'Engine: cache_warmer (daemon thread, every 5 s or at once on cache.REFRESH_WANTED, set by invalidate()) calls accounts_api / assets_api refresh_due(CACHE_REFRESH_LEAD = 30 s); TTLCache.refresh_if_due + retry_after (CACHE_RETRY_AFTER_FAILURE = 15 s) serves the last good list after a failed reload. /health → list_refresh.',
+      'exchange_limit: single-flight cache per host + symbol (BRACKETS_TTL 10 min → 1 h), prefetch() once per host from _plan_exchange (_warm_limits, master\'s key first, never a blocked or exits-only key), _price() = mark read < 30 s ago, else the signal price, else a mark read.',
+      '_plan_exchange runs the streaks read beside positions/check on a plan pool. Both use ENGINE_API_SIGNAL_TIMEOUT (3 s) instead of ENGINE_API_TIMEOUT (10 s).',
+      'Each account detail carries order_ms (since the webhook\'s arrival; since the job start for a retry); the JSONL log and the job\'s log line carry first_order_ms / last_order_ms. Stored in trade_logs.details but not shown on the Signal Log page yet.',
+      'Tests: trading-flask tests/test_signal_speed.py.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
     id: 'engine-mexc-bybit-paused',
     date: '2026-12-13',
     kind: 'improved',

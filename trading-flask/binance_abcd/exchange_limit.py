@@ -16,9 +16,19 @@ Rules:
   before; the exchange's own answer then speaks.
 - A SAFETY margin (default 3%) stays free, because the price moves between this
   check and the fill, and the limit counts the position at the mark price.
-- Brackets are cached per host + symbol for 10 minutes and a failed read for
-  1 minute, so a signal fanning out to every account costs one read, not one
-  per account. They change only when Binance edits a coin's limits.
+- Brackets are cached per host + symbol for an hour (10 minutes until
+  2026-12-13) and a failed read for 1 minute. They change only when Binance
+  edits a coin's limits.
+- ONE read per coin, never one per account (2026-12-13). Until then the cache
+  was not single-flight and a signal's accounts all reached fit() at the same
+  moment, so with signals 15+ minutes apart (past the 10-minute TTL) EVERY
+  account read the brackets and the mark price itself before its order — two
+  Binance round trips in front of each order. Now a read in flight is shared
+  (`_cached`), the webhook warms both before the fan-out (`prefetch`), and the
+  price is the SIGNAL's own when it carries one: a mark read seconds ago if
+  there is one, else the signal's price, and the mark is asked only when the
+  signal has none (the admin console). TradingView's close and Binance's mark
+  differ by a fraction of a percent, inside the 3% SAFETY margin.
 """
 
 from __future__ import annotations
@@ -34,7 +44,7 @@ from binance_abcd.size_check import cap_at
 SAFETY = max(0.0, min(0.5, hooks._env_float("LIMIT_SAFETY", 0.03)))
 # Below this a shrunk entry is not worth an order (Binance's usual minimum is $5).
 MIN_ENTRY_USD = 6.0
-BRACKETS_TTL = 600.0
+BRACKETS_TTL = 3600.0
 FAILED_TTL = 60.0
 PRICE_TTL = 30.0
 
@@ -44,17 +54,33 @@ LIMIT_REACHED = "exchange limit reached"
 _lock = threading.Lock()
 _brackets: dict[tuple[str, str], tuple[float, Optional[list]]] = {}
 _prices: dict[tuple[str, str], tuple[float, Optional[float]]] = {}
+# One lock per (store, key) while its read is in flight, so the accounts of a
+# fan-out that all miss at once wait for ONE read instead of each making it.
+_flights: dict[tuple[int, tuple[str, str]], threading.Lock] = {}
+
+
+def _peek(store: dict, key: tuple[str, str]) -> tuple[bool, Any]:
+    """(found, value) for an unexpired entry."""
+    with _lock:
+        hit = store.get(key)
+        if hit is not None and hit[0] > time.time():
+            return True, hit[1]
+    return False, None
 
 
 def _cached(store: dict, key: tuple[str, str], ttl_ok: float, read) -> Any:
-    now = time.time()
+    found, value = _peek(store, key)
+    if found:
+        return value
     with _lock:
-        hit = store.get(key)
-        if hit is not None and hit[0] > now:
-            return hit[1]
-    value = read()
-    with _lock:
-        store[key] = (now + (ttl_ok if value is not None else FAILED_TTL), value)
+        flight = _flights.setdefault((id(store), key), threading.Lock())
+    with flight:
+        found, value = _peek(store, key)  # another thread's read just landed
+        if found:
+            return value
+        value = read()
+        with _lock:
+            store[key] = (time.time() + (ttl_ok if value is not None else FAILED_TTL), value)
     return value
 
 
@@ -63,6 +89,36 @@ def reset_cache() -> None:
     with _lock:
         _brackets.clear()
         _prices.clear()
+        _flights.clear()
+
+
+def _host_key(api, symbol: str) -> tuple[str, str]:
+    return (str(getattr(api, "base_url", "")), symbol.upper())
+
+
+def _signal_price(signal_price: Optional[float]) -> Optional[float]:
+    try:
+        p = float(signal_price) if signal_price is not None else None
+    except (TypeError, ValueError):
+        return None
+    return p if p and p > 0 and math.isfinite(p) else None
+
+
+def prefetch(api, symbol: str, signal_price: Optional[float] = None) -> None:
+    """Warm what fit() will read for this coin on this account's host — the
+    brackets, and the mark price when the signal carries no price of its own
+    — so the fan-out finds them ready. Called by the webhook once per host per
+    signal, alongside its other reads. Never raises: a failed read here only
+    means fit() finds nothing, which never blocks an entry."""
+    if not hasattr(api, "leverage_brackets"):
+        return
+    key = _host_key(api, symbol)
+    try:
+        _cached(_brackets, key, BRACKETS_TTL, lambda: api.leverage_brackets(symbol))
+        if _signal_price(signal_price) is None and hasattr(api, "mark_price"):
+            _cached(_prices, key, PRICE_TTL, lambda: api.mark_price(symbol))
+    except Exception:  # noqa: BLE001 - a warm-up must never fail a signal
+        pass
 
 
 def cap_usd(api, symbol: str, leverage: Optional[int]) -> Optional[float]:
@@ -72,25 +128,28 @@ def cap_usd(api, symbol: str, leverage: Optional[int]) -> Optional[float]:
     own and names why)."""
     if leverage is None or not hasattr(api, "leverage_brackets"):
         return None
-    key = (str(getattr(api, "base_url", "")), symbol.upper())
-    brackets = _cached(_brackets, key, BRACKETS_TTL, lambda: api.leverage_brackets(symbol))
+    brackets = _cached(_brackets, _host_key(api, symbol), BRACKETS_TTL, lambda: api.leverage_brackets(symbol))
     if not brackets:
         return None
     return cap_at(brackets, leverage)["cap_usd"]
 
 
 def _price(api, symbol: str, signal_price: Optional[float]) -> Optional[float]:
-    mark = None
-    if hasattr(api, "mark_price"):
-        key = (str(getattr(api, "base_url", "")), symbol.upper())
-        mark = _cached(_prices, key, PRICE_TTL, lambda: api.mark_price(symbol))
-    if mark:
+    """The price the limit is measured at, without a Binance read whenever
+    possible: a mark read within PRICE_TTL, else the signal's own price, else
+    (no price on the signal — the admin console) the mark, read once."""
+    key = _host_key(api, symbol)
+    found, mark = _peek(_prices, key)
+    if found and mark:
         return float(mark)
-    try:
-        p = float(signal_price) if signal_price is not None else None
-    except (TypeError, ValueError):
-        p = None
-    return p if p and p > 0 and math.isfinite(p) else None
+    own = _signal_price(signal_price)
+    if own is not None:
+        return own
+    if hasattr(api, "mark_price"):
+        mark = _cached(_prices, key, PRICE_TTL, lambda: api.mark_price(symbol))
+        if mark:
+            return float(mark)
+    return None
 
 
 def fit(api, symbol: str, position_side: str, leverage: Optional[int], current_qty: Optional[float],

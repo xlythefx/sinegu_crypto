@@ -56,6 +56,7 @@ def _request(
     params: dict | None = None,
     payload: dict | None = None,
     exchange: str | None = None,
+    timeout: float | None = None,
 ) -> dict[str, Any] | None:
     url = engine_url(path, exchange)
     label = f"{exchange or 'binance'}/{path}"
@@ -66,7 +67,7 @@ def _request(
             params=params,
             json=payload,
             headers=engine_headers(),
-            timeout=ENGINE_API_TIMEOUT,
+            timeout=timeout or ENGINE_API_TIMEOUT,
         )
     except Exception as exc:  # noqa: BLE001 - network failures must not propagate
         log.warning("engine API %s %s failed: %s", method, label, exc)
@@ -93,8 +94,12 @@ def _request(
     return data
 
 
-def get_json(path: str, params: dict | None = None, *, exchange: str | None = None) -> dict[str, Any] | None:
-    return _request("GET", path, params=params, exchange=exchange)
+def get_json(
+    path: str, params: dict | None = None, *, exchange: str | None = None, timeout: float | None = None,
+) -> dict[str, Any] | None:
+    """`timeout` overrides ENGINE_API_TIMEOUT — the signal path passes the
+    shorter ENGINE_API_SIGNAL_TIMEOUT for reads that have a fallback."""
+    return _request("GET", path, params=params, exchange=exchange, timeout=timeout)
 
 
 def post_json(path: str, payload: dict, *, exchange: str | None = None) -> dict[str, Any] | None:

@@ -90,6 +90,10 @@ _ACCOUNT_EXECUTOR = ThreadPoolExecutor(max_workers=FANOUT_WORKERS, thread_name_p
 # summary now sleeps between retries, and a whole fan-out closing at once would
 # otherwise park every account worker on a sleep while the next signal waits.
 _BOOKKEEPING_EXECUTOR = ThreadPoolExecutor(max_workers=BOOKKEEPING_WORKERS, thread_name_prefix="bookkeep")
+# The reads a signal makes BEFORE its orders, run side by side instead of one
+# after another (2026-12-13): the streak run and the position-limit warm-up go
+# here while the dispatch thread reads the open sizes itself.
+_PLAN_EXECUTOR = ThreadPoolExecutor(max_workers=16, thread_name_prefix="plan")
 
 TRADES_LOG = OUT_DIR / "webhook_trades.log"
 _TRADES_LOG_LOCK = threading.Lock()
@@ -111,6 +115,8 @@ _metrics = {
     "accounts_traded": 0,
     "accounts_failed": 0,
     "accounts_skipped": 0,
+    # Signals ignored as a repeat of one already taken (_seen_recently).
+    "duplicates": 0,
 }
 
 
@@ -354,7 +360,10 @@ def _fetch_open_amounts(symbol: str, position_side: str, exchange: str) -> Optio
     exchange. None when the backend is unreachable (callers fall back to the
     venue's own read)."""
     data = engine_client.get_json(
-        "positions/check", params={"symbol": symbol.upper(), "position_side": position_side}, exchange=exchange
+        "positions/check", params={"symbol": symbol.upper(), "position_side": position_side}, exchange=exchange,
+        # Short: a slow API must not hold every order; the fallback is each
+        # account's own venue read.
+        timeout=hooks.ENGINE_API_SIGNAL_TIMEOUT,
     )
     if data is None:
         return None
@@ -388,7 +397,8 @@ def _fetch_streaks(symbol: str, exchange: str, depth: int) -> Optional[dict[str,
     {}: "nobody is on a run" and "we could not ask" are different answers,
     even though both size at base."""
     data = engine_client.get_json(
-        "streaks", params={"symbol": symbol.upper(), "depth": depth}, exchange=exchange
+        "streaks", params={"symbol": symbol.upper(), "depth": depth}, exchange=exchange,
+        timeout=hooks.ENGINE_API_SIGNAL_TIMEOUT,  # unreadable = base size, the owner's rule
     )
     if data is None:
         return None
@@ -710,6 +720,20 @@ def _post_trade_log(summary: dict, exchange: str) -> None:
 
 # --- Per-account execution ----------------------------------------------------
 
+def _ms_since(t0: float) -> float:
+    return round((time.perf_counter() - t0) * 1000, 1)
+
+
+def _order_times(results: list) -> dict:
+    """{first_order_ms, last_order_ms} over the accounts that sent an order —
+    how long after the signal arrived the first and the last one left. Empty
+    when none did (all skipped, or no arrival time)."""
+    times = [r["order_ms"] for r in results if isinstance(r.get("order_ms"), (int, float))]
+    if not times:
+        return {}
+    return {"first_order_ms": min(times), "last_order_ms": max(times)}
+
+
 def _avg_fill_price(order_result: Any) -> Optional[float]:
     """The order's real executed price. Binance can answer avgPrice '0.00' on a
     filled market order (and MEXC's create response carries no price at all),
@@ -868,10 +892,13 @@ def _run_account(
     exit_batch_id: Optional[str] = None,
     streak_runs: Optional[dict[str, int]] = None,
     main_full: Optional[dict] = None,
+    t0: Optional[float] = None,
 ) -> dict:
     """Execute one signal on one account. Returns a result dict with
     status: filled | skipped | failed (+ retryable flag on failures).
-    `main_full` is _main_account_full's verdict for this venue (entries only)."""
+    `main_full` is _main_account_full's verdict for this venue (entries only).
+    `t0` is when the signal arrived (time.perf_counter()): the result then
+    carries `order_ms`, how long after that this account's order went out."""
     name = account.get("name") or account.get("api_key", "")[:8]
     exchange = exchange_of(account)
     base = {
@@ -1088,6 +1115,8 @@ def _run_account(
                 quantity = limit["quantity"]
                 sizing["quantity"] = quantity
 
+            if t0 is not None:
+                base["order_ms"] = _ms_since(t0)
             result = handle_entry(api, symbol, "BUY" if action == "BUY" else "SELL", quantity, price)
 
             if result is not None and result.get("status") == NOT_LISTED:
@@ -1165,6 +1194,10 @@ def _run_account(
 
         # --- EXIT_LONG / EXIT_SHORT ------------------------------------------
         position_side = "LONG" if action == "EXIT_LONG" else "SHORT"
+        if t0 is not None:
+            # An exit reads the position first, inside handle_exit: this is
+            # when that read (and then the close) started.
+            base["order_ms"] = _ms_since(t0)
         result = handle_exit(api, symbol, position_side, price)
 
         if result is None:
@@ -1217,6 +1250,34 @@ def _run_account(
 
 # --- Job (one signal, all accounts, every exchange) ---------------------------
 
+def _warm_limits(accounts: list[dict], symbol: str, price: Optional[float]) -> list:
+    """Start one position-limit warm-up per exchange host (mainnet, testnet)
+    on the plan pool, with the key of an account that is about to trade —
+    the master's when it is in the fan-out. Returns the futures; the plan
+    waits for them after its own read, since the first account to reach the
+    limit check would wait for the same read anyway. Never raises.
+
+    A paused or key-blocked account is never used: the read is signed, and
+    a success on a blocked key would clear its flag outside the normal path."""
+    seen: set[str] = set()
+    futures: list = []
+    for account in sorted(accounts, key=lambda a: not a.get("is_master")):
+        if account.get("key_blocked") or account.get("exits_only"):
+            continue
+        try:
+            api = client_for(account)
+        except Exception:  # noqa: BLE001 - a warm-up must never fail a signal
+            continue
+        if not hasattr(api, "leverage_brackets"):
+            continue  # a venue whose limit is not checked (MEXC, Bybit)
+        host = str(getattr(api, "base_url", ""))
+        if host in seen:
+            continue
+        seen.add(host)
+        futures.append(_PLAN_EXECUTOR.submit(exchange_limit.prefetch, api, symbol, price))
+    return futures
+
+
 def _plan_exchange(
     exchange: str,
     action: str,
@@ -1225,6 +1286,7 @@ def _plan_exchange(
     main_gate: bool = False,
     feed: Optional[str] = MAIN_FEED,
     strategy: Optional[str] = None,
+    price: Optional[float] = None,
 ) -> dict:
     """What one exchange will do with the signal.
 
@@ -1281,6 +1343,22 @@ def _plan_exchange(
     if not accounts:
         return {"empty": True}
 
+    # The reads below are independent, so they run side by side (2026-12-13):
+    # until then each waited for the one before, and every one of them sat
+    # between the signal arriving and the first order leaving.
+    # Binance's position limits for the coin, read ONCE here instead of by
+    # every account in the fan-out (exchange_limit.prefetch). Usually nothing
+    # to read at all: the limits are kept an hour and the signal's own price
+    # stands in for the mark.
+    warmups = _warm_limits(accounts, symbol, price) if is_entry else []
+
+    # Streak sizing: one batched read for the whole fan-out, only for an asset
+    # with a ladder. Read on exits too — the close message's
+    # `Increments Closed` divides by the streak size the stack was opened at.
+    streaks_future = None
+    if _has_streak_ladder(asset):
+        streaks_future = _PLAN_EXECUTOR.submit(_fetch_streaks, symbol, exchange, _streak_depth(asset))
+
     open_amounts = None
     if is_entry:
         position_side = "LONG" if action == "BUY" else "SHORT"
@@ -1288,14 +1366,16 @@ def _plan_exchange(
         if open_amounts is None:
             log.warning("[%s] engine positions/check unavailable — per-account venue fallback", exchange)
 
-    # Streak sizing: one batched read for the whole fan-out, only for an asset
-    # with a ladder. Read on exits too — the close message's
-    # `Increments Closed` divides by the streak size the stack was opened at.
     streak_runs = None
-    if _has_streak_ladder(asset):
-        streak_runs = _fetch_streaks(symbol, exchange, _streak_depth(asset))
+    if streaks_future is not None:
+        try:
+            streak_runs = streaks_future.result()
+        except Exception:  # noqa: BLE001 - unreadable = base size, never a crash
+            log.exception("[%s] streak read crashed for %s", exchange, symbol)
         if streak_runs is None:
             log.warning("[%s] streaks unavailable for %s — base size for every account", exchange, symbol)
+    for warmup in warmups:
+        warmup.result()  # prefetch never raises
 
     main_full = None
     if is_entry and main_gate and uni_filter is None:
@@ -1330,9 +1410,14 @@ def _process_trade_job(
     targets: Optional[dict[str, set[str]]] = None,
     feed: Optional[str] = MAIN_FEED,
     delivery: Optional[dict] = None,
+    received_perf: Optional[float] = None,
 ) -> dict:
     """Runs on the dispatch pool. Fans the signal out to every account on every
     exchange it applies to, and returns the MERGED summary.
+
+    `received_perf` is the webhook's time.perf_counter() at arrival: each
+    account's `order_ms` is measured from it (from the job's start for a retry
+    or an internal call, which have no arrival).
 
     `exchanges` narrows a live signal to a subset of the enabled venues (the
     admin manual-trade console); `targets` is the retry queue's
@@ -1357,6 +1442,7 @@ def _process_trade_job(
     trade-logs row this job writes; None for a retry or an internal call.
     """
     started = time.time()
+    t0 = received_perf if received_perf is not None else time.perf_counter()
     symbol = ticker.upper()
     is_entry = action in ENTRY_ACTIONS
     position_side = "LONG" if action in ("BUY", "EXIT_LONG") else "SHORT"
@@ -1384,7 +1470,7 @@ def _process_trade_job(
                  and feed not in PRIVATE_FEEDS)
     plans = {
         ex: _plan_exchange(ex, action, symbol, targets.get(ex) if targets else target_uni_ids, main_gate, feed,
-                           strategy=strategy)
+                           strategy=strategy, price=price)
         for ex in run
     }
     runnable = {ex: plan for ex, plan in plans.items() if "accounts" in plan}
@@ -1447,6 +1533,7 @@ def _process_trade_job(
             future = _ACCOUNT_EXECUTOR.submit(
                 _run_account, account, action, symbol, price, leverage, strategy, plan["asset"],
                 plan["open_amounts"], exit_batch_id, plan.get("streak_runs"), plan.get("main_full"),
+                t0=t0,
             )
             futures[future] = account
     results = []
@@ -1798,15 +1885,20 @@ def _finish_job(merged: dict, per_exchange: list, started: float, delivery: Opti
     The webhook's timing, when there is one, rides on all of them."""
     _bump("jobs_done")
     timing = delivery or {}
-    summary_local = merged | timing | {"elapsed_s": round(time.time() - started, 3)}
+    # How long after arrival the first and the last order left (each account's
+    # own `order_ms` rides in `details`, so the Signal Log row carries it too).
+    orders = _order_times(merged.get("details") or [])
+    summary_local = merged | timing | orders | {"elapsed_s": round(time.time() - started, 3)}
     _append_trade_log(summary_local)
     for summary in per_exchange:
         _post_trade_log(summary | timing, summary["exchange"])
     log.info(
-        "job done: %s %s [%s] -> filled=%s failed=%s skipped=%s in %.2fs",
+        "job done: %s %s [%s] -> filled=%s failed=%s skipped=%s in %.2fs%s",
         merged["action"], merged["ticker"], ",".join(merged.get("exchanges") or []),
         merged["filled"], merged["failed"], merged["skipped"],
         time.time() - started,
+        f" (first order after {orders['first_order_ms']:.0f} ms, last after {orders['last_order_ms']:.0f} ms)"
+        if orders else "",
     )
 
 
@@ -1875,6 +1967,103 @@ def _delivery(raw_sent_at: Any, received_at: datetime, started: float) -> dict:
         "received_at": _iso_ms(received_at),
         "ack_ms": round((time.perf_counter() - started) * 1000, 2),
     }
+
+
+# --- Duplicate signals (owner, 2026-12-13: "just don't trade duplicated signals")
+#
+# The same alert saved twice in TradingView — or one alert delivered twice —
+# used to trade twice: both copies passed every gate, and the stack cap was
+# the only limit (both copies could even read the same open size and pass it
+# together). Now the first copy trades and any copy of it arriving within
+# hooks.DUPLICATE_SIGNAL_SECONDS is ignored: answered 200 (it was received
+# fine), written to the Signal Log as rejected `duplicate_signal`, and told to
+# the admin chat once a day per venue + feed + coin.
+#
+# "The same" is everything that says WHICH trade the signal asks for: feed,
+# venue (the path), action, coin, strategy, the target accounts, and
+# `signal_id`. Price and leverage are left out — two copies of one alert can
+# differ there (a stale copy with an old leverage) and are still one signal.
+# `signal_id` is for a sender that means two identical payloads as two trades:
+# the admin console's "increments" sends N copies 150 ms apart, each with its
+# own id. TradingView alerts carry none, so their copies still match.
+# The window runs from the copy that was TRADED: a third copy 20 s after a
+# second one that was itself dropped is compared with the first.
+# A close taken on a coin ends its entry's window (EXIT_LONG forgets the BUY,
+# EXIT_SHORT the SELL), so BUY → EXIT_LONG → BUY inside the window still
+# trades the second BUY: that is a new position, not a copy.
+
+DUPLICATE_SIGNAL = "duplicate_signal"
+
+_RECENT_SIGNALS: dict[tuple, float] = {}
+_RECENT_LOCK = threading.Lock()
+# The entry each exit closes, for the rule above.
+_ENTRY_CLOSED_BY = {"EXIT_LONG": "BUY", "EXIT_SHORT": "SELL"}
+
+
+def _signal_key(
+    feed: str, exchange: str, action: str, ticker: str, strategy: Optional[str],
+    target_uni_ids: Optional[set[str]], signal_id: Optional[str],
+) -> tuple:
+    return (
+        feed, exchange, action, ticker,
+        (strategy or "").strip().lower(),
+        tuple(sorted(target_uni_ids)) if target_uni_ids else None,
+        signal_id or None,
+    )
+
+
+def _seen_recently(key: tuple, now: Optional[float] = None) -> Optional[float]:
+    """Seconds since the same signal was taken, when that is inside the
+    window — the caller then ignores this one. None = not a duplicate, and
+    this signal is remembered as the one taken. Read through hooks at call
+    time, so a test can switch the window on and off."""
+    window = hooks.DUPLICATE_SIGNAL_SECONDS
+    if window <= 0:
+        return None
+    now = time.monotonic() if now is None else now
+    with _RECENT_LOCK:
+        for old_key, taken_at in list(_RECENT_SIGNALS.items()):
+            if now - taken_at > window:
+                del _RECENT_SIGNALS[old_key]
+        taken_at = _RECENT_SIGNALS.get(key)
+        if taken_at is not None:
+            return now - taken_at
+        _RECENT_SIGNALS[key] = now
+        closes = _ENTRY_CLOSED_BY.get(key[2])
+        if closes is not None:
+            feed, exchange, _, ticker = key[:4]
+            for old_key in list(_RECENT_SIGNALS):
+                if old_key[:4] == (feed, exchange, closes, ticker):
+                    del _RECENT_SIGNALS[old_key]
+        return None
+
+
+def reset_recent_signals() -> None:
+    """Tests only."""
+    with _RECENT_LOCK:
+        _RECENT_SIGNALS.clear()
+
+
+def _report_duplicate(
+    action: str, ticker: str, price: Optional[float], leverage: Optional[int], strategy: Optional[str],
+    exchange: str, feed: str, delivery: dict, gap_s: float,
+) -> None:
+    """The ignored copy's Signal Log row (rejected, `duplicate_signal` — the
+    API files it as normal, not a problem) and, once a day per venue + feed +
+    coin, a note to the admin chat (private feeds: their own private chat).
+    Runs on the dispatch pool, off the request; never raises."""
+    try:
+        summary = _reject_summary(action, ticker, price, strategy, leverage, DUPLICATE_SIGNAL, exchange, feed=feed)
+        summary["details"][0]["seconds_since_first"] = round(gap_s, 2)
+        merged = _merge_summaries(action, ticker, price, strategy, leverage, [summary], is_retry=False)
+        _append_trade_log(merged | delivery)
+        _post_trade_log(summary | delivery, exchange)
+        log.warning("duplicate signal ignored: %s %s [%s, %s feed] %.2fs after the one traded",
+                    action, ticker, exchange, feed, gap_s)
+        if daily_alerts.first_today([f"{DUPLICATE_SIGNAL}|{exchange}|{feed}|{ticker}"]):
+            notify.notify_duplicate_signal(action, ticker, gap_s, label=label(exchange), feed=feed)
+    except Exception:  # noqa: BLE001 - reporting a copy must never fail anything
+        log.exception("could not report the duplicate %s %s", action, ticker)
 
 
 def _feed_secret(feed: str) -> str:
@@ -1958,13 +2147,32 @@ def _handle_webhook(exchange: str, feed: str = MAIN_FEED):
     if feed == SUBMASTER_FEED:
         strategy = hooks.submaster_strategy(strategy)
     target_uni_ids = _normalize_target_uni_ids(data.get("target_uni_ids"))
+    signal_id = str(data.get("signal_id") or "").strip()[:64] or None
     # Measured up to the hand-off: what is left (submit + the JSON reply) is
     # microseconds, and the job must not read a value written after it starts.
     delivery = _delivery(data.get("sent_at"), received_at, started)
 
+    # A copy of a signal already taken is answered, logged and NOT traded.
+    gap = _seen_recently(_signal_key(feed, exchange, action, ticker, strategy, target_uni_ids, signal_id))
+    if gap is not None:
+        _bump("duplicates")
+        _DISPATCH_EXECUTOR.submit(
+            _report_duplicate, action, ticker, price, leverage, strategy, exchange, feed, delivery, gap,
+        )
+        return jsonify({
+            "accepted": False,
+            "duplicate": True,
+            "action": action,
+            "ticker": ticker,
+            "exchange": exchange,
+            "feed": feed,
+            "seconds_since_first": round(gap, 2),
+            "message": "Same signal already taken moments ago — this copy was not traded.",
+        }), 200
+
     _DISPATCH_EXECUTOR.submit(
         _process_trade_job, action, ticker, price, leverage, strategy, target_uni_ids,
-        exchanges=[exchange], feed=feed, delivery=delivery,
+        exchanges=[exchange], feed=feed, delivery=delivery, received_perf=started,
     )
     _bump("jobs_dispatched")
 

@@ -1121,6 +1121,29 @@ def notify_leverage_fallback(
     _send_admin("\n".join(lines))
 
 
+def notify_duplicate_signal(
+    action: str, ticker: str, gap_s: float, label: Optional[str] = None, feed: Optional[str] = None,
+) -> None:
+    """Calm ADMIN note: the same signal arrived twice, a few seconds apart, and
+    only the first was traded (webhook._seen_recently, 2026-12-13). Nothing is
+    wrong with the trade; the usual cause is one TradingView alert saved twice,
+    which someone should delete. The caller sends it once a day per venue +
+    feed + coin (daily_alerts); the Signal Log lists every copy."""
+    venue = label or BROKER_LABEL
+    lines = [
+        f"🔁 <b>Duplicate signal ignored — {_esc(action)} {_esc(ticker)} · {_esc(venue)}</b>",
+        f"The same signal arrived again {gap_s:.1f} s after the first. The first was traded; "
+        f"the copy was not.",
+        "If this alert is saved twice in TradingView, delete one of them.",
+        f"Shown once a day for {_esc(ticker)}; the Signal Log lists every copy.",
+    ]
+    text = "\n".join(lines)
+    if feed in hooks.PRIVATE_FEEDS:
+        _send_private(f"{_feed_banner(feed)}\n{text}")
+    else:
+        _send_admin(text)
+
+
 def _send_private(text: str) -> None:
     """Admin chat ONLY — no fallback to the public channel. For messages that
     carry customer names and money (the monthly invoice run), where the

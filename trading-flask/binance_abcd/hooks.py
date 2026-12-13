@@ -192,6 +192,10 @@ BIND_HOST = _env_str("BIND_HOST", "127.0.0.1")
 ENGINE_API_BASE = _env_str("ENGINE_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
 ENGINE_SECRET = _env_str("ENGINE_SECRET")
 ENGINE_API_TIMEOUT = _env_float("ENGINE_API_TIMEOUT", 10.0)
+# The engine-API reads a SIGNAL waits on before its first order (positions/
+# check, streaks). Short on purpose: each one has a fallback (the venue's own
+# read, base size), and a slow API must not hold every order for 10 s.
+ENGINE_API_SIGNAL_TIMEOUT = _env_float("ENGINE_API_SIGNAL_TIMEOUT", 3.0)
 ENGINE_EXCHANGE = "binance"  # default route segment: /engine/binance/...
 
 # --- Exchanges ----------------------------------------------------------------
@@ -295,6 +299,22 @@ BOOKKEEPING_WORKERS = _env_int("BOOKKEEPING_WORKERS", 16)
 ACCOUNTS_CACHE_TTL = _env_float("ACCOUNTS_CACHE_TTL", 90.0)
 ASSETS_CACHE_TTL = _env_float("ASSETS_CACHE_TTL", 90.0)
 LEVERAGE_CACHE_TTL = _env_float("LEVERAGE_CACHE_TTL", 86400.0)
+# The account and coin lists are reloaded in the BACKGROUND (cache_warmer,
+# 2026-12-13) this many seconds before they expire, so a signal never waits
+# for a reload. A change in the admin still reaches the engine at once: the
+# API's refresh ping wakes the warmer.
+CACHE_REFRESH_LEAD = _env_float("CACHE_REFRESH_LEAD", 30.0)
+# After a failed reload, signals keep the last good list for this long
+# instead of each waiting on the API's timeout again; the warmer retries.
+CACHE_RETRY_AFTER_FAILURE = _env_float("CACHE_RETRY_AFTER_FAILURE", 15.0)
+
+# --- Duplicate signals --------------------------------------------------------
+# The same signal arriving again within this many seconds of the one that was
+# traded is ignored (owner, 2026-12-13: "just don't trade duplicated
+# signals"). Same = feed + venue + action + coin + strategy + target accounts
+# + `signal_id` (a sender that means two copies as two trades — the admin
+# console's increments — gives each its own id). 0 = off.
+DUPLICATE_SIGNAL_SECONDS = _env_float("DUPLICATE_SIGNAL_SECONDS", 30.0)
 
 # --- Leverage -----------------------------------------------------------------
 # What an entry asks the exchange for, best source first: the coin's own

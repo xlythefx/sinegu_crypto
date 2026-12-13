@@ -18,6 +18,7 @@ from flask import Flask, jsonify
 from binance_abcd import hooks, notify
 from binance_abcd.accounts_api import accounts_cache_age, fetch_accounts
 from binance_abcd.assets_api import assets_cache_age, fetch_assets
+from binance_abcd.cache_warmer import start_cache_warmer, warmer_status
 from binance_abcd.binance_api import (
     mark_position_mode_verified,
     rate_limited_until,
@@ -66,6 +67,8 @@ def create_app() -> Flask:
             "monthly_invoices": monthly_invoices_status(),
             # Ready connections to Binance (warm_pool): target and answered per host.
             "warm_connections": warm_status(),
+            # Account + coin lists reloaded in the background (cache_warmer).
+            "list_refresh": warmer_status(),
             # The test feed (hooks.FEEDS) and every path this engine answers,
             # for the admin Webhooks page. Paths and an on/off flag only —
             # never a secret.
@@ -235,6 +238,9 @@ def main() -> None:
     # Every account's order on a signal leaves on an open connection, not only
     # the first two (warm_pool). Serves the webhook path, so not RUN_POLLERS-gated.
     start_connection_warmer(_shutdown)
+    # The account and coin lists are reloaded before they expire, so a signal
+    # never waits for one (cache_warmer). Serves the webhook path, like the above.
+    start_cache_warmer(_shutdown)
     if hooks.RUN_POLLERS:
         start_pollers()
         # Billing rides with the pollers: a dev box that does not poll the

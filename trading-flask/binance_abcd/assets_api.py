@@ -33,7 +33,7 @@ import threading
 
 from binance_abcd import engine_client, exchanges
 from binance_abcd.cache import TTLCache
-from binance_abcd.hooks import ASSETS_CACHE_TTL, ENGINE_EXCHANGE, FEEDS
+from binance_abcd.hooks import ASSETS_CACHE_TTL, CACHE_RETRY_AFTER_FAILURE, ENGINE_EXCHANGE, FEEDS
 
 log = logging.getLogger(__name__)
 
@@ -218,9 +218,16 @@ def _cache_for(exchange: str) -> TTLCache:
         with _caches_lock:
             cache = _caches.get(exchange)
             if cache is None:
-                cache = TTLCache(ASSETS_CACHE_TTL, _loader(exchange))
+                cache = TTLCache(ASSETS_CACHE_TTL, _loader(exchange), retry_after=CACHE_RETRY_AFTER_FAILURE)
                 _caches[exchange] = cache
     return cache
+
+
+def refresh_due(lead: float) -> None:
+    """Reload every enabled exchange's coin list that expires within `lead`
+    seconds — the background warmer's job, so a signal finds it fresh."""
+    for name in exchanges.enabled():
+        _cache_for(name).refresh_if_due(lead)
 
 
 def fetch_assets(force: bool = False, exchange: str = ENGINE_EXCHANGE) -> dict[str, dict]:

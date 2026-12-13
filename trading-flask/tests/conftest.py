@@ -49,6 +49,10 @@ os.environ.setdefault("BINANCE_ABCD_DISCORD_WINS_WEBHOOK_URL", "")
 # The developer error bot forward (notify.forward_dev_alert): off, or every
 # notify_error in the suite would POST to the API.
 os.environ.setdefault("BINANCE_ABCD_DEV_ALERTS", "false")
+# Duplicate-signal guard OFF for the suite: many tests post the same signal
+# twice on purpose (a stack of entries, a retry). test_duplicate_signal.py
+# turns it on per test with monkeypatch.
+os.environ.setdefault("BINANCE_ABCD_DUPLICATE_SIGNAL_SECONDS", "0")
 
 import pytest  # noqa: E402
 
@@ -119,6 +123,20 @@ def _reset_exchange_state():
     mexc_api.reset_caches()
     bybit_api.reset_caches()
     binance_api._LISTED_CACHE.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_signal_memory():
+    """Per-test amnesia for the duplicate-signal memory and the position-limit
+    cache, so a signal or a bracket read in one test never decides the next."""
+    import binance_abcd.exchange_limit as exchange_limit
+    import binance_abcd.routes.webhook as webhook
+
+    webhook.reset_recent_signals()
+    exchange_limit.reset_cache()
+    yield
+    webhook.reset_recent_signals()
+    exchange_limit.reset_cache()
 
 
 @pytest.fixture(autouse=True)
