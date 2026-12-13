@@ -71,6 +71,8 @@ interface ApiDetail {
   leverage_fallback?: { asked: number | null; used: number; refused: string | null } | null
   confirmed_late?: boolean | null
   late_error?: string | null
+  order_ms?: number | null
+  queued_ms?: number | null
   sizing: ApiSizing | null
   reason_key?: string | null
   reason_label?: string | null
@@ -144,6 +146,9 @@ interface ApiLog {
     transit_ms: number | null
     ack_ms: number | null
     slow: boolean
+    first_order_ms?: number | null
+    last_order_ms?: number | null
+    queued_ms?: number | null
   } | null
 }
 
@@ -212,6 +217,8 @@ function mapDetail(d: ApiDetail): TradeLogDetail {
       : null,
     leverageFallback: d.leverage_fallback ?? null,
     confirmedLate: d.confirmed_late ? { lateError: d.late_error ?? null } : null,
+    orderMs: d.order_ms ?? null,
+    queuedMs: d.queued_ms ?? null,
     sizing: mapSizing(d.sizing),
     reasonKey: d.reason_key ?? null,
     reasonLabel: d.reason_label ?? null,
@@ -315,6 +322,9 @@ function mapLog(l: ApiLog): TradeLogRow {
           transitMs: l.delivery.transit_ms,
           ackMs: l.delivery.ack_ms,
           slow: Boolean(l.delivery.slow),
+          firstOrderMs: l.delivery.first_order_ms ?? null,
+          lastOrderMs: l.delivery.last_order_ms ?? null,
+          queuedMs: l.delivery.queued_ms ?? null,
         }
       : null,
   }

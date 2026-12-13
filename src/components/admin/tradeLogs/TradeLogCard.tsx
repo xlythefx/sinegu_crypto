@@ -15,7 +15,7 @@ import {
   TONE,
 } from './tradeLogClasses'
 import { fmtDateTime, fmtMoney, fmtQty, fmtSignedMoney } from '../../../lib/format'
-import { filledInAll } from '../../../lib/signalDelivery'
+import { filledInAll, fmtDuration } from '../../../lib/signalDelivery'
 import { isPrivateFeed } from '../../../lib/feeds'
 import {
   masterBadge,
@@ -392,6 +392,16 @@ function AccountRow({
           {detail.fillPrice !== null && (
             <span className="font-mono text-[12px] text-muted">
               @ {fmtMoney(detail.fillPrice, 4)}
+            </span>
+          )}
+          {detail.orderMs !== null && (
+            <span
+              className="font-mono text-[12px] text-faint"
+              title={`This account's order left ${fmtDuration(detail.orderMs)} after the signal reached us${
+                detail.queuedMs ? `, including ${fmtDuration(detail.queuedMs)} waiting for the signal before it on ${ticker}` : ''
+              }.`}
+            >
+              sent +{fmtDuration(detail.orderMs)}
             </span>
           )}
           {detail.status === 'filled' && detail.increment !== null && (

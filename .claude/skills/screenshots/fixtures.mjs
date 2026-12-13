@@ -933,7 +933,17 @@ const TRADE_LOGS_BODY = () => ({
     signalLog(9001, 'submaster', 40, [logDetail('Main', 'Mira Second'), logDetail('Main', 'Carla Customer')], {
       breach: [{ uni_id: 'u-carla', owner: 'Carla Customer', role: 'user', account: 'Main', expected_feed: 'main' }],
     }),
-    signalLog(9000, 'main', 75, [logDetail('Main', 'Daniel Moreau'), logDetail('Main', 'Noah Klein')], { master: 'filled' }),
+    signalLog(9000, 'main', 75, [
+      logDetail('Main', 'Daniel Moreau', { is_master: true, order_ms: 182.4, queued_ms: 640 }),
+      logDetail('Main', 'Noah Klein', { order_ms: 391.1, queued_ms: 640 }),
+    ], {
+      master: 'filled',
+      // Sample timing: when it fired, reached us, the answer, and when the orders left.
+      delivery: {
+        sent_at: minsAgo(75.02), received_at: minsAgo(75), transit_ms: 1200, ack_ms: 1.4, slow: false,
+        first_order_ms: 182.4, last_order_ms: 391.1, queued_ms: 640,
+      },
+    }),
     signalLog(8999, 'test', 120, [logDetail('Testnet', 'Theo Tester', { quantity: 1 })]),
   ],
   summary: { signals: 3, clean_signals: 3, filled: 5, failed: 0, skipped: 0, problem_accounts: 0, normal_skips: 0, outside_closes: 0 },

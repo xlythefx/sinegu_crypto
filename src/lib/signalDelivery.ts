@@ -28,6 +28,29 @@ export function transitLabel(delivery: TradeLogDelivery): string | null {
   return `${fmtDuration(delivery.transitMs)} later`
 }
 
+/**
+ * When the accounts' orders left, counted from the moment the signal reached
+ * us: "180 ms later", or "180 ms – 390 ms later" for the first and the last
+ * account. Null when no order was sent (every account skipped) or the row
+ * predates order timing (2026-12-13).
+ */
+export function ordersLabel(delivery: TradeLogDelivery): string | null {
+  const { firstOrderMs: first, lastOrderMs: last } = delivery
+  if (first === null || last === null) return null
+  if (fmtDuration(first) === fmtDuration(last)) return `${fmtDuration(first)} later`
+  return `${fmtDuration(first)} – ${fmtDuration(last)} later`
+}
+
+/**
+ * The bot runs one signal per coin at a time; a signal that arrived while
+ * another on the same coin was still trading waited for it. Null when it did
+ * not wait (or for under 50 ms — too short to be worth a sentence).
+ */
+export function queuedNote(delivery: TradeLogDelivery, ticker: string): string | null {
+  if (delivery.queuedMs === null || delivery.queuedMs < 50) return null
+  return `Waited ${fmtDuration(delivery.queuedMs)} for the signal before it on ${ticker} to finish. The bot trades one signal per coin at a time, so two signals never change the same position at once; the order times above include this wait.`
+}
+
 /** Accounts filled on the signal and its retries together. */
 export function filledInAll(log: TradeLogRow): number {
   return log.filled + log.retries.reduce((n, r) => n + r.filled, 0)

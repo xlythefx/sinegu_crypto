@@ -14,6 +14,72 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'engine-signals-survive-restart',
+    date: '2026-12-13',
+    kind: 'improved',
+    area: 'Bot engine',
+    title: 'A restart no longer loses a signal that is being traded',
+    summary:
+      'Restarting the bot (a deploy, an automatic server update) used to cut off any signal it was trading at that moment, and forget every retry it was waiting to make. Nobody was told. Now a restart waits for the signals in progress, and anything it still could not finish is picked up or reported when the bot starts again.',
+    howItWorks: [
+      'When the bot is asked to stop, it first lets the signals it already received finish, for up to 20 seconds. A normal deploy or update therefore loses nothing.',
+      'If the bot stops suddenly (a crash, or a signal still running after 20 seconds), it notices at the next start. A close that was cut off less than 10 minutes earlier is run again, quietly: every account is checked first, so one that already closed is skipped and nothing closes twice. Nothing is posted to the public channel, because the first run may already have.',
+      'An entry that was cut off is never run again, because some accounts may already have opened it and a second run would open them twice. The admin chat gets a message naming the signal and asking to check Admin → Open positions.',
+      'Retries waiting to run (for example a close Binance did not answer) are kept across a restart and carry on. One older than 10 minutes is not run any more; it raises the usual red "manual action" alert instead.',
+      'The "same signal twice" memory is kept across a restart too, so a copy arriving just after a restart is still ignored.',
+      'While the bot is stopping, a brand-new signal is refused with an error instead of being accepted and then dropped.',
+    ],
+    technical: [
+      'Engine: restart_safety — journal out/inflight_signals.json (begin() on webhook accept, end() in _process_trade_job\'s finally), job_started/job_finished counters, wait_idle(). main._handle_signal blocks up to SHUTDOWN_DRAIN_SECONDS (20) on SIGTERM/SIGINT, then state_file.flush(). The systemd unit\'s default 90 s stop timeout covers it.',
+      'At start: take_leftovers() then recover() on a daemon thread after notify_startup: EXIT younger than RESTART_REPLAY_SECONDS (600) → rerun_after_restart (announce=False, retries still apply); everything else → notify.notify_restart_leftovers (_send_private only).',
+      'retry_queue saves out/retry_queue.json on every change (RetryJob.created_at added); restore() at start: young → due in 5 s, old → _announce_abandoned(why=...). Duplicate memory: out/recent_signals.json (wall-clock times), restore_recent_signals() at start.',
+      'state_file: atomic JSON writes (tmp + os.replace) on a background writer (save_later / flush), so a signal never waits for the disk. A submit refused by a shut-down pool answers 503 and clears the journal entry.',
+      'Settings: BINANCE_ABCD_SHUTDOWN_DRAIN_SECONDS, BINANCE_ABCD_RESTART_REPLAY_SECONDS. /health → in_flight. Tests: tests/test_restart_safety.py.',
+    ],
+  },
+  {
+    id: 'engine-one-signal-per-coin',
+    date: '2026-12-13',
+    kind: 'fixed',
+    area: 'Bot engine',
+    title: 'Two signals on the same coin no longer trade at the same time',
+    summary:
+      'Signals on the same coin now run one after the other, in the order they arrived. Before, two signals close together on one coin could run side by side, and both could pass the "max position size" check before either had filled, or a close could act before the entry ahead of it had finished.',
+    howItWorks: [
+      'Example: two "BUY LTC" signals arrive a second apart while each account already holds 2 of its 3 allowed entries. Before, both could read "2 of 3" and both buy, ending at 4 of 3. Now the second waits until the first has filled and saved its position, reads "3 of 3", and correctly adds nothing.',
+      'Example: "BUY RENDER" then "close RENDER long" half a second later. The close now waits for the buy to finish, so it closes the new entry too instead of leaving it open.',
+      'Other coins never wait: a LTC signal and a RENDER signal at the same moment still trade at the same time.',
+      'The wait is usually under a second (one signal\'s orders). If a signal ever had to wait more than 30 seconds, it runs anyway and the log says so: a very late order is worse than the old behaviour.',
+      'When a signal waited, the Signal Log says how long.',
+    ],
+    technical: [
+      'Engine: coin_queue.turn(ticker, COIN_QUEUE_WAIT_SECONDS) — a FIFO per coin (upper-cased, any feed or venue) around the whole job in _process_trade_job: plan, fan-out, position upsert. Timeout → runs out of turn, leaves the line, counted (out_of_turn). Detail queued_ms on accounts that sent an order. /health → coin_queue.',
+      'DISPATCH_WORKERS default 8 → 16, because a waiting signal holds a dispatch thread. A box .env that pins 8 keeps 8.',
+      'Settings: BINANCE_ABCD_COIN_QUEUE_WAIT_SECONDS (30, 0 = off). Tests: tests/test_coin_queue.py.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
+    id: 'signal-log-order-times',
+    date: '2026-12-13',
+    kind: 'improved',
+    area: 'Signal Log',
+    title: 'The Signal Log shows when each order left',
+    summary:
+      'Open a signal on the Signal Log and the Delivery box now has an "Orders sent" step: how soon after the signal reached us the first and the last account\'s orders went to the exchange. Each account\'s row shows its own time too.',
+    howItWorks: [
+      'Example: "Orders sent: 182 ms – 391 ms later" means the first account\'s order left 0.18 seconds after the signal arrived, and the last one 0.39 seconds after.',
+      'Each account row shows "sent +182 ms" beside the fill price. Hover it for the full sentence.',
+      'If the signal had to wait for another signal on the same coin to finish first, a line under the steps says how long, and the order times include that wait.',
+      'Signals from before 13 December 2026 have no order times, so the step is simply not shown for them. Neither is it for a signal where every account was skipped.',
+    ],
+    technical: [
+      'API: SignalDelivery::present adds first_order_ms / last_order_ms (min / max of details[].order_ms) and queued_ms (max of details[].queued_ms) to the row\'s delivery block; AdminTradeLogController::mapDetail passes order_ms and queued_ms (SignalDelivery::milliseconds: ≥ 0 and < 1 h, else null).',
+      'Website: lib/signalDelivery ordersLabel / queuedNote, DeliveryProof "Orders sent" step, TradeLogCard account row. Tests: API TradeLogDeliveryTest, website lib/signalDelivery.test.ts.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
     id: 'engine-duplicate-signals-ignored',
     date: '2026-12-13',
     kind: 'new',
@@ -29,7 +95,7 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'The manual trade console still sends several increments on purpose: each copy it sends is marked as its own signal, so all of them trade.',
     ],
     technical: [
-      'Engine: routes/webhook._seen_recently on key (feed, exchange, action, ticker, strategy lowercased, sorted target_uni_ids, signal_id); window hooks.DUPLICATE_SIGNAL_SECONDS (env BINANCE_ABCD_DUPLICATE_SIGNAL_SECONDS, default 30, 0 = off), measured from the copy that traded; EXIT_LONG / EXIT_SHORT forget the BUY / SELL key. A copy answers 200 {accepted: false, duplicate: true}, writes a rejected trade_logs row (reason duplicate_signal, seconds_since_first) and notify.notify_duplicate_signal once a day per venue + feed + coin (daily_alerts; private feeds through _send_private). Memory is in-process (a restart forgets it). Retries and the admin close-positions path do not pass the webhook and are never checked.',
+      'Engine: routes/webhook._seen_recently on key (feed, exchange, action, ticker, strategy lowercased, sorted target_uni_ids, signal_id); window hooks.DUPLICATE_SIGNAL_SECONDS (env BINANCE_ABCD_DUPLICATE_SIGNAL_SECONDS, default 30, 0 = off), measured from the copy that traded; EXIT_LONG / EXIT_SHORT forget the BUY / SELL key. A copy answers 200 {accepted: false, duplicate: true}, writes a rejected trade_logs row (reason duplicate_signal, seconds_since_first) and notify.notify_duplicate_signal once a day per venue + feed + coin (daily_alerts; private feeds through _send_private). The memory is saved in out/recent_signals.json, so a restart keeps it (engine-signals-survive-restart). Retries and the admin close-positions path do not pass the webhook and are never checked.',
       'Optional payload field signal_id (≤ 64 chars): a sender that means identical payloads as separate trades sends a different one each time. AdminManualTradeController sends console-<uuid> per increment; webhook_tester.py sends tester-<hex> per click.',
       'API: SignalHealth rejected reason duplicate_signal → duplicate (normal). Deploy the API before the engine, or console increments after the first are ignored as copies.',
       'Tests: trading-flask tests/test_duplicate_signal.py; API AdminManualTradeTest::test_each_increment_carries_its_own_signal_id, SignalHealthTest rejected table.',
@@ -56,7 +122,7 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'Engine: cache_warmer (daemon thread, every 5 s or at once on cache.REFRESH_WANTED, set by invalidate()) calls accounts_api / assets_api refresh_due(CACHE_REFRESH_LEAD = 30 s); TTLCache.refresh_if_due + retry_after (CACHE_RETRY_AFTER_FAILURE = 15 s) serves the last good list after a failed reload. /health → list_refresh.',
       'exchange_limit: single-flight cache per host + symbol (BRACKETS_TTL 10 min → 1 h), prefetch() once per host from _plan_exchange (_warm_limits, master\'s key first, never a blocked or exits-only key), _price() = mark read < 30 s ago, else the signal price, else a mark read.',
       '_plan_exchange runs the streaks read beside positions/check on a plan pool. Both use ENGINE_API_SIGNAL_TIMEOUT (3 s) instead of ENGINE_API_TIMEOUT (10 s).',
-      'Each account detail carries order_ms (since the webhook\'s arrival; since the job start for a retry); the JSONL log and the job\'s log line carry first_order_ms / last_order_ms. Stored in trade_logs.details but not shown on the Signal Log page yet.',
+      'Each account detail carries order_ms (since the webhook\'s arrival; since the job start for a retry); the JSONL log and the job\'s log line carry first_order_ms / last_order_ms. Shown on the Signal Log since the same day (signal-log-order-times).',
       'Tests: trading-flask tests/test_signal_speed.py.',
     ],
     links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],

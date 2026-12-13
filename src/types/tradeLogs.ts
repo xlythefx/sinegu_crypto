@@ -117,6 +117,13 @@ export interface TradeLogDetail {
    * order call said. Null on an ordinary fill.
    */
   confirmedLate: { lateError: string | null } | null
+  /**
+   * When this account's order left, in ms from the signal reaching us
+   * (engine, 2026-12-13). Null when no order was sent (a skip) or on older rows.
+   */
+  orderMs: number | null
+  /** How long the signal first waited for the one ahead of it on the same coin; null when it did not. */
+  queuedMs: number | null
   sizing: SizingDecision | null
   /** Stable reason key (`key_blocked`, `nothing_to_close`, …); null for a fill. */
   reasonKey: string | null
@@ -156,6 +163,17 @@ export interface TradeLogDelivery {
   ackMs: number | null
   /** Longer than TradingView waits — TradingView may show this alert as failed. */
   slow: boolean
+  /**
+   * When the first and the last account's orders left, in ms from receivedAt
+   * (engine, 2026-12-13). Null when no order was sent, or on older rows.
+   */
+  firstOrderMs: number | null
+  lastOrderMs: number | null
+  /**
+   * How long the signal waited for the one ahead of it on the same coin (the
+   * bot runs one signal per coin at a time). Null when it did not wait.
+   */
+  queuedMs: number | null
 }
 
 /**

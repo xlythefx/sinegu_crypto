@@ -1,6 +1,6 @@
 import { ArrowRight, Timer } from 'lucide-react'
 import { fmtDateTimeSeconds } from '../../../lib/format'
-import { filledInAll, fmtDuration, outcomeLine, transitLabel } from '../../../lib/signalDelivery'
+import { filledInAll, fmtDuration, ordersLabel, outcomeLine, queuedNote, transitLabel } from '../../../lib/signalDelivery'
 import type { TradeLogDelivery, TradeLogRow } from '../../../types/tradeLogs'
 
 const STEP = 'flex min-w-0 flex-col gap-0.5'
@@ -10,12 +10,15 @@ const ARROW = 'hidden flex-none text-faint sm:block'
 
 /**
  * The delivery proof on an opened Signal Log row: when TradingView fired the
- * alert, when it reached us, how fast we answered, and what traded. Times are
+ * alert, when it reached us, how fast we answered, when the orders left, and
+ * what traded. Times are
  * in the reader's zone with seconds, so they line up with TradingView's own
  * alert log entry by entry.
  */
 export default function DeliveryProof({ log, delivery }: { log: TradeLogRow; delivery: TradeLogDelivery }) {
   const transit = transitLabel(delivery)
+  const orders = ordersLabel(delivery)
+  const queued = queuedNote(delivery, log.ticker)
   const traded = filledInAll(log) > 0
 
   return (
@@ -50,12 +53,22 @@ export default function DeliveryProof({ log, delivery }: { log: TradeLogRow; del
           <span className={STEP_VALUE}>{delivery.ackMs !== null ? `in ${fmtDuration(delivery.ackMs)}` : '—'}</span>
         </div>
         <ArrowRight size={14} className={ARROW} aria-hidden="true" />
+        {orders && (
+          <>
+            <div className={STEP} title="Counted from the moment the signal reached us: the first account's order, then the last one's.">
+              <span className={STEP_LABEL}>Orders sent</span>
+              <span className={STEP_VALUE}>{orders}</span>
+            </div>
+            <ArrowRight size={14} className={ARROW} aria-hidden="true" />
+          </>
+        )}
         <div className={STEP}>
           <span className={STEP_LABEL}>Result</span>
           <span className={`${STEP_VALUE} font-semibold ${traded ? 'text-green' : 'text-muted'}`}>{outcomeLine(log)}</span>
         </div>
       </div>
 
+      {queued && <p className="mt-2.5 text-[12px] leading-[1.55] text-muted">{queued}</p>}
       {delivery.slow && (
         <p className="mt-2.5 text-[12.5px] leading-[1.55] text-text">
           TradingView stops waiting after about 3 seconds, so its alert log may show this alert as
