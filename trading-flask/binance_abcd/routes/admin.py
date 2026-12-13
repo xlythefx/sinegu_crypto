@@ -415,6 +415,18 @@ def payment_received():
     return jsonify({"success": True, "telegram": notify.telegram_enabled()})
 
 
+@admin_bp.route("/settings", methods=["GET"])
+def settings():
+    """What this process runs with (settings_view), for Admin → Bot Engine.
+    Read-only; credentials appear only as set / not set."""
+    if not _authorized():
+        return jsonify({"error": "Unauthorized"}), 403
+    from binance_abcd import restart_safety
+    from binance_abcd.settings_view import settings as engine_settings
+
+    return jsonify({"success": True, "started_at": restart_safety.status().get("started_at"), **engine_settings()})
+
+
 @admin_bp.route("/stats", methods=["GET"])
 def stats():
     if not _authorized():

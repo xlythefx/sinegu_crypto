@@ -53,6 +53,9 @@ os.environ.setdefault("BINANCE_ABCD_DEV_ALERTS", "false")
 # twice on purpose (a stack of entries, a retry). test_duplicate_signal.py
 # turns it on per test with monkeypatch.
 os.environ.setdefault("BINANCE_ABCD_DUPLICATE_SIGNAL_SECONDS", "0")
+# No book-price read at arrival (arrival_quote): it would call Binance.
+# test_arrival_quote.py turns it on with a fake session.
+os.environ.setdefault("BINANCE_ABCD_ARRIVAL_QUOTE", "false")
 
 import pytest  # noqa: E402
 

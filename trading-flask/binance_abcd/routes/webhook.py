@@ -30,6 +30,7 @@ from typing import Any, Optional, Sequence
 from flask import Blueprint, jsonify, request
 
 from binance_abcd import (
+    arrival_quote,
     coin_queue,
     daily_alerts,
     engine_client,
@@ -722,12 +723,21 @@ def _append_trade_log(entry: dict) -> None:
         log.exception("could not append %s", TRADES_LOG)
 
 
-def _post_trade_log(summary: dict, exchange: str) -> None:
+def _post_trade_log(summary: dict, exchange: str, quote: Optional[Any] = None) -> None:
     """Fire one exchange's aggregate row at that exchange's trade-logs endpoint,
     from the account pool. `exchange` is the route segment; the row itself
-    does not carry it (the API stamps it from the route)."""
+    does not carry it (the API stamps it from the route).
+
+    `quote` is the arrival_quote read for a live Binance signal: the row is
+    sent once it is in, with the book price added (it nearly always is in
+    long before the job ends; no thread ever waits for it)."""
     payload = {k: v for k, v in summary.items() if k != "exchange"}
-    _ACCOUNT_EXECUTOR.submit(engine_client.post_json, "trade-logs", payload, exchange=exchange)
+    arrival_quote.when_ready(
+        quote,
+        lambda fields: _ACCOUNT_EXECUTOR.submit(
+            engine_client.post_json, "trade-logs", payload | fields, exchange=exchange,
+        ),
+    )
 
 
 # --- Per-account execution ----------------------------------------------------
@@ -1424,6 +1434,7 @@ def _process_trade_job(
     delivery: Optional[dict] = None,
     received_perf: Optional[float] = None,
     journal_id: Optional[str] = None,
+    arrival: Optional[Any] = None,
 ) -> dict:
     """Every trade job — a live signal, a retry, an admin's close — runs
     through here (2026-12-13):
@@ -1441,6 +1452,7 @@ def _process_trade_job(
                 action, ticker, price, leverage, strategy, target_uni_ids,
                 is_retry=is_retry, announce=announce, exchanges=exchanges, targets=targets,
                 feed=feed, delivery=delivery, received_perf=received_perf, queued_ms=queued_ms,
+                arrival=arrival,
             )
     finally:
         restart_safety.end(journal_id)
@@ -1462,6 +1474,7 @@ def _trade_job(
     delivery: Optional[dict] = None,
     received_perf: Optional[float] = None,
     queued_ms: float = 0.0,
+    arrival: Optional[Any] = None,
 ) -> dict:
     """Runs on the dispatch pool. Fans the signal out to every account on every
     exchange it applies to, and returns the MERGED summary.
@@ -1495,6 +1508,9 @@ def _trade_job(
     `delivery` is the webhook's timing (`_delivery`): when TradingView fired
     the alert, when we received it, how fast we answered. Stamped on every
     trade-logs row this job writes; None for a retry or an internal call.
+
+    `arrival` is the book price read when the signal arrived (arrival_quote,
+    a Future; None when none was taken): added to the trade-logs rows.
     """
     started = time.time()
     t0 = received_perf if received_perf is not None else time.perf_counter()
@@ -1571,7 +1587,7 @@ def _trade_job(
             _reject_summary(action, symbol, price, strategy, leverage, reasons[ex], ex, feed=job_feed) for ex in run
         ]
         merged = _merge_summaries(action, symbol, price, strategy, leverage, per_exchange, is_retry=is_retry)
-        _finish_job(merged, per_exchange, started, delivery)
+        _finish_job(merged, per_exchange, started, delivery, arrival)
         return merged
 
     # Exits announce once, with realized PnL — opened BEFORE the fan-out so no
@@ -1701,7 +1717,7 @@ def _trade_job(
         # write a rejected row per signal.
 
     merged = _merge_summaries(action, symbol, price, strategy, leverage, per_exchange, is_retry=is_retry)
-    _finish_job(merged, per_exchange, started, delivery)
+    _finish_job(merged, per_exchange, started, delivery, arrival)
     return merged
 
 
@@ -1939,18 +1955,22 @@ def _reject_summary(
     }
 
 
-def _finish_job(merged: dict, per_exchange: list, started: float, delivery: Optional[dict] = None) -> None:
+def _finish_job(
+    merged: dict, per_exchange: list, started: float, delivery: Optional[dict] = None, arrival: Optional[Any] = None,
+) -> None:
     """One JSONL line for the whole signal; one trade-logs POST per venue.
-    The webhook's timing, when there is one, rides on all of them."""
+    The webhook's timing, when there is one, rides on all of them, and so
+    does the book price at arrival (only ever taken for one venue)."""
     _bump("jobs_done")
     timing = delivery or {}
     # How long after arrival the first and the last order left (each account's
     # own `order_ms` rides in `details`, so the Signal Log row carries it too).
     orders = _order_times(merged.get("details") or [])
-    summary_local = merged | timing | orders | {"elapsed_s": round(time.time() - started, 3)}
+    summary_local = (merged | timing | orders | arrival_quote.fields_now(arrival)
+                     | {"elapsed_s": round(time.time() - started, 3)})
     _append_trade_log(summary_local)
     for summary in per_exchange:
-        _post_trade_log(summary | timing, summary["exchange"])
+        _post_trade_log(summary | timing, summary["exchange"], arrival)
     log.info(
         "job done: %s %s [%s] -> filled=%s failed=%s skipped=%s in %.2fs%s",
         merged["action"], merged["ticker"], ",".join(merged.get("exchanges") or []),
@@ -2290,6 +2310,10 @@ def _handle_webhook(exchange: str, feed: str = MAIN_FEED):
             "message": "Same signal already taken moments ago — this copy was not traded.",
         }), 200
 
+    # Binance's book price now, on threads of its own (arrival_quote): the
+    # Execution quality page tells TradingView's delay from ours with it.
+    arrival = arrival_quote.start(exchange, ticker, started)
+
     # On the restart journal until the job ends (restart_safety): a stop
     # waits for it, and a crash leaves it for the next start to deal with.
     journal_id = restart_safety.begin({
@@ -2301,7 +2325,7 @@ def _handle_webhook(exchange: str, feed: str = MAIN_FEED):
         _DISPATCH_EXECUTOR.submit(
             _process_trade_job, action, ticker, price, leverage, strategy, target_uni_ids,
             exchanges=[exchange], feed=feed, delivery=delivery, received_perf=started,
-            journal_id=journal_id,
+            journal_id=journal_id, arrival=arrival,
         )
     except RuntimeError:
         # The process is shutting down and the pool takes no more work.

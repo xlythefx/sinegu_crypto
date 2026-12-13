@@ -335,6 +335,14 @@ SHUTDOWN_DRAIN_SECONDS = _env_float("SHUTDOWN_DRAIN_SECONDS", 20.0)
 # admin chat for a person to check instead.
 RESTART_REPLAY_SECONDS = _env_float("RESTART_REPLAY_SECONDS", 600.0)
 
+# --- Market price at arrival (arrival_quote, 2026-12-13) ----------------------
+# When a Binance signal arrives, read the coin's best bid / ask (one public
+# call, weight 2) on threads of its own, and send it with the Signal Log row.
+# Admin → Execution quality compares each fill with it, which tells the price
+# move while the alert was on its way apart from our own speed. Orders never
+# wait for it. Off = no read, the row simply carries no quote.
+ARRIVAL_QUOTE = _env_bool("ARRIVAL_QUOTE", True)
+
 # --- Leverage -----------------------------------------------------------------
 # What an entry asks the exchange for, best source first: the coin's own
 # leverage (Admin -> Trading Assets, `assets.leverage`), then the alert's
