@@ -1656,7 +1656,7 @@ The user: "order speed over time + slippage estimation for coins", read only.
   submaster as everything")**, with `groups` = master / sub-master /
   customers side by side. The sub-master trades its own signals alone, so
   each record carries `line` (accounts on its signal) and `by_place` +
-  `last_fill_ms` read only `line ≥ 2`. The scope filter (master / customers) is applied AFTER the
+  `last_fill_ms` read only `line ≥ 2`. **QuantLab's alerts (the sub-master's) carry no `price`** (all 272 from 30 Nov to 13 Dec), so its group and account read `slip_signal_bps` null: the card and the note fall back to the market on arrival (`slip_arrival_bps`, quotes since 13 Dec), never print a bare "not measured". The scope filter (master / customers) is applied AFTER the
   master yardstick and place in line are computed, so a customer's gap is
   always against the master. Window ≤ 92 days, not before 2026-10-25
   (`FIRST_DAY`). Receipts land with the past-positions poll, so a signal

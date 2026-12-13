@@ -69,9 +69,16 @@ export default function AccountsCard({ accounts }: { accounts: ExecutionAccount[
                 <span className="min-w-0 truncate text-[13px] font-semibold">
                   {a.name} <span className="font-normal text-muted">· {ROLE[a.role]}, its own signals</span>
                 </span>
-                <span className={`font-mono text-[12.5px] font-bold ${TONE_TEXT[slipTone(a.slip_signal_bps)]}`}>
-                  {slipVs(a.slip_signal_bps, 'its alert')}
-                </span>
+                {a.slip_signal_bps !== null ? (
+                  <span className={`font-mono text-[12.5px] font-bold ${TONE_TEXT[slipTone(a.slip_signal_bps)]}`}>
+                    {slipVs(a.slip_signal_bps, 'its alert')}
+                  </span>
+                ) : (
+                  // QuantLab's alerts carry no price: the market on arrival is the yardstick.
+                  <span className={`font-mono text-[12.5px] font-bold ${TONE_TEXT[slipTone(a.slip_arrival_bps)]}`}>
+                    {a.slip_arrival_bps !== null ? slipVs(a.slip_arrival_bps, 'the market on arrival') : 'its alerts carry no price'}
+                  </span>
+                )}
               </div>
               <div className="mt-0.5 text-[11.5px] text-muted">
                 {a.fills} fills · filled in {fmtMs(a.first_fill_ms)} · no master to compare with

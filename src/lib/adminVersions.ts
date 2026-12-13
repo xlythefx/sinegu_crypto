@@ -23,9 +23,10 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'Execution quality and the Monday note now include the sub-master\'s trades by default, and show three groups next to each other: the master, the sub-master and the customers. The Monday note also says so when a week is clearly worse or slower than usual. And the tables on the Details tab no longer cut off their last column on a laptop screen.',
     howItWorks: [
       'A new card, "Master, sub-master and customers", shows for each group how much worse than its alerts it filled (in % and dollars), our own part after the alert arrived, and how fast it filled. Customers also show the gap to the master on the same signals.',
-      'The sub-master trades its own signals, alone. So its yardstick is its own alert, it has no "against the master" figure, and it is left out of "place in line" and "the last account filled", which only make sense when several accounts trade one signal.',
+      'The sub-master trades its own signals, alone. So it has no "against the master" figure, and it is left out of "place in line" and "the last account filled", which only make sense when several accounts trade one signal.',
+      'The sub-master\'s alerts come from QuantLab and carry no price, so "worse than the alert" cannot be worked out for it. It is measured against Binance\'s price when each alert arrived instead, which the bot has noted since 13 Dec 2026, e.g. "its alerts carry no price; vs the market on arrival 0.01% worse".',
       'Filters: "Signals" now defaults to All (main and sub-master); Main or Sub-master shows one alone. "Accounts" gained a Sub-master choice.',
-      'The Monday note adds one line per group, e.g. "Master: 0.03% worse · $200 lost", "Sub-master (its own signals): 0.04% worse · $42 lost", "Customers: 0.04% worse · $427 lost; 0.01% worse than the master".',
+      'The Monday note adds one line per group, e.g. "Master: 0.03% worse · $200 lost", "Sub-master (its own signals): its alerts carry no price; vs the market on arrival 0.01% worse", "Customers: 0.04% worse · $427 lost; 0.01% worse than the master".',
       'Bad week: compared with the 4 weeks before. The note opens with "⚠️ Worse than usual" when prices were at least 0.03% worse AND 1.5 times the usual, or "⚠️ Slower than usual" when a typical account filled at least 0.15 s slower AND 1.5 times slower. Otherwise it ends with "A normal week (the 4 weeks before: …)". With fewer than 20 fills in those 4 weeks it judges nothing.',
     ],
     technical: [

@@ -29,7 +29,7 @@ const CAPTION: Record<ExecutionRole, string> = {
 export default function GroupsCard({ groups }: { groups: ExecutionGroup[] | undefined }) {
   const list = groups ?? []
   if (list.length === 0) return null
-  const max = Math.max(1, ...list.map((g) => Math.abs(g.slip_signal_bps ?? 0)))
+  const max = Math.max(1, ...list.map((g) => Math.abs(g.slip_signal_bps ?? g.slip_arrival_bps ?? 0)))
   const cols = list.length >= 4 ? 'grid-cols-4 max-[1300px]:grid-cols-2' : 'grid-cols-3 max-[1100px]:grid-cols-1'
 
   return (
@@ -40,7 +40,13 @@ export default function GroupsCard({ groups }: { groups: ExecutionGroup[] | unde
     >
       <div className={`grid ${cols} gap-2.5 max-[560px]:grid-cols-1`}>
         {list.map((g) => {
-          const tone = slipTone(g.slip_signal_bps)
+          // QuantLab's alerts (the sub-master's) carry no price: then the
+          // market when the alert arrived is the only yardstick there is.
+          const noAlertPrice = g.slip_signal_bps === null
+          const headline = noAlertPrice ? g.slip_arrival_bps : g.slip_signal_bps
+          const headCost = noAlertPrice ? g.cost_arrival_usd : g.cost_signal_usd
+          const yardstick = noAlertPrice ? 'the market on arrival' : 'the alert'
+          const tone = slipTone(headline)
           return (
             <div key={g.role} className="flex min-w-0 flex-col rounded-row border border-border bg-surface2 px-4 py-3.5">
               <div className="flex items-baseline justify-between gap-2">
@@ -58,19 +64,19 @@ export default function GroupsCard({ groups }: { groups: ExecutionGroup[] | unde
               ) : (
                 <>
                   <div className={`mt-2.5 font-display text-[21px] font-extrabold leading-tight ${TONE_TEXT[tone]}`}>
-                    {slipWords(g.slip_signal_bps)}
+                    {slipWords(headline)}
                   </div>
                   <div className="text-[12px] text-muted">
-                    {Math.abs(g.slip_signal_bps ?? 0) < SAME_BPS ? 'as' : 'than'} the alert
-                    {g.cost_signal_usd !== null && Math.abs(g.cost_signal_usd) >= 0.005
-                      ? ` · ${fmtUsdShort(g.cost_signal_usd)} ${g.cost_signal_usd > 0 ? 'lost' : 'saved'} on ${fmtNotional(g.notional_usd)}`
+                    {headline === null ? 'its alerts carry no price' : `${Math.abs(headline) < SAME_BPS ? 'as' : 'than'} ${yardstick}`}
+                    {headCost !== null && Math.abs(headCost) >= 0.005
+                      ? ` · ${fmtUsdShort(headCost)} ${headCost > 0 ? 'lost' : 'saved'} on ${fmtNotional(g.notional_usd)}`
                       : ` · ${fmtNotional(g.notional_usd)} traded`}
                   </div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-pill bg-surface" aria-hidden="true">
-                    {g.slip_signal_bps !== null && (
+                    {headline !== null && (
                       <div
                         className={`h-full rounded-pill ${tone === 'good' ? 'bg-green' : tone === 'bad' ? 'bg-red' : 'bg-muted'}`}
-                        style={{ width: `${Math.max(2, (Math.abs(g.slip_signal_bps) / max) * 100)}%`, opacity: 0.85 }}
+                        style={{ width: `${Math.min(100, Math.max(2, (Math.abs(headline) / max) * 100))}%`, opacity: 0.85 }}
                       />
                     )}
                   </div>
@@ -80,7 +86,7 @@ export default function GroupsCard({ groups }: { groups: ExecutionGroup[] | unde
                       <dt className="text-muted">Typical fill</dt>
                       <dd className="font-mono font-semibold">{fmtMs(g.first_fill_ms)}</dd>
                     </div>
-                    {g.slip_arrival_bps !== null && (
+                    {!noAlertPrice && g.slip_arrival_bps !== null && (
                       <div className="flex justify-between gap-3">
                         <dt className="text-muted">Our own part</dt>
                         <dd className={`font-mono font-semibold ${TONE_TEXT[slipTone(g.slip_arrival_bps)]}`}>
@@ -99,7 +105,9 @@ export default function GroupsCard({ groups }: { groups: ExecutionGroup[] | unde
                   </dl>
                   {g.role === 'submaster' && (
                     <p className="mt-2 text-[11.5px] leading-relaxed text-muted">
-                      Its signals are its own, so there is no master to compare with: its yardstick is its own alert.
+                      {noAlertPrice
+                        ? 'Its signals are its own and its alerts (QuantLab) carry no price, so it is measured against Binance’s price when each alert arrived (noted since 13 Dec 2026).'
+                        : 'Its signals are its own, so there is no master to compare with: its yardstick is its own alert.'}
                     </p>
                   )}
                   {g.role === 'customer' && g.cost_gap_usd !== null && Math.abs(g.cost_gap_usd) >= 0.005 && (
