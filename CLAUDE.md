@@ -2133,6 +2133,12 @@ old vendored snapshot either, which remains recoverable at commit `2e6e884`).
   account "Demo" (`bybit_accounts` #1, `demo = 1`), so on Bybit the master's
   figure in the channel is a play-money one until a real master account
   exists there. Connecting stays staff-only (`EXCHANGES_STAFF_ONLY`)).
+  **Since 2026-12-13 02:36 UTC the box runs `binance` ONLY** (the user: "turn
+  off mexc bybit for now"): no open position on either, no bot trade in 30
+  days, MEXC's real accounts at $0, Bybit only the master's demo. Their
+  accounts stay connected but are not polled or traded, and their webhook
+  paths answer 400. Backup of the file before:
+  `_backups/engine.env.20261213_023129`; back on = that line + a restart.
   `hooks.WEBHOOK_PATHS` maps `binance → /binance_abcd_webhook`,
   `mexc → /mexc_abcd_webhook`, `bybit → /bybit_abcd_webhook`; the path a
   TradingView alert posts to is what decides which exchange's accounts the

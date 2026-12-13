@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'engine-mexc-bybit-paused',
+    date: '2026-12-13',
+    kind: 'improved',
+    area: 'Bot engine',
+    title: 'MEXC and Bybit switched off in the bot for now',
+    summary:
+      'The bot now trades and reads Binance only. MEXC and Bybit had no open positions and no trades by the bot in the last 30 days, and their accounts were only filling the error logs (MEXC\'s servers failing now and then, a Bybit demo account timing out).',
+    howItWorks: [
+      'Nothing changes on Binance: every Binance account, coin and signal works as before.',
+      'MEXC and Bybit accounts stay connected, but the bot no longer reads their balances or trades, and a signal sent to the MEXC or Bybit address is refused.',
+      'The two real MEXC accounts held $0 and Bybit only had the master\'s demo (play money) account, so no one\'s money is affected.',
+      'Switching them back on is a setting on the server, no new version needed.',
+    ],
+    technical: [
+      'Engine .env on the box: BINANCE_ABCD_EXCHANGES=binance (was binance,mexc,bybit; backup in _backups/engine.env.20261213_023129). Not mirrored by the deploy script. Restarted 02:36 UTC: /health venues [binance], 4 pollers.',
+      'Connecting a MEXC or Bybit account stays staff-only (EXCHANGES_STAFF_ONLY); a staff member who connects one now gets an account the engine does not trade.',
+    ],
+    links: [{ label: 'Services', href: '/admin/services' }],
+  },
+  {
     id: 'strategy-sizing-coin-picker-guide',
     date: '2026-12-12',
     kind: 'improved',
