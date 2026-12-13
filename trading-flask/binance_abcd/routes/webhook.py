@@ -2164,15 +2164,26 @@ def rerun_after_restart(entry: dict) -> None:
     A normal run in every way — failures still go to the retry queue and the
     red alert — except that it posts nothing public (announce=False): the
     first run may already have published the close before it was cut off.
-    Accounts the first run closed read flat and are skipped."""
+    Accounts the first run closed read flat and are skipped.
+
+    The re-run is journaled again under the signal's ORIGINAL time, so a
+    second crash in the middle of it is still found at the next start — and,
+    once older than the replay window, reported rather than run for ever."""
     if entry.get("action") not in ("EXIT_LONG", "EXIT_SHORT"):
         raise ValueError("only an exit is ever run again after a restart")
     targets = entry.get("target_uni_ids")
-    _DISPATCH_EXECUTOR.submit(
-        _process_trade_job, entry["action"], entry["ticker"], entry.get("price"), entry.get("leverage"),
-        entry.get("strategy"), set(targets) if targets else None,
-        announce=False, exchanges=entry.get("exchanges") or None, feed=entry.get("feed") or MAIN_FEED,
-    )
+    fields = ("action", "ticker", "price", "leverage", "strategy", "exchanges", "feed", "target_uni_ids")
+    journal_id = restart_safety.begin({k: entry.get(k) for k in fields}, accepted_at=entry.get("accepted_at"))
+    try:
+        _DISPATCH_EXECUTOR.submit(
+            _process_trade_job, entry["action"], entry["ticker"], entry.get("price"), entry.get("leverage"),
+            entry.get("strategy"), set(targets) if targets else None,
+            announce=False, exchanges=entry.get("exchanges") or None, feed=entry.get("feed") or MAIN_FEED,
+            journal_id=journal_id,
+        )
+    except RuntimeError:
+        restart_safety.end(journal_id)
+        raise
 
 
 def _feed_secret(feed: str) -> str:

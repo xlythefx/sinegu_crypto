@@ -98,13 +98,14 @@ def test_the_job_clears_its_journal_entry_even_when_it_crashes(monkeypatch):
     job_id = restart_safety.begin({"action": "BUY", "ticker": "LTCUSDT"})
 
     def crash(*args, **kwargs):
-        assert restart_safety.status() == {"accepted_not_finished": 1, "jobs_running": 1}
+        assert restart_safety.busy() == 1 and restart_safety.status()["jobs_running"] == 1
         raise RuntimeError("boom")
 
     monkeypatch.setattr(webhook, "_trade_job", crash)
     with pytest.raises(RuntimeError):
         webhook._process_trade_job("BUY", "LTCUSDT", None, None, None, journal_id=job_id)
-    assert restart_safety.status() == {"accepted_not_finished": 0, "jobs_running": 0}
+    status = restart_safety.status()
+    assert (status["accepted_not_finished"], status["jobs_running"]) == (0, 0)
     assert _journal_on_disk() == []
 
 
@@ -208,14 +209,55 @@ def test_a_rerun_is_a_private_exit_and_an_entry_is_refused():
     with patch.object(webhook._DISPATCH_EXECUTOR, "submit") as submit:
         webhook.rerun_after_restart({"action": "EXIT_SHORT", "ticker": "LTCUSDT", "price": 80.1,
                                      "exchanges": ["binance"], "feed": "submaster",
-                                     "target_uni_ids": ["u1", "u2"]})
+                                     "target_uni_ids": ["u1", "u2"], "accepted_at": time.time() - 120})
         with pytest.raises(ValueError):
             webhook.rerun_after_restart({"action": "BUY", "ticker": "LTCUSDT"})
     submit.assert_called_once()
     args, kwargs = submit.call_args.args, submit.call_args.kwargs
     assert args[0] is webhook._process_trade_job
     assert args[1:3] == ("EXIT_SHORT", "LTCUSDT") and args[6] == {"u1", "u2"}
+    journal_id = kwargs.pop("journal_id")
     assert kwargs == {"announce": False, "exchanges": ["binance"], "feed": "submaster"}
+    assert [e["id"] for e in _journal_on_disk()] == [journal_id]
+
+
+def test_a_rerun_cut_off_again_keeps_its_first_time_and_then_ages_out(monkeypatch):
+    """A second crash in the middle of a re-run is found at the next start
+    too, measured from the ORIGINAL signal, so it cannot loop for ever."""
+    monkeypatch.setattr(hooks, "RESTART_REPLAY_SECONDS", 600.0)
+    first_seen = time.time() - 120
+    with patch.object(webhook._DISPATCH_EXECUTOR, "submit"):
+        webhook.rerun_after_restart({"action": "EXIT_LONG", "ticker": "LTCUSDT", "exchanges": ["binance"],
+                                     "feed": "main", "accepted_at": first_seen})
+    state_file.flush()
+    restart_safety.reset()  # crashed again before the re-run finished
+
+    [left] = restart_safety.take_leftovers()
+    assert left["accepted_at"] == pytest.approx(first_seen)
+    rerun = MagicMock()
+    with patch.object(notify, "notify_restart_leftovers"):
+        result = restart_safety.recover([left], rerun, now=first_seen + 900)  # past the window now
+    rerun.assert_not_called()
+    assert result["reported"] == [left]
+
+
+def test_a_rerun_the_pool_refuses_leaves_no_journal_entry():
+    with patch.object(webhook._DISPATCH_EXECUTOR, "submit", side_effect=RuntimeError("shutdown")):
+        with pytest.raises(RuntimeError):
+            webhook.rerun_after_restart({"action": "EXIT_LONG", "ticker": "LTCUSDT", "accepted_at": time.time()})
+    assert _journal_on_disk() == []
+
+
+def test_health_says_when_the_engine_started_and_what_the_restart_found():
+    status = restart_safety.status()
+    assert status["started_at"].endswith("Z") and status["last_restart"] is None
+
+    now = time.time()
+    with patch.object(notify, "notify_restart_leftovers"):
+        restart_safety.recover([_entry("EXIT_LONG", 1, now), _entry("BUY", 1, now)], MagicMock(), now=now)
+    last = restart_safety.status()["last_restart"]
+    assert last["rerun"] == [restart_safety.describe(_entry("EXIT_LONG", 1, now))]
+    assert len(last["reported"]) == 1 and last["reported"][0].startswith("BUY LTCUSDT")
 
 
 # --- The retry queue is saved -----------------------------------------------------

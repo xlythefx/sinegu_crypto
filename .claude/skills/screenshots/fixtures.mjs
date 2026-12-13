@@ -935,7 +935,7 @@ const TRADE_LOGS_BODY = () => ({
     }),
     signalLog(9000, 'main', 75, [
       logDetail('Main', 'Daniel Moreau', { is_master: true, order_ms: 182.4, queued_ms: 640 }),
-      logDetail('Main', 'Noah Klein', { order_ms: 391.1, queued_ms: 640 }),
+      logDetail('Main', 'Noah Klein', { order_ms: 391.1, queued_ms: 640, confirmed_late: true, late_error: 'Read timed out.' }),
     ], {
       master: 'filled',
       // Sample timing: when it fired, reached us, the answer, and when the orders left.
@@ -984,6 +984,9 @@ const SERVICES_BODY = {
       svc('engine', 'Trading engine', 'ok', 'running, trading Binance, Bybit, MEXC, 6/6 data pollers, retry queue 0',
         { since: '2026-12-09T06:15:29Z', restarted_by: 'the automatic update', crash_restarts: 0, href: '/admin/engine' }),
       svc('signals', 'Trading (last 24 h)', 'ok', '41 signals, 66 orders filled, no problems · last signal 12 min ago', { href: '/admin/trade-logs' }),
+      svc('signal_queue', 'Signals in progress', 'ok', 'nothing running, longest wait for a coin 640 ms', {
+        href: '/admin/trade-logs', lines: ['Counts since the engine started, 9 Dec 06:15 UTC'],
+      }),
       svc('scheduler', 'Scheduled jobs', 'ok', 'running (last tick 21 s ago)'),
       svc('crypto', 'Crypto payment listener (USDT, mainnet)', 'ok', 'last scan 21 s ago, 0 unmatched payments', { href: '/admin/tron-transfers' }),
       svc('cards', 'Card payments (Stripe)', 'unknown', 'last webhook 1 Dec 14:26 UTC (it only hears from Stripe when someone pays)'),

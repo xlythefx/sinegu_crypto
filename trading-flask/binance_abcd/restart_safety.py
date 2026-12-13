@@ -43,12 +43,18 @@ EXIT_ACTIONS = ("EXIT_LONG", "EXIT_SHORT")
 _cond = threading.Condition()
 _journal: dict[str, dict] = {}
 _running = 0  # trade jobs executing right now (signals, retries, manual closes)
+# For /health (Admin → Services): when this process started, and what the
+# restart that started it found left over (None = nothing was left).
+_STARTED_AT = time.time()
+_last_restart: Optional[dict] = None
 
 
-def begin(signal: dict) -> str:
-    """Record an accepted signal; returns its journal id."""
+def begin(signal: dict, accepted_at: Optional[float] = None) -> str:
+    """Record an accepted signal; returns its journal id. `accepted_at` keeps
+    a re-run's ORIGINAL time (rerun_after_restart), so a close that keeps
+    being cut off ages out of the replay window instead of looping."""
     job_id = uuid.uuid4().hex[:16]
-    entry = {**signal, "id": job_id, "accepted_at": time.time()}
+    entry = {**signal, "id": job_id, "accepted_at": time.time() if accepted_at is None else float(accepted_at)}
     with _cond:
         _journal[job_id] = entry
     state_file.save_later(JOURNAL_FILE, _snapshot)
@@ -99,7 +105,16 @@ def wait_idle(timeout: float) -> bool:
 
 def status() -> dict:
     with _cond:
-        return {"accepted_not_finished": len(_journal), "jobs_running": _running}
+        return {
+            "accepted_not_finished": len(_journal),
+            "jobs_running": _running,
+            "started_at": _iso(_STARTED_AT),
+            "last_restart": dict(_last_restart) if _last_restart else None,
+        }
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def take_leftovers() -> list[dict]:
@@ -115,6 +130,7 @@ def recover(leftovers: list[dict], rerun: Callable[[dict], None], now: Optional[
     """Decide what to do with each leftover signal. `rerun(entry)` dispatches
     one exit again. Returns {rerun: [...], reported: [...]} (also told to
     the admin chat when not empty). Never raises."""
+    global _last_restart
     now = time.time() if now is None else now
     rerun_list: list[dict] = []
     reported: list[dict] = []
@@ -129,6 +145,12 @@ def recover(leftovers: list[dict], rerun: Callable[[dict], None], now: Optional[
                 log.exception("could not re-run %s %s after restart", entry.get("action"), entry.get("ticker"))
         reported.append(entry)
     if rerun_list or reported:
+        with _cond:
+            _last_restart = {
+                "at": _iso(now),
+                "rerun": [describe(e) for e in rerun_list],
+                "reported": [describe(e) for e in reported],
+            }
         log.warning("restart: %d unfinished signal(s) re-run, %d reported", len(rerun_list), len(reported))
         try:
             from binance_abcd import notify
@@ -157,7 +179,8 @@ def describe(entry: dict) -> str:
 
 def reset() -> None:
     """Tests only."""
-    global _running
+    global _running, _last_restart
     with _cond:
         _journal.clear()
         _running = 0
+        _last_restart = None

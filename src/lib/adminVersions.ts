@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'signal-log-late-confirm-shown',
+    date: '2026-12-13',
+    kind: 'fixed',
+    area: 'Signal Log',
+    title: 'The "Confirmed after a slow reply" label now shows',
+    summary:
+      'Since 4 December the bot double-checks an entry when Binance is too slow to answer, and counts it as filled when the look-up finds it. The Signal Log was meant to mark those accounts "Confirmed after a slow reply", but the label never appeared, because the server left that mark out when it sent the page its data.',
+    howItWorks: [
+      'Open a signal on the Signal Log. An account whose order was only confirmed by the look-up now carries the amber "Confirmed after a slow reply" label. Hover it to see what Binance said at the time.',
+      'Nothing about the trades themselves changes: these fills were always counted as fills. Only the label was missing.',
+      'It works for older signals too, back to 4 December, because the mark was always stored.',
+    ],
+    technical: [
+      'API: AdminTradeLogController::mapDetail now passes confirmed_late (bool) and late_error from the engine\'s detail; the website already read them (services/tradeLogs mapDetail → TradeLogCard). Test: AdminTradeLogTest::test_a_fill_confirmed_after_a_slow_reply_reaches_the_signal_log.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
     id: 'engine-signals-survive-restart',
     date: '2026-12-13',
     kind: 'improved',
@@ -28,13 +46,17 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'Retries waiting to run (for example a close Binance did not answer) are kept across a restart and carry on. One older than 10 minutes is not run any more; it raises the usual red "manual action" alert instead.',
       'The "same signal twice" memory is kept across a restart too, so a copy arriving just after a restart is still ignored.',
       'While the bot is stopping, a brand-new signal is refused with an error instead of being accepted and then dropped.',
+      'A close that is run again after a crash is itself remembered, under the time of the original signal. If the bot crashed a second time in the middle of it, the next start still finds it, and once it is older than 10 minutes it is reported instead of run again.',
+      'Admin → Services has a "Signals in progress" row: how many signals are running, how many are waiting for their coin\'s turn, the longest wait, and what the last restart left over. It turns amber when a signal waited too long or a restart left one to check.',
     ],
     technical: [
       'Engine: restart_safety — journal out/inflight_signals.json (begin() on webhook accept, end() in _process_trade_job\'s finally), job_started/job_finished counters, wait_idle(). main._handle_signal blocks up to SHUTDOWN_DRAIN_SECONDS (20) on SIGTERM/SIGINT, then state_file.flush(). The systemd unit\'s default 90 s stop timeout covers it.',
       'At start: take_leftovers() then recover() on a daemon thread after notify_startup: EXIT younger than RESTART_REPLAY_SECONDS (600) → rerun_after_restart (announce=False, retries still apply); everything else → notify.notify_restart_leftovers (_send_private only).',
       'retry_queue saves out/retry_queue.json on every change (RetryJob.created_at added); restore() at start: young → due in 5 s, old → _announce_abandoned(why=...). Duplicate memory: out/recent_signals.json (wall-clock times), restore_recent_signals() at start.',
       'state_file: atomic JSON writes (tmp + os.replace) on a background writer (save_later / flush), so a signal never waits for the disk. A submit refused by a shut-down pool answers 503 and clears the journal entry.',
-      'Settings: BINANCE_ABCD_SHUTDOWN_DRAIN_SECONDS, BINANCE_ABCD_RESTART_REPLAY_SECONDS. /health → in_flight. Tests: tests/test_restart_safety.py.',
+      'rerun_after_restart journals the re-run with the ORIGINAL accepted_at (restart_safety.begin(..., accepted_at=)), so a crash loop ages out of RESTART_REPLAY_SECONDS.',
+      'Settings: BINANCE_ABCD_SHUTDOWN_DRAIN_SECONDS, BINANCE_ABCD_RESTART_REPLAY_SECONDS. /health → in_flight {accepted_not_finished, jobs_running, started_at, last_restart {at, rerun[], reported[]}}. Tests: tests/test_restart_safety.py.',
+      'API: ServiceBoard::signalQueueItem (row signal_queue) reads in_flight + coin_queue from EngineCache::health(); warning on out_of_turn > 0, a reported leftover, or 3+ waiting on one coin; unknown for an older engine. Test: AdminServicesTest.',
     ],
   },
   {

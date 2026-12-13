@@ -2601,7 +2601,12 @@ for the overlay's `position: fixed` and trap it inside.
   goes through `state_file`: atomic, never raises, and on a background writer
   so a signal never waits for the disk (tests call `state_file.flush()`). A
   submit refused by a shut-down pool answers 503. All of `out/` is already
-  writable for `pixelalpha` (`ENGINE_WRITABLE_DIRS`).
+  writable for `pixelalpha` (`ENGINE_WRITABLE_DIRS`). A re-run exit is
+  journaled again under its ORIGINAL `accepted_at`, so a crash loop ages out
+  of the window instead of re-running for ever. `/health` → `in_flight`
+  (`started_at`, `last_restart {rerun, reported}`) + `coin_queue` feed Admin →
+  Services' "Signals in progress" row (`ServiceBoard::signalQueueItem`,
+  amber on an out-of-turn run, a reported leftover or 3+ waiting on a coin).
 - **Poller weight is not evenly spread.** Per account per tick, balances /
   positions / transfers cost weight 5; past-positions (`/fapi/v1/income`) costs
   **30**. Against Binance's 2400/min per-IP ceiling that one loop is ~95% of the
