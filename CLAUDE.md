@@ -1635,6 +1635,52 @@ sender or the Cloudflare hop. The Signal Log now proves each case:
   that day (`MillisecondDateTime` cast — the built-in `datetime` cast drops
   the fraction); older rows have whole seconds.
 
+## Execution quality + bot settings (2026-12-13)
+
+The user: "order speed over time + slippage estimation for coins", read only.
+- **Admin → Execution quality** (`/admin/execution`, full admins only, NOT in
+  `collaboratorMayOpen`; `GET /admin/execution` →
+  `App\Services\Admin\ExecutionQuality`, cached 300 s). Slippage is in
+  basis points, **positive = worse for us** (paid more on a buy, got less on
+  a sale), against three references: the alert's `price`, the market on
+  arrival (mid of `arrival_bid/ask`) and the master's fill on the same
+  signal (customers only). `move_before_bps` = how far the market had gone
+  before the alert reached us (TradingView's delay, not ours).
+- **Fills come from `exchange_fee_receipts` (kind fill), never the engine's
+  details**: they carry no order id, so a fill belongs to a signal by
+  exchange + uni_id + coin key + order side, landing in
+  `[received_at − 2 s, received_at + 120 s]` (`owningSignal`: latest signal
+  received ≤ fill time). Real money only (demo 0, not sandbox, not
+  `SBXINV-`), retries left out, the test feed never; feed `main` by
+  default. The scope filter (master / customers) is applied AFTER the
+  master yardstick and place in line are computed, so a customer's gap is
+  always against the master. Window ≤ 92 days, not before 2026-10-25
+  (`FIRST_DAY`). Receipts land with the past-positions poll, so a signal
+  shows up minutes later.
+- **Signal Log rows carry `execution`** (`ExecutionQuality::forSignalLog`,
+  best-effort: an exception is reported and the row gets null, the log
+  always loads): the "Price" box under Delivery and each account's fill
+  line (`ExecutionProof.tsx`).
+- **The engine notes Binance's price on arrival** (`arrival_quote.py`,
+  `BINANCE_ABCD_ARRIVAL_QUOTE`, default on, off in conftest): a public
+  `bookTicker` read on its OWN 4-thread pool, started after the duplicate
+  check, skipped during rate-limit backoff, Binance only. **It must never
+  sit on the order path**: the trade-logs POST waits for it through
+  `future.add_done_callback` → the account pool, never a blocking
+  `.result()` in the job. Stored as `trade_logs.arrival_bid / arrival_ask /
+  arrival_quote_ms`, parsed outside `validate()` like the delivery fields.
+- **Admin → Bot Engine → Settings** (`EngineSettingsCard`): engine
+  `GET /admin/settings` (`settings_view.py`, X-Admin-Secret) → API
+  `GET /admin/engine/settings` (`App\Services\Admin\EngineSettings`,
+  3 s timeout, `reachable: false` when silent). **A credential is `unit:
+  'set'` with a boolean, never its value** (a test asserts no secret
+  appears). `checks()` = where the website and the bot disagree (min
+  deposit, taker fee rates, a venue open to customers but not traded,
+  admin secret falling back, feed readiness, admin chat, recap timezone,
+  retries, pollers, engine secret); a key an older engine does not send
+  raises nothing. **A new engine setting that the API also holds gets a
+  line in `settings_view` AND a check here.** Read only, by decision.
+
 ## Security hardening (2026-10-07 audit)
 
 A read-only audit of the three codebases (Christian's "most sensitive parts"

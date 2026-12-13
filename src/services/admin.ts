@@ -72,6 +72,8 @@ import type {
 } from '../types/admin'
 import type { AdminSignupInfo } from '../types/signupInfo'
 import type { VsHeadToHead, VsMasterData } from '../types/vsMaster'
+import type { ExecutionData, ExecutionFilters } from '../types/execution'
+import type { EngineSettingsData } from '../types/engineSettings'
 import type { MonthlyEarningsData } from '../types/monthlyEarnings'
 import type { SizingCoin, SizingScope, StrategySizingData } from '../types/strategySizing'
 import type { ActivityPage, ActivitySource, TeamNotice } from '../types/activity'
@@ -971,6 +973,15 @@ export async function getEngineStatus(): Promise<AdminEngineStatus> {
 }
 
 /**
+ * GET /admin/engine/settings — what the bot runs with and where it disagrees
+ * with the website (read-only; credentials as set / not set only).
+ */
+export async function getEngineSettings(): Promise<EngineSettingsData> {
+  const res = await apiFetch<{ success: boolean } & EngineSettingsData>('/admin/engine/settings', { auth: true })
+  return { reachable: res.reachable, started_at: res.started_at, groups: res.groups ?? [], checks: res.checks ?? [] }
+}
+
+/**
  * Accounts whose API key the exchange is refusing. Reads columns the engine
  * already wrote, so opening the page costs nothing at Binance.
  */
@@ -1525,4 +1536,34 @@ export async function getVsMasterHeadToHead(
     { auth: true },
   )
   return { uni_id: res.uni_id, name: res.name, from: res.from, to: res.to, master: res.master, customer: res.customer }
+}
+
+/**
+ * GET /admin/execution — order speed and slippage per coin, per day, per
+ * place in line and per order size (full admins only). Every filter is
+ * optional; the API falls back to its defaults (last 30 UTC days, main feed).
+ */
+export async function getExecution(filters: Partial<ExecutionFilters>): Promise<ExecutionData> {
+  const qs = new URLSearchParams()
+  for (const [key, value] of Object.entries(filters)) {
+    if (value && value !== 'all') qs.set(key, String(value))
+  }
+  // `feed=all` is a real choice (main + sub-master); keep it.
+  if (filters.feed === 'all') qs.set('feed', 'all')
+  const q = qs.toString()
+  const res = await apiFetch<{ success: boolean } & ExecutionData>(
+    q ? `/admin/execution?${q}` : '/admin/execution',
+    { auth: true },
+  )
+  return {
+    filters: res.filters,
+    coins: res.coins ?? [],
+    coverage: res.coverage,
+    summary: res.summary,
+    daily: res.daily ?? [],
+    by_coin: res.by_coin ?? [],
+    by_place: res.by_place ?? [],
+    by_size: res.by_size ?? [],
+    worst: res.worst ?? [],
+  }
 }

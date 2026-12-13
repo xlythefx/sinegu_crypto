@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronRight, Gem, RotateCw, TestTubeDiagonal, Time
 import ExchangeBadge from '../../billing/ExchangeBadge'
 import { SUBMASTER_TINT, TESTER_TINT } from '../badges'
 import DeliveryProof from './DeliveryProof'
+import ExecutionProof, { AccountFillLine } from './ExecutionProof'
 import FeedBreachStrip from './FeedBreachStrip'
 import SideTypePill from './SideTypePill'
 import SizingBreakdown from './SizingBreakdown'
@@ -25,6 +26,7 @@ import {
   sortDetails,
 } from '../../../lib/signalHealth'
 import type { TradeLogDetail, TradeLogRetry, TradeLogRow } from '../../../types/tradeLogs'
+import type { TradeLogAccountFill } from '../../../types/execution'
 
 const META = 'text-[11.5px] text-faint'
 
@@ -219,6 +221,9 @@ export default function TradeLogCard({
         <div className="px-card pb-card pt-0 animate-[fadeup_0.25s_ease-out] max-[480px]:px-3.5 max-[480px]:pb-3.5">
           <div className="border-t border-hair pt-3.5 flex flex-col gap-2.5">
             {log.delivery && <DeliveryProof log={log} delivery={log.delivery} />}
+            {log.execution && (
+              <ExecutionProof execution={log.execution} action={log.action} exchange={log.exchange} ticker={log.ticker} />
+            )}
             {rejected ? (
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                 <span className={`${REASON_BADGE} ${SEVERITY_TONE.problem}`}>
@@ -245,6 +250,7 @@ export default function TradeLogCard({
                     ticker={log.ticker}
                     isEntry={isEntry}
                     dimmed={narrowed && showAll && !detail.match}
+                    fill={detail.uniId ? log.execution?.accounts[detail.uniId] : undefined}
                   />
                 ))}
                 {narrowed && (
@@ -319,11 +325,14 @@ function AccountRow({
   ticker,
   isEntry,
   dimmed,
+  fill,
 }: {
   detail: TradeLogDetail
   ticker: string
   isEntry: boolean
   dimmed: boolean
+  /** This account's Binance fill on the signal, once its receipts are in. */
+  fill?: TradeLogAccountFill
 }) {
   const status = detail.status ?? 'failed'
   const severity = severityOf(detail)
@@ -418,6 +427,8 @@ function AccountRow({
           <span className={`${PILL} border ${statusTone(detail)}`}>{status}</span>
         </div>
       </div>
+
+      {fill && <AccountFillLine fill={fill} />}
 
       {/* Exits: the closed trade this close produced — what was paid in, what
           came out, and what it made after fees. */}

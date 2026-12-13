@@ -1,5 +1,6 @@
 import type { ExchangeKind } from './exchanges'
 import type { SignalFeed } from './feeds'
+import type { TradeLogExecution } from './execution'
 
 export type { SignalFeed }
 
@@ -224,6 +225,12 @@ export interface TradeLogRow {
   retries: TradeLogRetry[]
   /** null = no timing recorded (signals before 25 Oct 2026, an older engine). */
   delivery: TradeLogDelivery | null
+  /**
+   * The signal's price against the market when it arrived and the master's
+   * fill, plus each account's own fill (2026-12-13). null until the fills
+   * are in, on demo-only signals, and from an older API.
+   */
+  execution: TradeLogExecution | null
 }
 
 /**

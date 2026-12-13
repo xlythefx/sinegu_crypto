@@ -943,6 +943,18 @@ const TRADE_LOGS_BODY = () => ({
         sent_at: minsAgo(75.02), received_at: minsAgo(75), transit_ms: 1200, ack_ms: 1.4, slow: false,
         first_order_ms: 182.4, last_order_ms: 391.1, queued_ms: 640,
       },
+      // Sample prices: the alert, Binance on arrival, each account's fill (invented).
+      execution: {
+        signal_price: 98.4,
+        arrival: { bid: 98.42, ask: 98.44, mid: 98.43, spread_bps: 2.03, quote_ms: 38 },
+        move_before_bps: 3.0,
+        master: { account: 'Main', price: 98.45, slip_signal_bps: 5.1, slip_arrival_bps: 2.0, first_fill_ms: 190 },
+        fills: 2, first_fill_ms: 190, last_fill_ms: 420, slip_signal_bps: 6.3, customers_gap_bps: 2.0,
+        accounts: {
+          'u-daniel': { price: 98.45, first_fill_ms: 190, slip_signal_bps: 5.1, slip_arrival_bps: 2.0, gap_master_bps: null, place: 1 },
+          'u-noah': { price: 98.47, first_fill_ms: 420, slip_signal_bps: 7.1, slip_arrival_bps: 4.1, gap_master_bps: 2.0, place: 2 },
+        },
+      },
     }),
     signalLog(8999, 'test', 120, [logDetail('Testnet', 'Theo Tester', { quantity: 1 })]),
   ],
@@ -950,6 +962,108 @@ const TRADE_LOGS_BODY = () => ({
   pagination: { limit: 25, offset: 0, total: 3 },
   filters: { tickers: ['LTCUSDT'], exchanges: ['binance'], strategies: ['ABCD-v1'], reasons: [] },
 })
+// Admin → Execution quality (sample only: invented fills, 30 UTC days to today).
+const EXECUTION_BODY = () => {
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const today = new Date()
+  const iso = (d) => d.toISOString().slice(0, 10)
+  const from = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 29))
+  const daily = []
+  for (let i = 0; i < 30; i++) {
+    if (i % 7 === 5) continue // a quiet day: a gap on the charts
+    const first = 150 + rnd() * 90 + (i > 22 ? -40 : 0)
+    daily.push({
+      day: iso(new Date(from.getTime() + i * 86400000)), signals: 3 + Math.floor(rnd() * 5), fills: 14 + Math.floor(rnd() * 20),
+      first_fill_ms: Math.round(first), first_fill_p90_ms: Math.round(first * 1.9), last_fill_ms: Math.round(first + 180 + rnd() * 160),
+      transit_ms: Math.round(900 + rnd() * 1400), slip_signal_bps: Number((rnd() * 9 - 2.5).toFixed(1)),
+      master_slip_signal_bps: Number((rnd() * 7 - 2.5).toFixed(1)), customers_gap_bps: Number((rnd() * 3.5 - 0.5).toFixed(1)),
+      cost_signal_usd: Number((rnd() * 6 - 1).toFixed(2)),
+    })
+  }
+  const coin = (c, signals, fills, notional, first, sig, move, arr, spread, gap, cost) => ({
+    exchange: 'binance', coin: c, signals, fills, notional_usd: notional, first_fill_ms: first, slip_signal_bps: sig,
+    move_before_bps: move, slip_arrival_bps: arr, spread_bps: spread, customers_gap_bps: gap,
+    cost_signal_usd: cost, cost_arrival_usd: arr === null ? null : Number((cost * 0.4).toFixed(2)),
+  })
+  const worst = (id, hours, c, action, account, uni, role, place, notional, price, first, sig, arr, gap) => ({
+    trade_log_id: id, at: new Date(Date.now() - hours * 3600000).toISOString(), exchange: 'binance', coin: c, action, account,
+    uni_id: uni, role, place, notional_usd: notional, price, first_fill_ms: first, slip_signal_bps: sig,
+    slip_arrival_bps: arr, gap_master_bps: gap, cost_signal_usd: Number(((sig / 1e4) * notional).toFixed(2)),
+  })
+  return {
+    success: true,
+    filters: { from: iso(from), to: iso(today), exchange: 'all', coin: '', type: 'all', side: 'all', scope: 'all', feed: 'main' },
+    coins: ['LTCUSDT', 'RENDERUSDT', 'SANTOSUSDT', 'DEXEUSDT'],
+    coverage: { signals: 131, measured: 124, with_quote: 6, first_day: '2026-10-25' },
+    summary: {
+      signals: 124, fills: 612, notional_usd: 1843200, first_fill_ms: 192, first_fill_p90_ms: 388, last_fill_ms: 446,
+      transit_ms: 1310, slip_signal_bps: 3.4, slip_arrival_bps: 1.1, move_before_bps: 2.6, spread_bps: 1.9,
+      customers_gap_bps: 1.2, cost_signal_usd: 626.69, cost_arrival_usd: 18.42, fills_with_quote: 31,
+    },
+    daily,
+    by_coin: [
+      coin('SANTOSUSDT', 38, 190, 402300, 214, 6.8, 4.9, 1.6, 4.1, 2.3, 273.56),
+      coin('RENDERUSDT', 31, 154, 488900, 201, 3.9, 2.8, 1.2, 2.2, 1.1, 190.67),
+      coin('LTCUSDT', 44, 218, 861000, 178, 1.6, 1.4, 0.3, 1.2, 0.6, 137.76),
+      coin('DEXEUSDT', 11, 50, 91000, 236, 2.7, null, null, null, 1.9, 24.57),
+    ],
+    by_place: [
+      { place: 1, label: '1st', fills: 124, first_fill_ms: 151, slip_signal_bps: 2.9, slip_arrival_bps: 0.7, customers_gap_bps: null },
+      { place: 2, label: '2nd', fills: 121, first_fill_ms: 166, slip_signal_bps: 3.1, slip_arrival_bps: 0.9, customers_gap_bps: 0.4 },
+      { place: 3, label: '3rd', fills: 118, first_fill_ms: 212, slip_signal_bps: 3.6, slip_arrival_bps: 1.2, customers_gap_bps: 1.1 },
+      { place: 4, label: '4th and later', fills: 249, first_fill_ms: 268, slip_signal_bps: 4.2, slip_arrival_bps: 1.6, customers_gap_bps: 1.9 },
+    ],
+    by_size: [
+      { label: 'Under $1k', from_usd: 0, to_usd: 1000, fills: 96, notional_usd: 61000, first_fill_ms: 181, slip_signal_bps: 2.8, slip_arrival_bps: 0.8, customers_gap_bps: 0.9 },
+      { label: '$1k – $5k', from_usd: 1000, to_usd: 5000, fills: 402, notional_usd: 1012000, first_fill_ms: 190, slip_signal_bps: 3.2, slip_arrival_bps: 1.0, customers_gap_bps: 1.1 },
+      { label: '$5k – $20k', from_usd: 5000, to_usd: 20000, fills: 108, notional_usd: 701000, first_fill_ms: 205, slip_signal_bps: 4.3, slip_arrival_bps: 1.7, customers_gap_bps: 1.8 },
+      { label: '$20k and over', from_usd: 20000, to_usd: null, fills: 6, notional_usd: 69200, first_fill_ms: 230, slip_signal_bps: 6.1, slip_arrival_bps: null, customers_gap_bps: null },
+    ],
+    worst: [
+      worst(9000, 30, 'SANTOSUSDT', 'EXIT_LONG', 'Main', 'u-daniel', 'master', 1, 14200, 0.4122, 176, 18.4, null, null),
+      worst(8990, 52, 'RENDERUSDT', 'BUY', 'Main', 'u-noah', 'customer', 3, 6100, 1.734, 244, 21.2, 6.3, 4.4),
+      worst(8984, 75, 'SANTOSUSDT', 'SELL', 'Main', 'u-carla', 'customer', 5, 3900, 0.398, 401, 24.9, null, 6.8),
+    ],
+  }
+}
+const ENGINE_SETTINGS_BODY = {
+  success: true,
+  reachable: true,
+  started_at: '2026-12-13T02:36:10Z',
+  groups: [
+    { id: 'venues', title: 'Exchanges and feeds', items: [
+      { key: 'exchanges', label: 'Exchanges the bot trades', value: ['binance'], unit: 'list', env: 'BINANCE_ABCD_EXCHANGES' },
+      { key: 'test_feed', label: 'Test feed (tester accounts)', value: true, unit: 'bool', env: 'BINANCE_ABCD_TEST_WEBHOOK_SECRET' },
+      { key: 'submaster_feed', label: 'Sub-master feed', value: true, unit: 'bool', env: 'BINANCE_ABCD_SUBMASTER_WEBHOOK_SECRET' },
+      { key: 'taker_fee_rates', label: 'Exchange fee per side, used for the channel’s after-fee %', value: { binance: 0.0005, mexc: 0.0002, bybit: 0.00055 }, unit: 'rate_map', env: null },
+    ] },
+    { id: 'trading', title: 'Trading rules', items: [
+      { key: 'min_deposit', label: 'Deposit needed before an account may open trades', value: 1000, unit: 'usd', env: 'BINANCE_ABCD_MIN_DEPOSIT' },
+      { key: 'default_leverage', label: 'Leverage when neither the coin nor the alert sets one', value: 25, unit: 'leverage', env: 'BINANCE_ABCD_DEFAULT_LEVERAGE' },
+      { key: 'leverage_fallbacks', label: 'Lower leverage tried when Binance refuses one', value: [15, 10], unit: 'leverage_list', env: 'BINANCE_ABCD_LEVERAGE_FALLBACKS' },
+      { key: 'duplicate_signal_seconds', label: 'A repeat of a signal within this is not traded', value: 30, unit: 'seconds', env: 'BINANCE_ABCD_DUPLICATE_SIGNAL_SECONDS' },
+      { key: 'arrival_quote', label: 'Note Binance’s price when a signal arrives', value: true, unit: 'bool', env: 'BINANCE_ABCD_ARRIVAL_QUOTE' },
+    ] },
+    { id: 'speed', title: 'Speed', items: [
+      { key: 'dispatch_workers', label: 'Signals handled at once', value: 16, unit: 'count', env: 'BINANCE_ABCD_DISPATCH_WORKERS' },
+      { key: 'warm_connections', label: 'Keep connections to Binance open', value: true, unit: 'bool', env: 'BINANCE_ABCD_WARM_CONNECTIONS' },
+      { key: 'accounts_cache_ttl', label: 'Account list kept for', value: 90, unit: 'seconds', env: 'BINANCE_ABCD_ACCOUNTS_CACHE_TTL' },
+    ] },
+    { id: 'pollers', title: 'Background reads', items: [
+      { key: 'run_pollers', label: 'Balances, positions and closed trades are read', value: true, unit: 'bool', env: 'BINANCE_ABCD_RUN_POLLERS' },
+      { key: 'past_positions_fetch_interval', label: 'Closed trades and fees every', value: 180, unit: 'seconds', env: 'BINANCE_ABCD_PAST_POSITIONS_FETCH_INTERVAL' },
+    ] },
+    { id: 'keys', title: 'Keys', items: [
+      { key: 'admin_secret', label: 'Own key for the website’s admin calls', value: false, unit: 'set', env: 'BINANCE_ABCD_ADMIN_SECRET' },
+      { key: 'engine_secret', label: 'Key to the website', value: true, unit: 'set', env: 'BINANCE_ABCD_ENGINE_SECRET' },
+    ] },
+  ],
+  checks: [
+    { level: 'warning', key: 'admin_secret', title: 'The bot’s admin calls use the TradingView key', detail: 'Give the bot its own admin key (sample check).' },
+    { level: 'info', key: 'venue_off_bybit', title: 'Bybit has connected accounts but the bot does not trade it', detail: 'Its accounts are not polled or traded until it is switched back on (sample check).' },
+  ],
+}
 const TRADE_LOG_HEALTH = () => ({
   success: true,
   health: {
@@ -1697,6 +1811,7 @@ const GET = {
   '/admin/insights/overview': OVERVIEW_BODY,
   '/admin/trade-logs/health': TRADE_LOG_HEALTH,
   '/admin/trade-logs': TRADE_LOGS_BODY,
+  '/admin/execution': EXECUTION_BODY,
   '/admin/webhooks': WEBHOOKS_BODY,
   '/admin/devbot': DEVBOT_BODY,
   '/admin/services': SERVICES_BODY,
@@ -1716,6 +1831,7 @@ const GET = {
   '/admin/insights/money': MONEY_BODY,
   '/admin/insights/system': SYSTEM_BODY,
   '/admin/engine/status': ENGINE_STATUS,
+  '/admin/engine/settings': ENGINE_SETTINGS_BODY,
   '/admin/engine/logs': { success: true, available: true, lines: [
     'Dec 09 07:15:02 engine: signal BUY LTCUSDT received (binance, main feed)',
     'Dec 09 07:15:02 engine: 6 accounts filled, 1 skipped (stack full)',

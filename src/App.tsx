@@ -56,6 +56,7 @@ import AdminNotifications from './pages/admin/AdminNotifications'
 import AdminPositions from './pages/admin/AdminPositions'
 import AdminEngine from './pages/admin/AdminEngine'
 import AdminTradeLogs from './pages/admin/AdminTradeLogs'
+import AdminExecution from './pages/admin/AdminExecution'
 import AdminWebhooks from './pages/admin/AdminWebhooks'
 import AdminErrorBot from './pages/admin/AdminErrorBot'
 import AdminAiAccess from './pages/admin/AdminAiAccess'
@@ -134,6 +135,7 @@ function App() {
               <Route path="/admin/positions" element={<AdminPositions />} />
               <Route path="/admin/engine" element={<AdminEngine />} />
               <Route path="/admin/trade-logs" element={<AdminTradeLogs />} />
+              <Route path="/admin/execution" element={<AdminExecution />} />
               <Route path="/admin/webhooks" element={<AdminWebhooks />} />
               <Route path="/admin/error-bot" element={<AdminErrorBot />} />
               <Route path="/admin/ai-access" element={<AdminAiAccess />} />

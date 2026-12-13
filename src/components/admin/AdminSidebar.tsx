@@ -31,6 +31,7 @@ import {
   Wallet,
   Megaphone,
   Settings,
+  Timer,
 } from 'lucide-react'
 import { usePortalSwitch } from '../ui/PortalSwitchOverlay'
 import { getUser } from '../../lib/session'
@@ -106,6 +107,8 @@ const ADMIN_NAV: AdminNavEntry[] = [
       { label: 'Trading Assets', url: '/admin/assets', icon: Coins },
       { label: 'Positions', url: '/admin/positions', icon: Layers },
       { label: 'Signal Log', url: '/admin/trade-logs', icon: ScrollText },
+      // Fill speed and price against the signal / market / master — full admins (2026-12-13).
+      { label: 'Execution quality', url: '/admin/execution', icon: Timer },
     ],
   },
   {

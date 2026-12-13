@@ -14,6 +14,70 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-quality-page',
+    date: '2026-12-13',
+    kind: 'new',
+    area: 'Execution quality',
+    title: 'A page showing how fast orders fill, and at what price',
+    summary:
+      'Admin → Execution quality shows, day by day and coin by coin, how long the bot takes to get every account filled after a signal arrives, and how the price it got compares with the price in the alert, with Binance\'s price at the moment the alert reached us, and with the master\'s own fill. It also adds up what that difference cost in dollars.',
+    howItWorks: [
+      'Prices are compared in "bp" (basis points): 1 bp is 0.01%, so on a $1,000 order 1 bp is 10 cents. A plus means worse for us: paid more on a buy, got less on a sale.',
+      'Example: an alert says "buy LTC at $98.40". By the time it reaches us Binance\'s price is $98.43 (+3.0 bp, the market moved while the alert was on its way, which we cannot speed up). The master fills at $98.45: +5.1 bp against the alert, but only +2.0 bp of that is ours. A customer filling at $98.47 is 2.0 bp worse than the master.',
+      'The six figures at the top: how fast the first account fills, how long until the last one has, the price against the alert (and its cost), how far the market moved before the alert reached us, our own part against the market on arrival, and customers against the master.',
+      'Two charts follow the days: order speed, and the price against the alert (red bars above the line = worse, green below = better, a pink dot for the master).',
+      'Below them: each coin (costliest first), whether accounts later in the queue fill worse, whether bigger orders fill worse, and the costliest single fills, each with a link to its signal on the Signal Log.',
+      'Filters: exchange, coin, entries or exits, long or short, everyone / master / customers, main or sub-master signals, and dates (up to 92 days).',
+      'It reads Binance\'s own fill receipts, real-money accounts only, so a signal shows up a few minutes after it traded. Receipts go back to 25 October.',
+      'From this update the bot also notes Binance\'s price the moment each signal arrives (a free public price, read beside the orders and never in their way). That is what "the market on arrival" is measured from, so that column starts filling from today.',
+      'Full admins only. Nothing on the page changes anything.',
+    ],
+    technical: [
+      'API: GET /admin/execution (admin group) → App\\Services\\Admin\\ExecutionQuality::report (cached 300 s). Fills = exchange_fee_receipts kind fill, matched to trade_logs by exchange + uni_id + coin key + order side within [received_at − 2 s, received_at + 120 s] (owningSignal: the latest signal received ≤ fill time). Real money only (demo 0, not sandbox, not SBXINV-), retries left out, test feed never. Index exchange_fee_receipts(exchange, kind, charged_at).',
+      'Engine: arrival_quote — public GET /fapi/v1/ticker/bookTicker on its own 4-thread pool, started after the duplicate check, never on the order path, skipped during rate-limit backoff, Binance only. The trade-logs POST waits for it (future.add_done_callback → account pool). trade_logs.arrival_bid / arrival_ask / arrival_quote_ms (migration 2026_12_13_000001). BINANCE_ABCD_ARRIVAL_QUOTE (default on).',
+      'Website: pages/admin/AdminExecution.tsx, components/admin/execution/, lib/execution.ts. Tests: ExecutionQualityTest, test_arrival_quote.py, lib/execution.test.ts.',
+    ],
+    links: [{ label: 'Execution quality', href: '/admin/execution' }],
+  },
+  {
+    id: 'signal-log-price-block',
+    date: '2026-12-13',
+    kind: 'new',
+    area: 'Signal Log',
+    title: 'Each signal shows the price it got, against the alert and the master',
+    summary:
+      'Open a signal on the Signal Log and a new "Price" box sits under "Delivery": the price in the alert, Binance\'s price when it reached us, and what the master bought or sold at, with how far each was from the alert. Every account below it says what it filled at, whether it was 1st, 2nd or 3rd to fill, and how it did against the master.',
+    howItWorks: [
+      'Example: "Signal $98.40 → Market on arrival $98.43 · +3.0 bp → Master bought $98.45 · +5.1 bp", then "2 accounts filled, the first 190 ms after the signal reached us, the last after 420 ms".',
+      'A customer\'s row reads like "Binance fill $98.47 · #2 to fill · after 420 ms · +7.1 bp vs signal · 2.0 bp worse than the master".',
+      'The box appears a few minutes after the trade, once Binance\'s fill receipts are in. "Market on arrival" only exists for signals from today on.',
+      'An "Execution quality" link opens the new page on that coin.',
+    ],
+    technical: [
+      'API: AdminTradeLogController index/show add `execution` per row from ExecutionQuality::forSignalLog (best-effort: a failure logs and leaves it null, the log still loads). Website: tradeLogs/ExecutionProof.tsx + AccountFillLine in TradeLogCard.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
+    id: 'bot-engine-settings-card',
+    date: '2026-12-13',
+    kind: 'new',
+    area: 'Bot Engine',
+    title: 'See what the bot is running with, and where it disagrees with the website',
+    summary:
+      'Admin → Bot Engine has a new "Settings" card listing what the bot is actually running with right now, read from the bot itself: which exchanges it trades, the minimum deposit, leverage, how often it reads balances and trades, recap times, and whether each key is set. Above the list it warns where the bot and the website disagree.',
+    howItWorks: [
+      'Examples of a warning: the website lets customers connect an exchange the bot is not trading; the bot\'s minimum deposit is $1,000 while the website shows $500; the bot\'s exchange fee differs from the one the website uses to estimate trade fees; a key is missing.',
+      'Keys and passwords are never shown, only "Set" or "Not set". "Show .env names" reveals which setting each line comes from, for whoever changes it.',
+      'Read only. A setting is changed in the bot\'s settings file and takes effect after a restart; the card says when the bot last started.',
+      'If the bot does not answer, the card says so instead of showing old values.',
+    ],
+    technical: [
+      'Engine: GET /admin/settings (X-Admin-Secret) → settings_view.settings(): groups of {key, label, value, unit, env}; credentials as booleans only (test asserts no secret value appears). API: GET /admin/engine/settings → App\\Services\\Admin\\EngineSettings::read() (3 s timeout; reachable false when silent) + checks(): min deposit, taker fee rates, venue open/staff-only vs traded, admin secret fallback, test/sub-master feed readiness, admin chat, report timezone, retries, pollers, engine secret. An older engine missing a key raises no check. Website: engine/EngineSettingsCard.tsx, lib/engineSettings.ts.',
+    ],
+    links: [{ label: 'Bot Engine', href: '/admin/engine' }],
+  },
+  {
     id: 'signal-log-late-confirm-shown',
     date: '2026-12-13',
     kind: 'fixed',

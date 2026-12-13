@@ -19,6 +19,7 @@ import type {
 } from '../types/tradeLogs'
 import type { FeedCompareData, FeedCompareRow, FeedSide } from '../types/feedCompare'
 import { feedOf } from '../lib/feeds'
+import type { TradeLogExecution } from '../types/execution'
 
 /* ---- wire shapes (snake_case straight from AdminTradeLogController) ---- */
 
@@ -150,6 +151,69 @@ interface ApiLog {
     last_order_ms?: number | null
     queued_ms?: number | null
   } | null
+  execution?: ApiExecution | null
+}
+
+interface ApiExecution {
+  signal_price: number | null
+  arrival: { bid: number; ask: number; mid: number; spread_bps: number; quote_ms: number | null } | null
+  move_before_bps: number | null
+  master: {
+    account: string
+    price: number
+    slip_signal_bps: number | null
+    slip_arrival_bps: number | null
+    first_fill_ms: number | null
+  } | null
+  fills: number
+  first_fill_ms: number | null
+  last_fill_ms: number | null
+  slip_signal_bps: number | null
+  customers_gap_bps: number | null
+  accounts?: Record<string, {
+    price: number
+    first_fill_ms: number | null
+    slip_signal_bps: number | null
+    slip_arrival_bps: number | null
+    gap_master_bps: number | null
+    place: number | null
+  }>
+}
+
+/** The row's execution, camelCased; null when the API sent none. */
+function mapExecution(e: ApiExecution | null | undefined): TradeLogExecution | null {
+  if (!e) return null
+  return {
+    signalPrice: e.signal_price,
+    arrival: e.arrival
+      ? { bid: e.arrival.bid, ask: e.arrival.ask, mid: e.arrival.mid, spreadBps: e.arrival.spread_bps, quoteMs: e.arrival.quote_ms }
+      : null,
+    moveBeforeBps: e.move_before_bps,
+    master: e.master
+      ? {
+          account: e.master.account,
+          price: e.master.price,
+          slipSignalBps: e.master.slip_signal_bps,
+          slipArrivalBps: e.master.slip_arrival_bps,
+          firstFillMs: e.master.first_fill_ms,
+        }
+      : null,
+    fills: e.fills,
+    firstFillMs: e.first_fill_ms,
+    lastFillMs: e.last_fill_ms,
+    slipSignalBps: e.slip_signal_bps,
+    customersGapBps: e.customers_gap_bps,
+    accounts: Object.fromEntries(
+      Object.entries(e.accounts ?? {}).map(([uni, a]) => [uni, {
+        price: a.price,
+        firstFillMs: a.first_fill_ms,
+        slipSignalBps: a.slip_signal_bps,
+        slipArrivalBps: a.slip_arrival_bps,
+        gapMasterBps: a.gap_master_bps,
+        place: a.place,
+      }]),
+    ),
+  }
 }
 
 interface ApiIssue {
@@ -327,6 +391,8 @@ function mapLog(l: ApiLog): TradeLogRow {
           queuedMs: l.delivery.queued_ms ?? null,
         }
       : null,
+    // The signal against the market and the master's fill (2026-12-13).
+    execution: mapExecution(l.execution),
   }
 }
 

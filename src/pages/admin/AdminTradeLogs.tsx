@@ -1,5 +1,5 @@
-import { Navigate, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, GitCompareArrows, Radio, RefreshCw } from 'lucide-react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { AlertTriangle, GitCompareArrows, Radio, RefreshCw, Timer } from 'lucide-react'
 import AdminLayout from '../../components/admin/AdminLayout'
 import DataState from '../../components/dashboard/DataState'
 import Tabs, { type TabItem } from '../../components/ui/Tabs'
@@ -117,15 +117,25 @@ export default function AdminTradeLogs() {
 
       <div className="mb-stack flex flex-wrap items-center justify-between gap-3">
         <Tabs tabs={tabs} active={view} onChange={select} label="Signal Log views" />
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={refreshing}
-          className="inline-flex items-center gap-[6px] rounded-[9px] py-[7px] px-3 text-[12px] font-semibold cursor-pointer border border-border bg-surface2 text-muted transition-[border-color,color] duration-150 disabled:opacity-50 enabled:hover:text-text enabled:hover:border-accent"
-        >
-          <RefreshCw size={13} className={refreshing ? 'animate-spin' : undefined} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Fill speed and price per coin, over days (2026-12-13). */}
+          <Link
+            to="/admin/execution"
+            className="inline-flex items-center gap-[6px] rounded-[9px] py-[7px] px-3 text-[12px] font-semibold border border-border bg-surface2 text-muted transition-[border-color,color] duration-150 hover:text-text hover:border-accent"
+          >
+            <Timer size={13} />
+            Execution quality
+          </Link>
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-[6px] rounded-[9px] py-[7px] px-3 text-[12px] font-semibold cursor-pointer border border-border bg-surface2 text-muted transition-[border-color,color] duration-150 disabled:opacity-50 enabled:hover:text-text enabled:hover:border-accent"
+          >
+            <RefreshCw size={13} className={refreshing ? 'animate-spin' : undefined} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {/* keyed re-mount replays the reveal on every view switch */}

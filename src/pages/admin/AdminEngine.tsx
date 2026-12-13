@@ -5,6 +5,7 @@ import DataState from '../../components/dashboard/DataState'
 import EngineStatusCard from '../../components/admin/engine/EngineStatusCard'
 import EngineHealthCard from '../../components/admin/engine/EngineHealthCard'
 import EngineLogCard from '../../components/admin/engine/EngineLogCard'
+import EngineSettingsCard from '../../components/admin/engine/EngineSettingsCard'
 import KeyIssuesCard from '../../components/admin/engine/KeyIssuesCard'
 import RecapPreviewCard from '../../components/admin/engine/RecapPreviewCard'
 import { useApiData } from '../../hooks/useApiData'
@@ -79,6 +80,8 @@ export default function AdminEngine() {
             engine can render one too. */}
         <RecapPreviewCard engineReachable={data.health !== null} />
         <EngineHealthCard health={data.health} available={data.available} />
+        {/* What the bot runs with, and where it disagrees with the website (2026-12-13). */}
+        <EngineSettingsCard />
         {/* Accounts the exchange is refusing — the silent failure the engine
             can see but the customer cannot. */}
         {keyIssues && (
