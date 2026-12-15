@@ -29,6 +29,9 @@ import PnlBreakdown from '../ui/PnlBreakdown'
 import CalendarUnitSwitch from '../ui/CalendarUnitSwitch'
 import type { DayPnl, DayTrade } from '../../types/dashboard'
 
+/** Stable default, so the fetch is not re-run on every render. */
+const NO_COINS: string[] = []
+
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 
 /** Base calendar cell (also used by blank cells). Mirrors the old .dcal__cell.
@@ -49,6 +52,9 @@ const toneText = (n: number, strong = false) =>
 interface DailyPnlCalendarProps {
   /** The top-bar scope — the days come from that venue's tables (or all). */
   exchange?: ExchangeFilter
+  /** The dashboard's coin filter: only these coins' trades, each day's %
+   *  still on the balance the whole account started it with. [] = all. */
+  coins?: string[]
 }
 
 interface Cell {
@@ -112,10 +118,13 @@ function toEditableRow(t: DayTrade): PositionRow {
  *  $ / % switch picks which of the two leads, and the tint follows it. */
 export default function DailyPnlCalendar({
   exchange = 'all',
+  coins = NO_COINS,
 }: DailyPnlCalendarProps) {
+  const coinsKey = coins.join(',')
   const { data: days, reload } = useApiData(
-    () => getDashboardDailyPnl(exchange),
-    [exchange],
+    () => getDashboardDailyPnl(exchange, coins),
+    // coinsKey stands for the list: a new array with the same coins is no change.
+    [exchange, coinsKey],
   )
   // Same predicate as the sidebar's admin button and as EnsureAdmin::ROLES on
   // the server — the icons are cosmetic, the /admin/* endpoints do the gating.

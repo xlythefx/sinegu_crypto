@@ -7,6 +7,7 @@ import {
   fmtNum,
   fmtSignedPct,
   fmtSigned,
+  fmtSignedMoney,
   fmtShortDate,
 } from '../../lib/format'
 import type { EquityPoint, FeeSummary, PeriodReturns } from '../../types/dashboard'
@@ -147,6 +148,10 @@ interface EquityHeroCardProps {
   emptyExchangeLabel?: string
   /** Real money (gold), demo only (silver) or both pooled. Defaults to live. */
   mode?: EquityMode
+  /** The dashboard's coin filter is on ("LTC and RENDER"): the card leads
+   *  with those coins' P&L and its curve is their P&L to date from $0 (the
+   *  API sends it so); the account's equity drops to a line under it. */
+  coinsLabel?: string
 }
 
 /** Equity hero: ACCOUNT EQUITY label + LIVE pill, big mono balance, the
@@ -173,7 +178,11 @@ export default function EquityHeroCard({
   connected = true,
   emptyExchangeLabel,
   mode = 'live',
+  coinsLabel,
 }: EquityHeroCardProps) {
+  const coinView = Boolean(coinsLabel)
+  /** A curve level as printed: a balance, or the coins' signed P&L. */
+  const level = (n: number) => (coinView ? fmtSignedMoney(n) : `$${fmtNum(n)}`)
   const tone = connected ? TONE[mode] : null
   // Per-instance: two cards on one page (a preview, a future comparison)
   // sharing an id would both paint the FIRST card's metal.
@@ -296,7 +305,7 @@ export default function EquityHeroCard({
         <div>
           <div className="flex items-center gap-[9px] gap-y-1.5 mb-[7px] flex-wrap">
             <span className="font-mono text-[11.5px] font-semibold tracking-[1.2px] text-faint">
-              ACCOUNT EQUITY
+              {coinView ? `${coinsLabel?.toUpperCase()} · P&L` : 'ACCOUNT EQUITY'}
             </span>
             {connected && mode === 'demo' ? (
               <span className={SILVER_PILL}>
@@ -325,9 +334,25 @@ export default function EquityHeroCard({
               </span>
             )}
           </div>
-          <div className="font-mono text-[44px] font-extrabold tracking-[-1.2px] leading-none max-[900px]:text-[34px]">
-            ${fmtNum(equity)}
-          </div>
+          {coinView ? (
+            <>
+              <div
+                className={`font-mono text-[44px] font-extrabold tracking-[-1.2px] leading-none max-[900px]:text-[34px] ${
+                  realizedShown < 0 ? 'text-red' : 'text-green'
+                }`}
+              >
+                {fmtSignedMoney(realizedShown)}
+              </div>
+              <p className="mt-2 text-[12px] text-muted">
+                Closed trades on {coinsLabel}, {basis.toLowerCase()} · account equity{' '}
+                <span className="font-mono font-bold text-text">${fmtNum(equity)}</span> (whole account)
+              </p>
+            </>
+          ) : (
+            <div className="font-mono text-[44px] font-extrabold tracking-[-1.2px] leading-none max-[900px]:text-[34px]">
+              ${fmtNum(equity)}
+            </div>
+          )}
           {connected && mode === 'demo' && (
             <p className="mt-2 text-[12px] text-muted">
               Test funds on the exchange&apos;s demo network — not real money.
@@ -478,7 +503,7 @@ export default function EquityHeroCard({
                   {fmtMediumDate(hovered.date)} · {basis}
                 </div>
                 <div className="font-mono text-[15px] font-extrabold whitespace-nowrap">
-                  ${fmtNum(hovered.equity)}
+                  {level(hovered.equity)}
                 </div>
                 <div
                   className={`font-mono text-[11px] font-bold whitespace-nowrap ${
@@ -492,7 +517,7 @@ export default function EquityHeroCard({
                     mean no fee on record up to that day. */}
                 <div className="mt-1.5 border-t border-hair pt-1.5 font-mono text-[10.5px] text-faint whitespace-nowrap">
                   <span>
-                    {otherBasisTitle(basisKey)} ${fmtNum(hovered.equityAlt)}
+                    {otherBasisTitle(basisKey)} {level(hovered.equityAlt)}
                   </span>
                   {hovered.equity !== hovered.equityAlt && (
                     <span> · fees to date −${fmtNum(Math.abs(hovered.equity - hovered.equityAlt))}</span>

@@ -478,6 +478,27 @@ paragraph below describes another method, this section wins.
   master read the same % off every screen. A new screen with a % joins it.
 - Tags `pct-mixed-methods` / `pct-one-method` in both repos mark the switch.
 
+## Trading dashboard coin filter (2026-12-15)
+
+The user: "asset filters at the dashboard that affects everything, like a
+floating cloud filter on the right side". `?coins=LTCUSDT,RENDERUSDT` on
+`/dashboard` (`hooks/useDashboardCoins`, `lib/dashboardCoins`), picked in
+`components/dashboard/CoinFilterCloud` (a tab on the right edge opening a
+glass panel; a bottom-right button + bottom sheet under 900px).
+- **Server-side, like the exchange pills**: `/dashboard/summary` and
+  `/dashboard/daily-pnl` take `coins` (comma list or `coins[]`, keys by
+  `UserStatsService::coinKey`, so LTC_USDT = LTCUSDT). Every trade figure
+  is narrowed; the % goes through `ReturnCalculator::days(..., $keep)`, so
+  each trade is still measured on the balance the WHOLE account held (the
+  coins' day % add up to the account's). Unrealized = the open positions on
+  those coins. The hero curve becomes the coins' P&L from $0
+  (`coinPnlCurve`): a balance is never split per coin.
+- **Whole account, always**: equity / balance, HWM, commissions,
+  net deposits. The hero prints equity as a line under the coins' P&L and
+  the HWM / commissions cards carry a "Whole account" tag.
+- `coin_list` (every coin traded or held, never narrowed by the pick) feeds
+  the panel. `calendarDays` takes the same optional `$keep`.
+
 ## Customers vs master + strategy filters (2026-11-23)
 
 - **Admin → Customers vs Master** (`/admin/vs-master`, full admins only,

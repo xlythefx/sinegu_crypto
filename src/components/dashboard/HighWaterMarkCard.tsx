@@ -3,10 +3,12 @@ import { fmtNum } from '../../lib/format'
 
 interface HighWaterMarkCardProps {
   value: number
+  /** The coin filter is on: say this figure is not narrowed by it. */
+  wholeAccount?: boolean
 }
 
 /** High-Water Mark card — peak equity reached this period (gradient surface). */
-export default function HighWaterMarkCard({ value }: HighWaterMarkCardProps) {
+export default function HighWaterMarkCard({ value, wholeAccount = false }: HighWaterMarkCardProps) {
   return (
     <section
       className="rounded-card p-card border border-accent-line bg-[linear-gradient(160deg,var(--accentSoft),var(--surface))]"
@@ -18,6 +20,14 @@ export default function HighWaterMarkCard({ value }: HighWaterMarkCardProps) {
           <Award size={16} />
         </span>
         <div className="font-display text-[15px] font-extrabold">High-Water Mark</div>
+        {wholeAccount && (
+          <span
+            className="ml-auto rounded-pill border border-hair bg-surface2 px-2 py-[2px] font-mono text-[10px] font-bold text-muted"
+            title="The coin filter narrows trades. This figure belongs to the whole account."
+          >
+            Whole account
+          </span>
+        )}
       </div>
       <div className="font-mono text-[28px] font-extrabold tracking-[-0.6px] text-accent">
         ${fmtNum(value)}

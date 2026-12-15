@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'dashboard-coin-filter',
+    date: '2026-12-15',
+    kind: 'new',
+    area: 'Trading dashboard',
+    title: 'Filter the trading dashboard by coin',
+    summary:
+      'A customer can now look at one coin, or a few, on their Trading Dashboard. A "Coins" tab floats on the right edge of the screen (a "Coins" button at the bottom on a phone). Pick LTC and every trade figure on the page follows: the P&L, the % beside it, win rate, profit factor, drawdown, the curve, the per-coin cards, the P&L breakdown and the calendar. The account balance, the high-water mark and the commissions stay the whole account’s and say "Whole account", because money cannot be split per coin.',
+    howItWorks: [
+      'Example: the top card turns from "Account equity $1,978.40" into "LTC · P&L +$33.00", with the account equity still written underneath. The curve shows LTC’s profit to date, starting at $0.',
+      'The % is still measured the usual way: each LTC trade over the balance the account held that day, so LTC’s % plus the other coins’ % add up to the whole account’s.',
+      'Several coins can be picked at once. "Every coin" (or the ✕ on the chips above the card) goes back to the full view. The pick is kept in the page address, so a reload or a shared link shows the same coins.',
+    ],
+    technical: [
+      'GET /dashboard/summary and /dashboard/daily-pnl take coins= (comma list or coins[]; LTC_USDT = LTCUSDT, UserStatsService::coinKey). Trades are narrowed before every figure; ReturnCalculator::days gets the filter as $keep so the money still walks every trade; unrealized comes from the open positions on those coins; the curve is coinPnlCurve (P&L from $0). The payload adds coins + coin_list (never narrowed by the pick).',
+      'Frontend: components/dashboard/CoinFilterCloud (right-edge tab + glass panel; bottom sheet under 900px), hooks/useDashboardCoins (?coins=), lib/dashboardCoins. Tests: DashboardCoinFilterTest, lib/dashboardCoins.test.ts.',
+    ],
+    links: [{ label: 'Trading dashboard', href: '/dashboard' }],
+  },
+  {
     id: 'execution-our-own-part-first-look',
     date: '2026-12-15',
     kind: 'improved',

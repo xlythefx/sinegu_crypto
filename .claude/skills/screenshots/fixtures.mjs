@@ -1477,6 +1477,10 @@ const VS_MASTER_BODY = (() => {
 // The trader dashboard's Daily P&L Calendar opens on the CURRENT month, so its
 // sample days are this month's (invented, like every figure here). Day 9 has a
 // mid-month withdrawal before it: a smaller balance, so $ and % rank differently.
+// Three invented coins, so the dashboard's coin filter has something to pick.
+const SAMPLE_COINS = ['LTCUSDT', 'RENDERUSDT', 'SANTOSUSDT']
+const dashCoins = (query) =>
+  (query?.get('coins') ?? '').split(',').map((c) => c.replace(/[^A-Za-z0-9]/g, '').toUpperCase()).filter(Boolean)
 const DASHBOARD_DAILY_PNL = (() => {
   const now = new Date()
   const y = now.getFullYear()
@@ -1495,7 +1499,7 @@ const DASHBOARD_DAILY_PNL = (() => {
       pct: r2((net / balance) * 100), pct_gross: r2(((net + fee) / balance) * 100), fees: fee,
       wins: net > 0 ? 1 : 0, losses: net > 0 ? 0 : 1,
       trades: [{
-        id: 950 + d, symbol: 'LTCUSDT', position_side: net > 0 ? 'LONG' : 'SHORT', position_amt: 14,
+        id: 950 + d, symbol: SAMPLE_COINS[d % SAMPLE_COINS.length], position_side: net > 0 ? 'LONG' : 'SHORT', position_amt: 14,
         realized_pnl: net, exchange_fee: fee, fee_source: 'actual', exit_price: 92.4, side: 'SELL',
         strategy: 'ABCD-v1', closed_at: `${day} 14:30:00`,
       }],
@@ -1591,13 +1595,31 @@ const MONTHLY_EARNINGS = (() => {
 })()
 
 // The trader dashboard's summary, built from the same sample days.
-const DASHBOARD_SUMMARY = (() => {
-  const days = Object.entries(DASHBOARD_DAILY_PNL).sort(([a], [b]) => a.localeCompare(b))
+/** The calendar under the coin filter: only the picked coins' days. */
+function dashboardDailyPnl(query) {
+  const coins = dashCoins(query)
+  if (coins.length === 0) return DASHBOARD_DAILY_PNL
+  return Object.fromEntries(Object.entries(DASHBOARD_DAILY_PNL).filter(([, d]) => coins.includes(d.trades[0].symbol)))
+}
+
+function dashboardSummary(query) {
+  const coins = dashCoins(query)
+  const every = Object.entries(DASHBOARD_DAILY_PNL).sort(([a], [b]) => a.localeCompare(b))
+  const days = every.filter(([, d]) => coins.length === 0 || coins.includes(d.trades[0].symbol))
+  const coinList = SAMPLE_COINS.map((key) => {
+    const mine = every.filter(([, d]) => d.trades[0].symbol === key)
+    return {
+      key, symbol: key, trades: mine.length, open: key === 'LTCUSDT',
+      pnl: r2(mine.reduce((t, [, d]) => t + d.total, 0)), pnl_gross: r2(mine.reduce((t, [, d]) => t + d.total_gross, 0)),
+    }
+  }).sort((a, b) => b.trades - a.trades)
+  const filtered = coins.length > 0
   const net = r2(days.reduce((s, [, d]) => s + d.total, 0))
   const gross = r2(days.reduce((s, [, d]) => s + d.total_gross, 0))
   const fees = r2(gross - net)
+  const lastEvery = every.at(-1)?.[1]
   const last = days.at(-1)?.[1]
-  const balance = last ? r2(last.start_balance + last.total) : 3200
+  const balance = lastEvery ? r2(lastEvery.start_balance + lastEvery.total) : 3200
   let cum = 0
   let cumNet = 0
   const curve = days.map(([date, d]) => {
@@ -1606,39 +1628,62 @@ const DASHBOARD_SUMMARY = (() => {
   })
   const wins = days.filter(([, d]) => d.total_gross > 0).length
   const winsNet = days.filter(([, d]) => d.total > 0).length
-  const winRate = r2((wins / days.length) * 100)
-  const winRateNet = r2((winsNet / days.length) * 100)
-  const series = (id) => ({ id, total: gross, total_net: net, fees, trades: days.length, win_rate: winRate, win_rate_net: winRateNet, profit_factor: 2.1, profit_factor_net: 1.8, curve })
+  const winRate = days.length ? r2((wins / days.length) * 100) : 0
+  const winRateNet = days.length ? r2((winsNet / days.length) * 100) : 0
+  const series = (id, rows = days) => {
+    let c = 0
+    let cn = 0
+    const pts = rows.map(([date, d]) => {
+      c = r2(c + d.total_gross); cn = r2(cn + d.total)
+      return { date, cum: c, cum_net: cn }
+    })
+    return {
+      id, total: c, total_net: cn, fees: r2(c - cn), trades: rows.length,
+      win_rate: winRate, win_rate_net: winRateNet, profit_factor: 2.1, profit_factor_net: 1.8, curve: pts,
+    }
+  }
+  const byAsset = SAMPLE_COINS.map((k) => series(k, days.filter(([, d]) => d.trades[0].symbol === k)))
+    .filter((a) => a.trades > 0).sort((a, b) => b.total - a.total)
+  let coinCum = 0
+  let coinCumGross = 0
+  const coinCurve = days.map(([date, d]) => {
+    coinCum = r2(coinCum + d.total); coinCumGross = r2(coinCumGross + d.total_gross)
+    return { date, equity: coinCum, equity_gross: coinCumGross }
+  })
   const pnl = { daily: last?.total_gross ?? 0, weekly: r2(gross / 3), monthly: gross }
   const pnlNet = { daily: last?.total ?? 0, weekly: r2(net / 3), monthly: net }
+  const unrealized = coins.length === 0 || coins.includes('LTCUSDT') ? 12.4 : 0
   return {
     exchange: 'all', exchanges: ['binance'], accounts: 1, demo_accounts: 0,
-    equity: balance, balance, realized_pnl: net, realized_pnl_gross: gross, unrealized_pnl: 0,
-    total_pnl: net, total_pnl_gross: gross,
+    equity: r2(balance + 12.4), balance, realized_pnl: net, realized_pnl_gross: gross, unrealized_pnl: unrealized,
+    total_pnl: r2(net + unrealized), total_pnl_gross: r2(gross + unrealized),
+    coins, coin_list: coinList,
     fees: { total: fees, trades_with_fee: days.length, trades_without_fee: 0, since: '2026-09-11' },
     net_deposits: 1800,
     returns: {
       daily: { pct: 0.42, pct_gross: 0.47 }, weekly: { pct: 1.18, pct_gross: 1.31 },
-      monthly: { pct: r2((net / 1800) * 100), pct_gross: r2((gross / 1800) * 100) },
-      all: { pct: r2((net / 1800) * 100), pct_gross: r2((gross / 1800) * 100) },
+      monthly: { pct: r2((net / 3200) * 100), pct_gross: r2((gross / 3200) * 100) },
+      all: { pct: r2((net / 3200) * 100), pct_gross: r2((gross / 3200) * 100) },
     },
-    equity_curve: days.map(([date, d]) => ({ date, equity: r2(d.start_balance + d.total), equity_gross: r2(d.start_balance + d.total_gross) })),
+    equity_curve: filtered
+      ? [{ date: days[0] ? ISO(new Date(new Date(days[0][0]).getTime() - 86400000)) : ISO(new Date()), equity: 0, equity_gross: 0 }, ...coinCurve]
+      : days.map(([date, d]) => ({ date, equity: r2(d.start_balance + d.total), equity_gross: r2(d.start_balance + d.total_gross) })),
     metrics: {
       net_pnl: net, gross_pnl: gross, fees,
       win_rate: winRate, win_rate_net: winRateNet,
       profit_factor: 2.1, profit_factor_net: 1.8,
-      expectancy: r2(gross / days.length), expectancy_net: r2(net / days.length),
+      expectancy: days.length ? r2(gross / days.length) : 0, expectancy_net: days.length ? r2(net / days.length) : 0,
       avg_rr: 1.6, avg_rr_net: 1.4, max_drawdown: -3.4, max_drawdown_net: -3.9,
       sharpe: 1.8, sharpe_net: 1.5, trades: days.length,
     },
     daily_pnl: Object.fromEntries(days.map(([k, d]) => [k, d.total])),
     daily_pnl_gross: Object.fromEntries(days.map(([k, d]) => [k, d.total_gross])),
-    by_asset: [series('LTCUSDT')], by_strategy: [series('ABCD-v1')],
+    by_asset: byAsset, by_strategy: [series('ABCD-v1')],
     hwm: balance, commissions: { total: 0, month: ISO(new Date()).slice(0, 7), rows: [] },
     pnl_breakdown: pnl, pnl_breakdown_net: pnlNet,
     pnl_breakdown_fees: { daily: r2(pnl.daily - pnlNet.daily), weekly: r2(pnl.weekly - pnlNet.weekly), monthly: fees },
   }
-})()
+}
 
 // ---------------------------------------------------------------- Admin → Activity / Notifications
 function activityPage() {
@@ -1871,11 +1916,11 @@ const GET = {
   '/public/market-ticker': SAMPLE_MARKET_TICKER,
   '/admin/activity': () => activityPage(),
   '/admin/notifications': NOTIFICATIONS_BODY,
-  '/dashboard/daily-pnl': { success: true, days: DASHBOARD_DAILY_PNL },
+  '/dashboard/daily-pnl': (_u, _p, query) => ({ success: true, days: dashboardDailyPnl(query) }),
   // The trader's own Performance Analytics: the same invented profile.
   '/analytics': { success: true, analytics: PROFILE.analytics },
   '/dashboard/asset-performance': ASSET_PERFORMANCE,
-  '/dashboard/summary': { success: true, summary: DASHBOARD_SUMMARY },
+  '/dashboard/summary': (_u, _p, query) => ({ success: true, summary: dashboardSummary(query) }),
   '/admin/users/': (_user, path) => userProfile(path),
   '/admin/invoices/': (_user, path) => invoiceView(path),
   '/admin/affiliate/users/': { success: true, referrals: [] },

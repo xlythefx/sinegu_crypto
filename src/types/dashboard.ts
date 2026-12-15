@@ -128,6 +128,27 @@ export interface DashboardSummary {
   /** The % shown beside those dollars: the days' % added per window.
    *  Optional: an API from before 2026-12-01 does not send it. */
   returns?: PeriodReturns
+  /** The coins every trade figure is narrowed to ([] = every coin) — the
+   *  dashboard's coin filter. Optional: older APIs send neither field. */
+  coins?: string[]
+  /** Every coin the account traded or holds, never narrowed by the pick. */
+  coin_list?: CoinListEntry[]
+}
+
+/** One coin in the dashboard's coin filter. */
+export interface CoinListEntry {
+  /** LTCUSDT — the key the filter sends (LTC_USDT reads the same). */
+  key: string
+  /** As stored on the first trade seen (LTCUSDT or LTC_USDT). */
+  symbol: string
+  /** Closed trades. */
+  trades: number
+  /** Their P&L after fees… */
+  pnl: number
+  /** …and before. */
+  pnl_gross: number
+  /** A position on it is open now. */
+  open: boolean
 }
 
 /** One point of a per-asset cumulative-P&L curve. */

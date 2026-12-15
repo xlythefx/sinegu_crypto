@@ -1,5 +1,6 @@
 import { apiFetch } from './api'
 import { exchangeQuery, type ExchangeFilter } from '../context/ExchangeFilterContext'
+import { coinsParam } from '../lib/dashboardCoins'
 import type {
   AssetPerformanceData,
   DailyPnlMap,
@@ -13,11 +14,20 @@ import type {
 // tables. All three venues have tables since 2026-09-24; the API still answers
 // 400 for a name it does not know, which the pills never offer.
 
+/** `?exchange=…&coins=…` — the top-bar venue plus the dashboard's coin filter. */
+function dashboardQuery(exchange: ExchangeFilter, coins?: string[]): string {
+  const venue = exchangeQuery(exchange)
+  const coin = coinsParam(coins)
+  if (!coin) return venue
+  return venue ? `${venue}&${coin}` : `?${coin}`
+}
+
 export async function getDashboardSummary(
   exchange: ExchangeFilter = 'all',
+  coins?: string[],
 ): Promise<DashboardSummary> {
   const res = await apiFetch<{ success: boolean; summary: DashboardSummary }>(
-    `/dashboard/summary${exchangeQuery(exchange)}`,
+    `/dashboard/summary${dashboardQuery(exchange, coins)}`,
     { auth: true },
   )
   // PHP serializes an empty keyed collection as [] — normalize to an object
@@ -27,9 +37,10 @@ export async function getDashboardSummary(
 
 export async function getDashboardDailyPnl(
   exchange: ExchangeFilter = 'all',
+  coins?: string[],
 ): Promise<DailyPnlMap> {
   const res = await apiFetch<{ success: boolean; days: DailyPnlMap }>(
-    `/dashboard/daily-pnl${exchangeQuery(exchange)}`,
+    `/dashboard/daily-pnl${dashboardQuery(exchange, coins)}`,
     { auth: true },
   )
   // PHP serializes an empty map as [] — normalize to an object

@@ -9,27 +9,38 @@ import CommissionsCard from '../components/dashboard/CommissionsCard'
 import DailyPnlCalendar from '../components/dashboard/DailyPnlCalendar'
 import PnlBreakdownCard from '../components/dashboard/PnlBreakdownCard'
 import AssetStrip from '../components/dashboard/AssetStrip'
+import CoinFilterCloud from '../components/dashboard/CoinFilterCloud'
 import KeyBlockedGate from '../components/dashboard/KeyBlockedGate'
 import ContactsGate from '../components/dashboard/ContactsGate'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
 import { useApiData } from '../hooks/useApiData'
 import { useSessionUser } from '../hooks/useSessionUser'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
+import { useDashboardCoins } from '../hooks/useDashboardCoins'
+import { coinName, coinsLabel } from '../lib/dashboardCoins'
 import { EXCHANGE_META } from '../components/exchanges/meta'
 import { getDashboardSummary } from '../services/dashboard'
 import { ApiError } from '../services/api'
+import { X } from 'lucide-react'
 
 /**
  * The trading dashboard. Every figure on it is computed server-side for the
  * exchange scope the top-bar pills select (`useExchangeFilter`): "All" pools
  * every connected venue, a venue narrows the whole page to it — the API reads
  * that venue's own tables, nothing is filtered in the browser.
+ *
+ * The floating coin filter (`?coins=`, 2026-12-15) narrows every TRADE figure
+ * the same way, server-side; the balance, high-water mark and commissions
+ * stay the whole account's and say so.
  */
 export default function Dashboard() {
   const { exchange } = useExchangeFilter()
+  const { coins, toggle, clear } = useDashboardCoins()
+  const coinsKey = coins.join(',')
   const { data, loading, error, reload } = useApiData(
-    () => getDashboardSummary(exchange),
-    [exchange],
+    () => getDashboardSummary(exchange, coins),
+    // coinsKey stands for the list: a new array with the same coins is no change.
+    [exchange, coinsKey],
   )
   const sessionUser = useSessionUser()
 
@@ -65,12 +76,52 @@ export default function Dashboard() {
       {data ? (
         <>
         {/* After fees by default; every figure below follows it. Outside the
-            re-keyed block, so flipping it never replays the reveal. */}
-        {connected && <FeeBasisSwitch className="mb-3" />}
+            re-keyed block, so flipping it never replays the reveal. The coin
+            chips beside it say the page is narrowed, with a way back. */}
+        {connected && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            {coins.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11.5px] font-bold text-muted">Showing</span>
+                {coins.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => toggle(k)}
+                    aria-label={`Remove ${coinName(k)}`}
+                    className="inline-flex min-h-[28px] items-center gap-1 rounded-pill border border-accent-line bg-accent-soft py-[3px] pr-1.5 pl-2.5 font-mono text-[11.5px] font-bold text-accent transition-colors hover:brightness-110"
+                  >
+                    {coinName(k)}
+                    <X size={12} />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="min-h-[28px] px-1.5 text-[11.5px] font-bold text-muted underline-offset-2 hover:text-text hover:underline"
+                >
+                  Every coin
+                </button>
+              </div>
+            ) : (
+              <span />
+            )}
+            <FeeBasisSwitch />
+          </div>
+        )}
+        {connected && (
+          <CoinFilterCloud
+            list={data.coin_list ?? []}
+            coins={coins}
+            onToggle={toggle}
+            onClear={clear}
+            busy={loading}
+          />
+        )}
         {/* Re-keyed on the scope so a filter change replays the reveal rather
             than hard-cutting the numbers (AOS re-inits the remounted cards). */}
         <div
-          key={exchange}
+          key={`${exchange}-${coinsKey}`}
           className={`animate-[fadeup_0.35s_ease-out] transition-opacity ${
             loading ? 'opacity-50 pointer-events-none' : ''
           }`}
@@ -88,6 +139,7 @@ export default function Dashboard() {
             connected={connected}
             emptyExchangeLabel={venueLabel}
             mode={equityMode}
+            coinsLabel={coins.length > 0 ? coinsLabel(coins) : undefined}
           />
           <MetricsRail metrics={data.metrics} fees={data.fees} />
 
@@ -97,16 +149,17 @@ export default function Dashboard() {
               strategies={data.by_strategy}
             />
             <div className="w-[344px] max-w-[344px] grow basis-[300px] flex flex-col gap-stack max-[900px]:max-w-none max-[900px]:w-full">
-              <HighWaterMarkCard value={data.hwm} />
+              <HighWaterMarkCard value={data.hwm} wholeAccount={coins.length > 0} />
               <CommissionsCard
                 total={data.commissions.total}
                 rows={data.commissions.rows}
+                wholeAccount={coins.length > 0}
               />
             </div>
           </div>
 
           <div className="flex gap-stack mb-stack flex-wrap">
-            <DailyPnlCalendar exchange={exchange} />
+            <DailyPnlCalendar exchange={exchange} coins={coins} />
             <div className="w-[344px] max-w-[344px] grow basis-[300px] flex flex-col gap-stack max-[900px]:max-w-none max-[900px]:w-full">
               <PnlBreakdownCard
                 breakdown={data.pnl_breakdown}
