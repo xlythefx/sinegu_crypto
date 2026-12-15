@@ -1117,10 +1117,10 @@ const EXECUTION_BODY = () => {
               trade_log_id: id, at: at.toISOString(), day: iso(day), hour, weekday: ((day.getUTCDay() + 6) % 7) + 1,
               exchange: 'binance', coin, action, account, uni_id: uni, role, place: place + 1, line: who.length,
               notional_usd: notional, price: Number((price * (1 + (slip ?? 0) / 1e4)).toFixed(4)), first_fill_ms: ms,
-              slip_signal_bps: sig, slip_arrival_bps: sub ? Number(own.toFixed(2)) : arrival,
+              slip_signal_bps: sig, slip_arrival_bps: arrival,
               gap_master_bps: role === 'customer' ? Number((own * 0.6 + place * 0.4).toFixed(2)) : null,
               cost_signal_usd: sig === null ? null : Number(((sig / 1e4) * notional).toFixed(2)),
-              cost_arrival_usd: (sub || arrival !== null) ? Number(((own / 1e4) * notional).toFixed(2)) : null,
+              cost_arrival_usd: arrival !== null ? Number(((own / 1e4) * notional).toFixed(2)) : null,
             })
           })
         }

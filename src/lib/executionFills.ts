@@ -45,6 +45,32 @@ const ascending = (values: number[]) => [...values].sort((a, b) => a - b)
 /** Fills slower than this are left out of the trend (rare, and they would steer it alone). */
 export const FIT_MAX_MS = 5_000
 
+/** Fills that have a price to compare with on this basis. */
+export function measurable(fills: ExecutionFill[], basis: SlipBasis): ExecutionFill[] {
+  return fills.filter((f) => fillSlip(f, basis) !== null)
+}
+
+/**
+ * The day dollar totals per day and per month count from (2026-12-15). The
+ * market on arrival is recorded from 13 Dec 2026, and the sub-master's alerts
+ * carry no price, so a window can open with days whose fills have nothing to
+ * compare with. Those days are missing data, not cheap days: counting them as
+ * $0 made the forecast and "about per month" several times too small. So the
+ * count starts at the first measurable fill, but only when fills before it
+ * could not be measured; a coin that simply did not trade yet keeps the whole
+ * window (its quiet days are real $0 days).
+ */
+export function measuredFrom(fills: ExecutionFill[], basis: SlipBasis, from: string): string {
+  let first: string | null = null
+  for (const f of fills) {
+    if (f.day >= from && fillSlip(f, basis) !== null && (first === null || f.day < first)) first = f.day
+  }
+  if (first === null) return from
+  const start = first
+  const gap = fills.some((f) => f.day >= from && f.day < start && fillSlip(f, basis) === null)
+  return gap ? start : from
+}
+
 /** Fewer fills than this and the trend is never called clear. */
 export const FIT_MIN_FILLS = 30
 

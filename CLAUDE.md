@@ -1695,7 +1695,7 @@ The user: "order speed over time + slippage estimation for coins", read only.
   - `summary.first_order_ms` / `last_order_ms`.
 
   `getExecution` in `services/admin.ts` copies fields BY NAME, so a new key
-  must be added there too. Cache key `execution-quality:v4`; bump it when the
+  must be added there too. Cache key `execution-quality:v5`; bump it when the
   shape changes, or a cached old payload is served for 5 minutes.
 - **Tabs that work from every fill (2026-12-15, the user: "3d diagram or
   monte carlo… multi tab, pagination"):** the payload carries `fills` (every
@@ -1708,7 +1708,15 @@ The user: "order speed over time + slippage estimation for coins", read only.
   faster" dollars ALWAYS follow the slider (the user, same day: showing $0
   read as a broken slider), with a "likely" range = slope ± 2 SE; they are
   green only when the link is clear, grey otherwise, and the card says the
-  range runs through $0 (a correlation, which the card also says). The forecast is a SEEDED day-level bootstrap of the days in view,
+  range runs through $0 (a correlation, which the card also says).
+  **Days with no price to compare with are missing data, not $0 days**
+  (same day): per-day and per-month totals (Forecast, "about per month")
+  count from `measuredFrom()` — the first measurable fill, when fills before
+  it could not be measured (arrival quotes start 13 Dec; sub-master alerts
+  have no price) — and `MeasuredNote` says "N of M fills can be measured".
+  The coin picker is `ExecutionQuality::coinList`: never narrowed by the
+  coin, type or side filters, or picking one coin hides the rest.
+  The forecast is a SEEDED day-level bootstrap of the days in view,
   quiet days as $0, so a reload draws the same picture. The signal basis
   falls back per fill to the market on arrival (QuantLab alerts carry no
   price). A 3D surface was offered and replaced by the heatmap (readable on

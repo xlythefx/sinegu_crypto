@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Grid3x3 } from 'lucide-react'
 import { InsightCard, EmptyNote } from '../../insights/parts'
 import { Segmented, type SegmentedOption } from '../../../ui/filters'
-import { BasisSwitch, NoFillList, TabBar, TabControl } from './parts'
+import { BasisSwitch, MeasuredNote, NoFillList, TabBar, TabControl } from './parts'
 import { BASIS_WORDS } from './constants'
 import { TONE_TEXT, fmtNotional, fmtPctOfBps, fmtUsdShort, slipTone, slipWords } from '../../../../lib/execution'
 import { heatmap, type HeatCell, type HeatRow, type HeatRows, type SlipBasis } from '../../../../lib/executionFills'
@@ -130,76 +130,79 @@ export default function HeatmapTab({ fills, basis, onBasis, onPickCoin }: Props)
       {fills.length === 0 ? (
         <NoFillList />
       ) : (
-        <InsightCard
-          icon={Grid3x3}
-          title={rowsBy === 'coin' ? 'Coins by hour of day' : 'Days of the week by hour'}
-          subtitle={`UTC hour the alert reached us · ${unit} · against ${BASIS_WORDS[basis]}`}
-        >
-          {(worst || hourWorst) && (
-            <ul className="mb-3 flex flex-col gap-1 text-[12.5px] leading-relaxed text-muted">
-              {worst && worst.cell.costUsd > 0.005 && (
-                <li>
-                  <b className="text-text">Costliest slot:</b> {worst.row.label} at {hh(worst.hour)}:00 UTC,{' '}
-                  {fmtUsdShort(worst.cell.costUsd)} on {worst.cell.fills} fills (
-                  <span className={TONE_TEXT[slipTone(worst.cell.bps)]}>{slipWords(worst.cell.bps)}</span>).
-                </li>
-              )}
-              {hourWorst && hourWorst.cell.bps !== null && hourWorst.cell.bps > 0.5 && (
-                <li>
-                  <b className="text-text">Worst hour overall:</b> {hh(hourWorst.hour)}:00 UTC,{' '}
-                  {fmtPctOfBps(hourWorst.cell.bps)} worse on {hourWorst.cell.fills} fills.
-                </li>
-              )}
-            </ul>
-          )}
-
-          <div className="relative -mx-1 overflow-x-auto px-1 pb-1">
-            <div
-              className="grid min-w-[760px] gap-[3px]"
-              style={{ gridTemplateColumns: 'minmax(96px, 128px) repeat(24, minmax(24px, 1fr)) 64px' }}
-              onPointerLeave={() => setHover(null)}
-            >
-              <div className="sticky left-0 z-[1] bg-surface" />
-              {HOURS.map((h) => (
-                <div key={h} className="pb-1 text-center font-mono text-[9.5px] text-muted" data-axis="">
-                  {hh(h)}
-                </div>
-              ))}
-              <div className="pb-1 text-center font-mono text-[9.5px] text-muted" data-axis="">
-                All day
-              </div>
-
-              <div className="sticky left-0 z-[1] flex items-center truncate bg-surface pr-2 text-[12px] font-bold">All</div>
-              {map.hours.map((c, h) => cellBtn('All', h, c))}
-              {cellBtn('All', null, map.total)}
-
-              {map.rows.map((row) => (
-                <RowCells key={row.key} row={row} rowsBy={rowsBy} onPickCoin={onPickCoin} cell={cellBtn} />
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3 flex min-h-[44px] flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
-            {hover ? (
-              <div>
-                <b className="text-text">
-                  {hover.row}
-                  {hover.hour === null ? ', all day' : `, ${hh(hover.hour)}:00–${hh(hover.hour)}:59 UTC`}
-                </b>
-                {' · '}
-                {hover.cell.fills} {hover.cell.fills === 1 ? 'fill' : 'fills'} · {fmtNotional(hover.cell.notional)} traded ·{' '}
-                <span className={TONE_TEXT[slipTone(hover.cell.bps)]}>{slipWords(hover.cell.bps)}</span> ·{' '}
-                {hover.cell.costUsd < 0 ? 'saved' : 'cost'} {fmtUsdShort(hover.cell.costUsd)}
-              </div>
-            ) : (
-              <div>
-                Point at a square for its figures.{rowsBy === 'coin' && ' Click a coin’s name to narrow the whole page to it.'}
-              </div>
+        <>
+          <MeasuredNote fills={fills} basis={basis} />
+          <InsightCard
+            icon={Grid3x3}
+            title={rowsBy === 'coin' ? 'Coins by hour of day' : 'Days of the week by hour'}
+            subtitle={`UTC hour the alert reached us · ${unit} · against ${BASIS_WORDS[basis]}`}
+          >
+            {(worst || hourWorst) && (
+              <ul className="mb-3 flex flex-col gap-1 text-[12.5px] leading-relaxed text-muted">
+                {worst && worst.cell.costUsd > 0.005 && (
+                  <li>
+                    <b className="text-text">Costliest slot:</b> {worst.row.label} at {hh(worst.hour)}:00 UTC,{' '}
+                    {fmtUsdShort(worst.cell.costUsd)} on {worst.cell.fills} fills (
+                    <span className={TONE_TEXT[slipTone(worst.cell.bps)]}>{slipWords(worst.cell.bps)}</span>).
+                  </li>
+                )}
+                {hourWorst && hourWorst.cell.bps !== null && hourWorst.cell.bps > 0.5 && (
+                  <li>
+                    <b className="text-text">Worst hour overall:</b> {hh(hourWorst.hour)}:00 UTC,{' '}
+                    {fmtPctOfBps(hourWorst.cell.bps)} worse on {hourWorst.cell.fills} fills.
+                  </li>
+                )}
+              </ul>
             )}
-            <Legend measure={measure} />
-          </div>
-          {map.rows.length === 0 && <EmptyNote>No fills in this view.</EmptyNote>}
-        </InsightCard>
+
+            <div className="relative -mx-1 overflow-x-auto px-1 pb-1">
+              <div
+                className="grid min-w-[760px] gap-[3px]"
+                style={{ gridTemplateColumns: 'minmax(96px, 128px) repeat(24, minmax(24px, 1fr)) 64px' }}
+                onPointerLeave={() => setHover(null)}
+              >
+                <div className="sticky left-0 z-[1] bg-surface" />
+                {HOURS.map((h) => (
+                  <div key={h} className="pb-1 text-center font-mono text-[9.5px] text-muted" data-axis="">
+                    {hh(h)}
+                  </div>
+                ))}
+                <div className="pb-1 text-center font-mono text-[9.5px] text-muted" data-axis="">
+                  All day
+                </div>
+
+                <div className="sticky left-0 z-[1] flex items-center truncate bg-surface pr-2 text-[12px] font-bold">All</div>
+                {map.hours.map((c, h) => cellBtn('All', h, c))}
+                {cellBtn('All', null, map.total)}
+
+                {map.rows.map((row) => (
+                  <RowCells key={row.key} row={row} rowsBy={rowsBy} onPickCoin={onPickCoin} cell={cellBtn} />
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3 flex min-h-[44px] flex-wrap items-center justify-between gap-3 text-[12px] text-muted">
+              {hover ? (
+                <div>
+                  <b className="text-text">
+                    {hover.row}
+                    {hover.hour === null ? ', all day' : `, ${hh(hover.hour)}:00–${hh(hover.hour)}:59 UTC`}
+                  </b>
+                  {' · '}
+                  {hover.cell.fills} {hover.cell.fills === 1 ? 'fill' : 'fills'} · {fmtNotional(hover.cell.notional)} traded ·{' '}
+                  <span className={TONE_TEXT[slipTone(hover.cell.bps)]}>{slipWords(hover.cell.bps)}</span> ·{' '}
+                  {hover.cell.costUsd < 0 ? 'saved' : 'cost'} {fmtUsdShort(hover.cell.costUsd)}
+                </div>
+              ) : (
+                <div>
+                  Point at a square for its figures.{rowsBy === 'coin' && ' Click a coin’s name to narrow the whole page to it.'}
+                </div>
+              )}
+              <Legend measure={measure} />
+            </div>
+            {map.rows.length === 0 && <EmptyNote>No fills in this view.</EmptyNote>}
+          </InsightCard>
+        </>
       )}
     </>
   )

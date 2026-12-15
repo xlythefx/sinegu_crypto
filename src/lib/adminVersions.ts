@@ -14,6 +14,28 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-filters-coin-list-measured-days',
+    date: '2026-12-15',
+    kind: 'fixed',
+    area: 'Execution quality',
+    title: 'Execution quality: the coin list keeps every coin, and "Our own part" says what it can measure',
+    summary:
+      'Two filter problems fixed. Picking a coin left only that coin in the Coin list, so the next coin could not be picked without going back to "Every coin" first; the list now always shows every coin traded in those dates. And "Our own part" can only measure fills from 13 Dec 2026 (when the bot started noting the market price on arrival), but the Forecast and "About per month" spread those few days over the whole 30 days, so they read several times too small. They now count from 13 Dec, and each tab says how many fills it could measure.',
+    howItWorks: [
+      'Coin list: pick LTC, then open the list again: every coin is still there. Choosing "Master" or "Customers" lists only the coins on the main signals; "Sub-master" only its own.',
+      'Example: "Last 30 days", "Our own part". The note reads "100 of 1,277 fills in this view can be measured against the market when the alert arrived … Totals per day and per month count from Dec 13, 2026." Before, the forecast treated the 27 days before 13 Dec as days that cost $0.',
+      'The same note appears on "Against the alert" when the sub-master is in view: its alerts carry no price, so its fills before 13 Dec cannot be measured either.',
+    ],
+    technical: [
+      'API: ExecutionQuality::coinList (dates + exchange, feed from scope; never the coin, type or side filter). Cache key execution-quality:v5. Test: test_the_coin_list_stays_whole_when_a_coin_side_or_type_is_picked.',
+      'Website: lib/executionFills measurable() + measuredFrom() (start at the first measurable fill only when fills before it could not be measured). ForecastTab and SpeedTab count days from it; MeasuredNote (tabs/parts.tsx) on Speed, Heatmap and Forecast. Every filter click was checked to send the right query and keep ?view / ?vs.',
+    ],
+    links: [
+      { label: 'Speed vs price', href: '/admin/execution?view=speed&vs=arrival' },
+      { label: 'Forecast', href: '/admin/execution?view=forecast&vs=arrival' },
+    ],
+  },
+  {
     id: 'execution-faster-slider-range',
     date: '2026-12-15',
     kind: 'fixed',

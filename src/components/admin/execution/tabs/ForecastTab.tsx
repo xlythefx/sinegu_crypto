@@ -2,7 +2,7 @@ import { useMemo, useState, type PointerEvent } from 'react'
 import { AlertTriangle, Dices, Wallet } from 'lucide-react'
 import { InsightCard } from '../../insights/parts'
 import { Segmented, type SegmentedOption } from '../../../ui/filters'
-import { BasisSwitch, HoverBox, NoFillList, TabBar, TabControl } from './parts'
+import { BasisSwitch, HoverBox, MeasuredNote, NoFillList, TabBar, TabControl } from './parts'
 import { BASIS_WORDS } from './constants'
 import { niceTicks } from '../../../../lib/chartTicks'
 import { fmtAxisUsd, fmtUsdShort } from '../../../../lib/execution'
@@ -16,7 +16,7 @@ import {
   type Forecast,
   type Horizon,
 } from '../../../../lib/executionForecast'
-import type { SlipBasis } from '../../../../lib/executionFills'
+import { measuredFrom, type SlipBasis } from '../../../../lib/executionFills'
 import { useElementWidth } from '../../../../hooks/useElementWidth'
 import type { ExecutionFill } from '../../../../types/execution'
 
@@ -45,7 +45,9 @@ interface Props {
 export default function ForecastTab({ fills, basis, onBasis, from, to }: Props) {
   const [horizon, setHorizon] = useState<Horizon>(30)
   const [volume, setVolume] = useState(1)
-  const daily = useMemo(() => dailyCosts(fills, from, to, basis), [fills, from, to, basis])
+  // Days before the basis has a price are missing data, not $0 days.
+  const start = useMemo(() => measuredFrom(fills, basis, from), [fills, basis, from])
+  const daily = useMemo(() => dailyCosts(fills, start, to, basis), [fills, start, to, basis])
   const forecast = useMemo(() => forecastCost(daily, horizon, { volume }), [daily, horizon, volume])
   const past = daily.reduce((s, v) => s + v, 0)
 
@@ -84,11 +86,14 @@ export default function ForecastTab({ fills, basis, onBasis, from, to }: Props) 
         <NoFillList />
       ) : !forecast ? null : (
         <>
+          <MeasuredNote fills={fills} basis={basis} from={from} start={start} />
           {daily.length < FORECAST_MIN_DAYS && (
             <p className="mb-4 flex items-start gap-2 rounded-row border border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-accent-soft px-3.5 py-2.5 text-[12.5px] text-text">
               <AlertTriangle size={15} className="mt-0.5 flex-none text-accent" />
-              Only {daily.length} {daily.length === 1 ? 'day' : 'days'} in view: the range is a rough one. Pick “Last 30
-              days” or longer for a steadier forecast.
+              Only {daily.length} {daily.length === 1 ? 'day' : 'days'} to draw from: the range is a rough one.{' '}
+              {start > from
+                ? '“Against the alert” has more days behind it.'
+                : 'Pick “Last 30 days” or longer for a steadier forecast.'}
             </p>
           )}
 
@@ -118,7 +123,7 @@ export default function ForecastTab({ fills, basis, onBasis, from, to }: Props) 
           <InsightCard icon={Wallet} title="How this is worked out" subtitle="A Monte Carlo simulation, in plain words">
             <ol className="list-decimal space-y-1.5 pl-4 text-[12.5px] leading-relaxed text-muted">
               <li>
-                Take the {forecast.sourceDays} UTC days in view ({forecast.activeDays} had fills; quiet days count as $0).
+                Take the {forecast.sourceDays} UTC days {start > from ? 'measured' : 'in view'} ({forecast.activeDays} had fills; quiet days count as $0).
                 Each day’s price difference against {BASIS_WORDS[basis]} is added up in dollars. Together they{' '}
                 {past >= 0 ? 'cost' : 'saved'} <b className="text-text">{money(Math.abs(past))}</b>.
               </li>

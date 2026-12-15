@@ -3,13 +3,14 @@ import { BarChart3, FlaskConical, ScatterChart } from 'lucide-react'
 import { InsightCard, EmptyNote } from '../../insights/parts'
 import SpeedScatter from './SpeedScatter'
 import SpreadChart from './SpreadChart'
-import { BasisSwitch, NoFillList, RoleLegend, TabBar, TabControl } from './parts'
+import { BasisSwitch, MeasuredNote, NoFillList, RoleLegend, TabBar, TabControl } from './parts'
 import { BASIS_WORDS, shareWords } from './constants'
 import { daySpan, fmtMs, fmtPctOfBps, fmtUsdShort, slipWords } from '../../../../lib/execution'
 import {
   FIT_MAX_MS,
   FIT_MIN_FILLS,
   fasterSaving,
+  measuredFrom,
   slipDistribution,
   speedFit,
   speedPoints,
@@ -38,6 +39,7 @@ export default function SpeedTab({ fills, basis, onBasis, from, to }: Props) {
   const fit = useMemo(() => speedFit(points), [points])
   const dist = useMemo(() => slipDistribution(points.map((p) => p.bps)), [points])
   const roles = ROLES.filter((r) => points.some((p) => p.role === r))
+  const start = useMemo(() => measuredFrom(fills, basis, from), [fills, basis, from])
 
   return (
     <>
@@ -56,6 +58,7 @@ export default function SpeedTab({ fills, basis, onBasis, from, to }: Props) {
         </EmptyNote>
       ) : (
         <>
+          <MeasuredNote fills={fills} basis={basis} from={from} start={start} />
           <div className="mb-4">
             <InsightCard
               icon={ScatterChart}
@@ -71,7 +74,7 @@ export default function SpeedTab({ fills, basis, onBasis, from, to }: Props) {
             </InsightCard>
           </div>
           <div className="mb-4 grid grid-cols-2 items-start gap-4 max-[1100px]:grid-cols-1">
-            <FasterCard points={points} fit={fit} from={from} to={to} basis={basis} />
+            <FasterCard points={points} fit={fit} from={start} to={to} basis={basis} />
             <InsightCard icon={BarChart3} title="How spread out the prices are" subtitle="How many fills at each price difference">
               <SpreadChart dist={dist} />
               <SpreadWords dist={dist} basis={basis} />

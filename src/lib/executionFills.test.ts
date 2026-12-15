@@ -5,6 +5,8 @@ import {
   fitAt,
   fillSlip,
   heatmap,
+  measurable,
+  measuredFrom,
   percentileOf,
   searchFills,
   slipDistribution,
@@ -40,6 +42,24 @@ const fill = (over: Partial<ExecutionFill> = {}): ExecutionFill => ({
   cost_signal_usd: 0.5,
   cost_arrival_usd: 0.2,
   ...over,
+})
+
+describe('which days can be measured', () => {
+  // Market prices on arrival exist from 13 Dec only.
+  const early = fill({ day: '2026-11-20', slip_arrival_bps: null, cost_arrival_usd: null })
+  const late = fill({ day: '2026-12-13' })
+
+  it('starts the count where the price exists, not at the start of the window', () => {
+    expect(measurable([early, late], 'arrival')).toHaveLength(1)
+    expect(measuredFrom([early, late], 'arrival', '2026-11-16')).toBe('2026-12-13')
+    // Against the alert both are measured: the whole window counts.
+    expect(measuredFrom([early, late], 'signal', '2026-11-16')).toBe('2026-11-16')
+  })
+
+  it('keeps quiet days before a coin first traded as real $0 days', () => {
+    expect(measuredFrom([late], 'arrival', '2026-11-16')).toBe('2026-11-16')
+    expect(measuredFrom([], 'arrival', '2026-11-16')).toBe('2026-11-16')
+  })
 })
 
 describe('the yardstick', () => {
