@@ -24,6 +24,23 @@ interface FilterPanelProps {
   /** Right side of the header row, e.g. "Showing 42 of 464". */
   summary?: ReactNode
   className?: string
+  /**
+   * Fold the panel on every screen size, not just a phone (2026-12-15,
+   * Execution quality): closed, the header reads the choices as one line
+   * (`line`, e.g. "Binance · Every coin · Last 30 days") with an "Edit
+   * filters" button. Open or closed is remembered per device under
+   * `storageKey`; it starts closed.
+   */
+  fold?: { storageKey: string; line: ReactNode }
+}
+
+function readFolded(key: string | undefined): boolean {
+  if (!key) return false
+  try {
+    return window.localStorage.getItem(key) === 'open'
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -38,10 +55,23 @@ export default function FilterPanel({
   onClearAll,
   summary,
   className = '',
+  fold,
 }: FilterPanelProps) {
   const phone = useIsMobile(640)
-  const [expanded, setExpanded] = useState(false)
-  const open = !phone || expanded
+  const [expanded, setExpanded] = useState(() => readFolded(fold?.storageKey))
+  const foldable = phone || !!fold
+  const open = !foldable || expanded
+  const toggle = () =>
+    setExpanded((v) => {
+      if (fold) {
+        try {
+          window.localStorage.setItem(fold.storageKey, v ? 'closed' : 'open')
+        } catch {
+          // Private mode: the choice simply is not remembered.
+        }
+      }
+      return !v
+    })
   const bodyId = useId()
   const active = activeCount > 0
 
@@ -68,12 +98,12 @@ export default function FilterPanel({
           open ? 'border-b border-hair' : ''
         }`}
       >
-        {phone ? (
+        {foldable ? (
           <button
             type="button"
             aria-expanded={open}
             aria-controls={bodyId}
-            onClick={() => setExpanded((v) => !v)}
+            onClick={toggle}
             className="-mx-2 inline-flex min-h-9 items-center gap-2 rounded-btn px-2 transition-colors hover:bg-surface2"
           >
             {title}
@@ -89,8 +119,19 @@ export default function FilterPanel({
           <div className="inline-flex min-h-8 items-center gap-2">{title}</div>
         )}
 
-        {(summary || active) && (
-          <div className="ml-auto flex min-w-0 items-center gap-3">
+        {fold && !open && (
+          <button
+            type="button"
+            onClick={toggle}
+            className="min-w-0 flex-1 basis-[260px] truncate text-left text-[12.5px] font-semibold text-text hover:text-accent"
+            title="Edit filters"
+          >
+            {fold.line}
+          </button>
+        )}
+
+        {(summary || active || fold) && (
+          <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3">
             {summary && <div className="min-w-0 text-[12.5px] text-muted">{summary}</div>}
             {summary && active && <span aria-hidden="true" className="h-4 w-px flex-none bg-border" />}
             {active && (
@@ -103,6 +144,17 @@ export default function FilterPanel({
                 Clear all
               </button>
             )}
+            {fold && !phone && (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={bodyId}
+                onClick={toggle}
+                className="inline-flex min-h-8 flex-none items-center gap-1.5 rounded-btn border border-border bg-surface2 px-3 text-[12px] font-semibold text-muted transition-colors hover:border-accent hover:text-text"
+              >
+                {open ? 'Done' : 'Edit filters'}
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -112,7 +164,7 @@ export default function FilterPanel({
         className={
           open
             ? `flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-4 sm:px-5 ${
-                phone ? 'animate-[fadeup_0.25s_ease-out]' : ''
+                foldable ? 'animate-[fadeup_0.25s_ease-out]' : ''
               }`
             : 'hidden'
         }

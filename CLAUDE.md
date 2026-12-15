@@ -1695,8 +1695,24 @@ The user: "order speed over time + slippage estimation for coins", read only.
   - `summary.first_order_ms` / `last_order_ms`.
 
   `getExecution` in `services/admin.ts` copies fields BY NAME, so a new key
-  must be added there too. Cache key `execution-quality:v3`; bump it when the
+  must be added there too. Cache key `execution-quality:v4`; bump it when the
   shape changes, or a cached old payload is served for 5 minutes.
+- **Tabs that work from every fill (2026-12-15, the user: "3d diagram or
+  monte carlo… multi tab, pagination"):** the payload carries `fills` (every
+  (signal, account) record, `hour` / `weekday` UTC decided server-side) and
+  the browser works out Speed vs price (`?view=speed`), Heatmap, Forecast and
+  Every fill (`components/admin/execution/tabs/`, math in
+  `lib/executionFills.ts` + `lib/executionForecast.ts`). `?vs=arrival`
+  switches every tab to "our own part". Rules: the speed trend is called a
+  link only when |slope| ≥ 2 standard errors on ≥ 30 fills, and the
+  "what if faster" dollars are $0 otherwise (a correlation, which the card
+  says). The forecast is a SEEDED day-level bootstrap of the days in view,
+  quiet days as $0, so a reload draws the same picture. The signal basis
+  falls back per fill to the market on arrival (QuantLab alerts carry no
+  price). A 3D surface was offered and replaced by the heatmap (readable on
+  a phone). The filter panel folds into one line (`FilterPanel fold`), and
+  "Who" replaced Accounts + Signals while keeping `scope` + `feed` in the
+  URL. `lib/paginate.ts` + `components/ui/Pagination.tsx` are reusable.
 - **Weekly note:** `execution:weekly-note` runs Mondays 09:19 Manila
   (01:19 UTC), over the last whole Mon–Sun UTC week, compared with the week
   before. It goes to the admin group through `EngineCache::teamReport` (📊,

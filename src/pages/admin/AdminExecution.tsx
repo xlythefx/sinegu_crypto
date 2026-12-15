@@ -1,10 +1,14 @@
 import { useRef } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { Gauge, Info, LayoutDashboard, ListTree, Table2, Timer } from 'lucide-react'
+import { Dices, Gauge, Grid3x3, Info, LayoutDashboard, ListTree, Rows3, ScatterChart, Table2, Timer } from 'lucide-react'
 import AdminLayout from '../../components/admin/AdminLayout'
 import DataState from '../../components/dashboard/DataState'
 import Tabs, { type TabItem } from '../../components/ui/Tabs'
 import ExecutionOverview from '../../components/admin/execution/overview/ExecutionOverview'
+import SpeedTab from '../../components/admin/execution/tabs/SpeedTab'
+import HeatmapTab from '../../components/admin/execution/tabs/HeatmapTab'
+import ForecastTab from '../../components/admin/execution/tabs/ForecastTab'
+import FillsTab from '../../components/admin/execution/tabs/FillsTab'
 import { InsightCard, EmptyNote } from '../../components/admin/insights/parts'
 import ExecutionSummary from '../../components/admin/execution/ExecutionSummary'
 import { SlippageChart, SpeedChart } from '../../components/admin/execution/ExecutionCharts'
@@ -29,6 +33,7 @@ import { ApiError } from '../../services/api'
 import { displaySymbol } from '../../lib/chart'
 import { MONTH_DATE_PRESETS, dateRangeLabel, rangeFor, type DatePreset } from '../../lib/dateRange'
 import { fmtMediumDate } from '../../lib/format'
+import type { SlipBasis } from '../../lib/executionFills'
 import type { ExecutionFeed, ExecutionFilters, ExecutionScope } from '../../types/execution'
 
 const ROW = 'flex w-full flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-3.5'
@@ -57,26 +62,49 @@ const SIDES: SegmentedOption<ExecutionFilters['side']>[] = [
   { value: 'long', label: 'Long', tone: 'green' },
   { value: 'short', label: 'Short', tone: 'red' },
 ]
-const SCOPES: SegmentedOption<ExecutionScope>[] = [
-  { value: 'all', label: 'Everyone', tone: 'neutral' },
-  { value: 'master', label: 'Master' },
-  { value: 'submaster', label: 'Sub-master' },
-  { value: 'customers', label: 'Customers' },
-]
+const SCOPES: ExecutionScope[] = ['all', 'master', 'submaster', 'customers']
 /** Every real-money feed by default (the user, 13 Dec 2026: "include submaster as everything"). */
-const FEEDS: SegmentedOption<ExecutionFeed>[] = [
-  { value: 'all', label: 'All', tone: 'neutral' },
-  { value: 'main', label: 'Main' },
+const FEEDS: ExecutionFeed[] = ['all', 'main', 'submaster']
+
+/**
+ * "Who" (2026-12-15): the old Accounts and Signals rows in one. The
+ * sub-master trades only its own signals and nobody else trades them, so
+ * the two rows overlapped; every useful pair is one choice here. Still
+ * `scope` + `feed` in the URL, so older links open the same view.
+ */
+type Who = 'all' | 'main' | 'master' | 'customers' | 'submaster'
+const WHO: SegmentedOption<Who>[] = [
+  { value: 'all', label: 'Everyone', tone: 'neutral' },
+  { value: 'main', label: 'Master + customers' },
+  { value: 'master', label: 'Master' },
+  { value: 'customers', label: 'Customers' },
   { value: 'submaster', label: 'Sub-master' },
 ]
+const WHO_FILTERS: Record<Who, { scope: ExecutionScope; feed: ExecutionFeed }> = {
+  all: { scope: 'all', feed: 'all' },
+  main: { scope: 'all', feed: 'main' },
+  master: { scope: 'master', feed: 'all' },
+  customers: { scope: 'customers', feed: 'all' },
+  submaster: { scope: 'submaster', feed: 'all' },
+}
+function whoOf(scope: string, feed: string): Who {
+  if (scope === 'master' || scope === 'customers' || scope === 'submaster') return scope
+  if (feed === 'submaster') return 'submaster'
+  return feed === 'main' ? 'main' : 'all'
+}
 /** No "All time": the API reads at most 92 days, and nothing before 25 Oct 2026. */
 const PRESETS = MONTH_DATE_PRESETS.filter((p) => p.value !== 'all')
 
-type View = 'overview' | 'details'
+type View = 'overview' | 'speed' | 'heatmap' | 'forecast' | 'fills' | 'details'
 const VIEWS: TabItem<View>[] = [
   { key: 'overview', label: 'Overview', Icon: LayoutDashboard },
+  { key: 'speed', label: 'Speed vs price', Icon: ScatterChart },
+  { key: 'heatmap', label: 'Heatmap', Icon: Grid3x3 },
+  { key: 'forecast', label: 'Forecast', Icon: Dices },
+  { key: 'fills', label: 'Every fill', Icon: Rows3 },
   { key: 'details', label: 'Details', Icon: Table2 },
 ]
+const VIEW_KEYS = VIEWS.map((t) => t.key)
 const LINK_BTN =
   'inline-flex items-center gap-[6px] rounded-[9px] py-[7px] px-3 text-[12px] font-semibold border border-border bg-surface2 text-muted transition-[border-color,color] duration-150 hover:text-text hover:border-accent'
 
@@ -93,24 +121,29 @@ export default function AdminExecution() {
   // Overview (pictures, plain words) or Details (every figure): ?view=, which
   // the filters never touch, so a shared link keeps both.
   const [params, setParams] = useSearchParams()
-  const view: View = params.get('view') === 'details' ? 'details' : 'overview'
-  const selectView = (next: View) =>
+  const asked = params.get('view') as View | null
+  const view: View = asked && VIEW_KEYS.includes(asked) ? asked : 'overview'
+  // Against the alert (default) or our own part: one choice for every tab, ?vs=.
+  const basis: SlipBasis = params.get('vs') === 'arrival' ? 'arrival' : 'signal'
+  const setParam = (key: string, value: string, fallback: string) =>
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev)
-        if (next === 'overview') p.delete('view')
-        else p.set('view', next)
+        if (value === fallback) p.delete(key)
+        else p.set(key, value)
         return p
       },
       { replace: true },
     )
+  const selectView = (next: View) => setParam('view', next, 'overview')
+  const selectBasis = (next: SlipBasis) => setParam('vs', next, 'signal')
   const f = useUrlFilters(DEFAULTS, {
     allowed: {
       exchange: EXCHANGES.map((o) => o.value),
       type: TYPES.map((o) => o.value),
       side: SIDES.map((o) => o.value),
-      scope: SCOPES.map((o) => o.value),
-      feed: FEEDS.map((o) => o.value),
+      scope: SCOPES,
+      feed: FEEDS,
       date: PRESETS.map((p) => p.value),
     },
   })
@@ -132,6 +165,7 @@ export default function AdminExecution() {
   const { data, loading, error, reload } = useApiData(() => getExecution(query), [signature])
 
   // Replay the cards on a filter or tab change, not on the first load (AOS's).
+  const who = whoOf(v.scope, v.feed)
   const shownKey = `${view}|${signature}`
   const first = useRef(shownKey)
   const changed = shownKey !== first.current
@@ -152,8 +186,9 @@ export default function AdminExecution() {
   if (v.coin !== 'all') chip('coin', displaySymbol(v.coin))
   if (v.type !== 'all') chip('type', labelOf(TYPES, v.type))
   if (v.side !== 'all') chip('side', labelOf(SIDES, v.side))
-  if (v.scope !== 'all') chip('scope', labelOf(SCOPES, v.scope))
-  if (v.feed !== 'all') chip('feed', `Signals: ${labelOf(FEEDS, v.feed)}`)
+  if (who !== 'all') {
+    chips.push({ key: 'who', label: labelOf(WHO, who), onRemove: () => f.setMany({ scope: 'all', feed: 'all' }) })
+  }
   if (v.date !== '30d') {
     chips.push({ key: 'date', label: dateRangeLabel(preset, v.from, v.to), onRemove: () => f.setMany({ date: '30d', from: '', to: '' }) })
   }
@@ -165,6 +200,17 @@ export default function AdminExecution() {
       : `${fmtMediumDate(shown.from)} – ${fmtMediumDate(shown.to)}`
     : ''
   const clipped = shown && range.from && shown.from !== range.from
+
+  // The panel folded: every choice as one line, defaults included.
+  const foldLine = [
+    v.exchange === 'all' ? 'Every exchange' : labelOf(EXCHANGES, v.exchange),
+    v.coin === 'all' ? 'Every coin' : displaySymbol(v.coin),
+    v.type === 'all' ? 'Entries + exits' : labelOf(TYPES, v.type),
+    v.side === 'all' ? 'Long + short' : labelOf(SIDES, v.side),
+    labelOf(WHO, who),
+    dateRangeLabel(preset, v.from, v.to),
+  ].join(' · ')
+  const fills = data?.fills ?? []
 
   return (
     <AdminLayout
@@ -183,6 +229,7 @@ export default function AdminExecution() {
         <FilterPanel
           activeCount={chips.length}
           onClearAll={f.clear}
+          fold={{ storageKey: 'pixel-alpha.execution.filters', line: foldLine }}
           summary={data ? `${data.summary.signals} signals · ${data.summary.fills} fills · ${period} (UTC)` : undefined}
         >
           <div className={ROW}>
@@ -200,11 +247,8 @@ export default function AdminExecution() {
             </FilterGroup>
           </div>
           <div className={ROW}>
-            <FilterGroup label="Accounts">
-              <Segmented size="sm" value={v.scope} onChange={(x) => f.set('scope', x)} options={SCOPES} ariaLabel="Whose fills" />
-            </FilterGroup>
-            <FilterGroup label="Signals">
-              <Segmented size="sm" value={v.feed} onChange={(x) => f.set('feed', x)} options={FEEDS} ariaLabel="Which signal feed" />
+            <FilterGroup label="Who">
+              <Segmented size="sm" value={who} onChange={(x) => f.setMany(WHO_FILTERS[x])} options={WHO} ariaLabel="Whose fills" />
             </FilterGroup>
             <FilterGroup label="Dates (UTC)">
               <DateRangeFilter
@@ -244,6 +288,14 @@ export default function AdminExecution() {
             </InsightCard>
           ) : view === 'overview' ? (
             <ExecutionOverview data={data} />
+          ) : view === 'speed' ? (
+            <SpeedTab fills={fills} basis={basis} onBasis={selectBasis} from={data.filters.from} to={data.filters.to} />
+          ) : view === 'heatmap' ? (
+            <HeatmapTab fills={fills} basis={basis} onBasis={selectBasis} onPickCoin={(coin) => f.set('coin', coin)} />
+          ) : view === 'forecast' ? (
+            <ForecastTab fills={fills} basis={basis} onBasis={selectBasis} from={data.filters.from} to={data.filters.to} />
+          ) : view === 'fills' ? (
+            <FillsTab fills={fills} from={data.filters.from} to={data.filters.to} />
           ) : (
             <>
               <ExecutionSummary data={data} />

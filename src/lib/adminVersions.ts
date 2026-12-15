@@ -14,6 +14,32 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-lab-tabs',
+    date: '2026-12-15',
+    kind: 'new',
+    area: 'Execution quality',
+    title: 'Execution quality: a cost forecast, speed against price, a heatmap and every fill page by page',
+    summary:
+      'Execution quality has four new tabs that make order speed and price easier to understand. Forecast says what price differences are likely to cost over the next week, month or quarter, as a range. Speed vs price shows whether slower fills get worse prices, and what being faster would save. Heatmap shows which coins and hours of the day cost the most. Every fill lists each account\'s fill, 25 to 100 per page, searchable and downloadable. The filters are simpler: one "Who" choice, and the whole panel folds into one line.',
+    howItWorks: [
+      'Forecast (a "Monte Carlo" simulation): it takes the days in view, picks 30 of them at random and adds them up, 4,000 times. The middle answer is the most likely cost; 9 in 10 answers fall in the shaded band. Example: "$925 most likely over the next 30 days; $752 – $1,083 in 9 out of 10 futures". Type an amount to see the chance of reaching it, and move "Volume" to see what it costs if twice as much is traded.',
+      'Speed vs price: each dot is one fill, across = how fast it filled, up = how much worse than the alert. The line is the trend; it is dashed when it could be chance. The slider asks "what if every order filled 100 ms sooner?" and answers in dollars, only when the link is clear. Click a dot to open its signal.',
+      'How spread out the prices are: a bar chart of every fill with three marks, e.g. "Typical fill 0.04% worse; 1 in 10 more than 0.09% worse; 1 in 100 more than 0.15%". An average hides the bad fills; this shows them.',
+      'Heatmap: coins (or days of the week) against the UTC hour the alert arrived. Red = worse, green = better, deeper = more; colour by %, dollars or number of fills. It names the costliest slot, e.g. "LTC at 14:00 UTC, $121 on 22 fills". Click a coin\'s name to show only that coin on the whole page.',
+      'Every fill: one row per account per signal, newest first; search by account, coin or role, sort by cost, speed or size, and download the list as a spreadsheet. On a phone each fill is a card.',
+      '"Against the alert" or "Our own part" (the price when the alert reached us) switches every new tab at once.',
+      'Filters: "Accounts" and "Signals" became one "Who" choice: Everyone, Master + customers, Master, Customers or Sub-master. The panel folds into one line, e.g. "Every exchange · Every coin · Entries + exits · Long + short · Everyone · Last 30 days"; "Edit filters" opens it, and the page remembers which you prefer.',
+    ],
+    technical: [
+      'API: ExecutionQuality payload `fills` (every (signal, account) record, oldest first, hour/weekday UTC). Cache key execution-quality:v4. Test: ExecutionQualityTest::test_every_fill_is_listed_for_the_charts_oldest_first.',
+      'Website: tabs ?view=speed|heatmap|forecast|fills (components/admin/execution/tabs/), basis ?vs=arrival. Math in lib/executionFills.ts (OLS fit on fills ≤ 5 s, middle 98 %, clear = |slope| ≥ 2 SE and ≥ 30 fills; distribution; heatmap) and lib/executionForecast.ts (seeded bootstrap of daily dollars, 4,000 runs). lib/paginate.ts + components/ui/Pagination.tsx (reusable). FilterPanel `fold` prop. "Who" maps to the existing scope + feed URL keys, so old links still open. Tests: lib/executionFills.test.ts.',
+    ],
+    links: [
+      { label: 'Forecast', href: '/admin/execution?view=forecast' },
+      { label: 'Speed vs price', href: '/admin/execution?view=speed' },
+    ],
+  },
+  {
     id: 'execution-submaster-groups',
     date: '2026-12-13',
     kind: 'improved',

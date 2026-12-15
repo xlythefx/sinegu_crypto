@@ -1083,6 +1083,50 @@ const EXECUTION_BODY = () => {
       worst(8990, 52, 'RENDERUSDT', 'BUY', 'Main', 'u-noah', 'customer', 3, 6100, 1.734, 244, 21.2, 6.3, 4.4),
       worst(8984, 75, 'SANTOSUSDT', 'SELL', 'Main', 'u-carla', 'customer', 5, 3900, 0.398, 401, 24.9, null, 6.8),
     ],
+    // Every fill (the Speed vs price, Heatmap, Forecast and Every fill tabs), invented.
+    fills: (() => {
+      const out = []
+      const people = [
+        ['u-house', 'Main', 'master'], ['u-noah', 'Noah R.', 'customer'], ['u-carla', 'Carla M.', 'customer'],
+        ['u-ivy', 'Ivy T.', 'customer'], ['u-omar', 'Omar K.', 'customer'], ['u-sub', 'Sub-master', 'submaster'],
+      ]
+      const coins = [['LTCUSDT', 78, 6000], ['RENDERUSDT', 1.7, 3500], ['SANTOSUSDT', 0.4, 2200], ['DEXEUSDT', 9.5, 1800]]
+      const actions = ['BUY', 'EXIT_LONG', 'SELL', 'EXIT_SHORT']
+      let id = 20000
+      for (let i = 0; i < 30; i++) {
+        if (i % 7 === 5) continue
+        const day = new Date(from.getTime() + i * 86400000)
+        const signals = 3 + Math.floor(rnd() * 4)
+        for (let s = 0; s < signals; s++) {
+          id++
+          const [coin, price, size] = coins[Math.floor(rnd() * coins.length)]
+          const hour = [1, 4, 8, 13, 14, 15, 20, 22][Math.floor(rnd() * 8)]
+          const at = new Date(day.getTime() + hour * 3600000 + Math.floor(rnd() * 3600) * 1000)
+          const action = actions[Math.floor(rnd() * 4)]
+          const sub = rnd() < 0.15
+          const who = sub ? [people[5]] : people.slice(0, 5).filter((_, k) => k === 0 || rnd() < 0.8)
+          const move = rnd() * 6 - 1.5 + (coin === 'SANTOSUSDT' ? 3 : 0) + (hour === 14 ? 2.5 : 0)
+          who.forEach(([uni, account, role], place) => {
+            const ms = Math.round(110 + place * 55 + rnd() * 140 + (rnd() < 0.05 ? 900 : 0))
+            const own = (ms - 150) / 100 * 0.9 + (rnd() * 4 - 1.5)
+            const sig = sub ? null : Number((move + own).toFixed(2))
+            const arrival = i > 26 ? Number(own.toFixed(2)) : null
+            const notional = Math.round(size * (0.6 + rnd() * 1.2) * (role === 'master' ? 1.6 : 1))
+            const slip = sig ?? arrival
+            out.push({
+              trade_log_id: id, at: at.toISOString(), day: iso(day), hour, weekday: ((day.getUTCDay() + 6) % 7) + 1,
+              exchange: 'binance', coin, action, account, uni_id: uni, role, place: place + 1, line: who.length,
+              notional_usd: notional, price: Number((price * (1 + (slip ?? 0) / 1e4)).toFixed(4)), first_fill_ms: ms,
+              slip_signal_bps: sig, slip_arrival_bps: sub ? Number(own.toFixed(2)) : arrival,
+              gap_master_bps: role === 'customer' ? Number((own * 0.6 + place * 0.4).toFixed(2)) : null,
+              cost_signal_usd: sig === null ? null : Number(((sig / 1e4) * notional).toFixed(2)),
+              cost_arrival_usd: (sub || arrival !== null) ? Number(((own / 1e4) * notional).toFixed(2)) : null,
+            })
+          })
+        }
+      }
+      return out
+    })(),
   }
 }
 const ENGINE_SETTINGS_BODY = {

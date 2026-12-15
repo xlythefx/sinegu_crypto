@@ -1571,5 +1571,6 @@ export async function getExecution(filters: Partial<ExecutionFilters>): Promise<
     by_size: res.by_size ?? [],
     by_account: res.by_account ?? [],
     worst: res.worst ?? [],
+    fills: res.fills ?? [],
   }
 }

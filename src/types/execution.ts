@@ -205,6 +205,36 @@ export interface ExecutionWorst {
   cost_signal_usd: number | null
 }
 
+/**
+ * One account's fill on one signal (2026-12-15), every fill in view, oldest
+ * first: the Speed vs price, Heatmap, Forecast and Every fill tabs work from
+ * these in the browser. `hour` (0–23) and `weekday` (1 = Monday) are UTC.
+ */
+export interface ExecutionFill {
+  trade_log_id: number
+  at: string | null
+  day: string
+  hour: number
+  weekday: number
+  exchange: string
+  coin: string
+  action: string
+  account: string
+  uni_id: string
+  role: ExecutionRole
+  /** 1 = first to fill on its signal; `line` = how many accounts filled it. */
+  place: number | null
+  line: number
+  notional_usd: number
+  price: number
+  first_fill_ms: number | null
+  slip_signal_bps: number | null
+  slip_arrival_bps: number | null
+  gap_master_bps: number | null
+  cost_signal_usd: number | null
+  cost_arrival_usd: number | null
+}
+
 export interface ExecutionData {
   filters: ExecutionFilters
   coins: string[]
@@ -221,6 +251,8 @@ export interface ExecutionData {
   by_size: ExecutionSize[]
   by_account?: ExecutionAccount[]
   worst: ExecutionWorst[]
+  /** Added 15 Dec 2026; empty on an older API (the new tabs then say so). */
+  fills: ExecutionFill[]
 }
 
 /** One account's fill on a Signal Log row. */
