@@ -14,6 +14,23 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-our-own-part-first-look',
+    date: '2026-12-15',
+    kind: 'improved',
+    area: 'Execution quality',
+    title: '"Our own part" warns when it covers too few fills, with a one-tap switch',
+    summary:
+      'The market price when an alert arrives has only been recorded since 13 Dec 2026, so for now "Our own part" can measure only a small slice of a 30-day view. When it covers less than a quarter of the fills, Speed vs price, Heatmap and Forecast show an amber note saying so, and a button that switches to "Against the alert", which measures far more of them.',
+    howItWorks: [
+      'Example: "Last 30 days" with "Our own part": "Only 8% of the fills here (100 of 1,277) can be measured against the market when the alert arrived … Read these figures as a first look, not the period. “Against the alert” measures 857 of them." The button "Use “Against the alert”" changes every tab at once.',
+      'It disappears by itself as the record grows: once a quarter of the fills in view have the arrival price, the note goes back to a plain grey line.',
+    ],
+    technical: [
+      'lib/executionFills thinBasis() (arrival share < THIN_SHARE 0.25 and the alert basis measures more); MeasuredNote turns amber with the switch (onBasis). The Forecast\'s own "only N days" warning steps aside while it shows. Tests in lib/executionFills.test.ts.',
+    ],
+    links: [{ label: 'Speed vs price, our own part', href: '/admin/execution?view=speed&vs=arrival' }],
+  },
+  {
     id: 'execution-filters-coin-list-measured-days',
     date: '2026-12-15',
     kind: 'fixed',

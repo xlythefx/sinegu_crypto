@@ -131,7 +131,7 @@ export default function HeatmapTab({ fills, basis, onBasis, onPickCoin }: Props)
         <NoFillList />
       ) : (
         <>
-          <MeasuredNote fills={fills} basis={basis} />
+          <MeasuredNote fills={fills} basis={basis} onBasis={onBasis} />
           <InsightCard
             icon={Grid3x3}
             title={rowsBy === 'coin' ? 'Coins by hour of day' : 'Days of the week by hour'}

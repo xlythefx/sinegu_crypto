@@ -1714,6 +1714,9 @@ The user: "order speed over time + slippage estimation for coins", read only.
   count from `measuredFrom()` — the first measurable fill, when fills before
   it could not be measured (arrival quotes start 13 Dec; sub-master alerts
   have no price) — and `MeasuredNote` says "N of M fills can be measured".
+  Under `THIN_SHARE` (25 %) on "Our own part" it turns amber with a
+  "Use “Against the alert”" button (`thinBasis()`); it goes away by itself
+  as arrival quotes accumulate.
   The coin picker is `ExecutionQuality::coinList`: never narrowed by the
   coin, type or side filters, or picking one coin hides the rest.
   The forecast is a SEEDED day-level bootstrap of the days in view,

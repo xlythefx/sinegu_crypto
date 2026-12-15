@@ -7,6 +7,7 @@ import {
   heatmap,
   measurable,
   measuredFrom,
+  thinBasis,
   percentileOf,
   searchFills,
   slipDistribution,
@@ -54,6 +55,16 @@ describe('which days can be measured', () => {
     expect(measuredFrom([early, late], 'arrival', '2026-11-16')).toBe('2026-12-13')
     // Against the alert both are measured: the whole window counts.
     expect(measuredFrom([early, late], 'signal', '2026-11-16')).toBe('2026-11-16')
+  })
+
+  it('flags "our own part" as a first look when it covers under a quarter of the fills', () => {
+    const many = [late, ...Array.from({ length: 4 }, () => fill({ day: '2026-11-20', slip_arrival_bps: null }))]
+    expect(thinBasis(many, 'arrival')).toBe(true) // 1 of 5 = 20 %
+    expect(thinBasis(many, 'signal')).toBe(false)
+    expect(thinBasis([late, early, late], 'arrival')).toBe(false) // 2 of 3
+    // Nothing better to switch to: no hint.
+    const subOnly = [late, ...Array.from({ length: 4 }, () => fill({ day: '2026-11-20', slip_arrival_bps: null, slip_signal_bps: null }))]
+    expect(thinBasis(subOnly, 'arrival')).toBe(false)
   })
 
   it('keeps quiet days before a coin first traded as real $0 days', () => {

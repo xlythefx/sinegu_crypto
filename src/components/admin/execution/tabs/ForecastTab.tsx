@@ -16,7 +16,7 @@ import {
   type Forecast,
   type Horizon,
 } from '../../../../lib/executionForecast'
-import { measuredFrom, type SlipBasis } from '../../../../lib/executionFills'
+import { measuredFrom, thinBasis, type SlipBasis } from '../../../../lib/executionFills'
 import { useElementWidth } from '../../../../hooks/useElementWidth'
 import type { ExecutionFill } from '../../../../types/execution'
 
@@ -86,8 +86,8 @@ export default function ForecastTab({ fills, basis, onBasis, from, to }: Props) 
         <NoFillList />
       ) : !forecast ? null : (
         <>
-          <MeasuredNote fills={fills} basis={basis} from={from} start={start} />
-          {daily.length < FORECAST_MIN_DAYS && (
+          <MeasuredNote fills={fills} basis={basis} from={from} start={start} onBasis={onBasis} />
+          {daily.length < FORECAST_MIN_DAYS && !thinBasis(fills, basis) && (
             <p className="mb-4 flex items-start gap-2 rounded-row border border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-accent-soft px-3.5 py-2.5 text-[12.5px] text-text">
               <AlertTriangle size={15} className="mt-0.5 flex-none text-accent" />
               Only {daily.length} {daily.length === 1 ? 'day' : 'days'} to draw from: the range is a rough one.{' '}

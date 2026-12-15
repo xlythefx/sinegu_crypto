@@ -71,6 +71,20 @@ export function measuredFrom(fills: ExecutionFill[], basis: SlipBasis, from: str
   return gap ? start : from
 }
 
+/** Below this share of fills, "Our own part" is flagged as a first look only. */
+export const THIN_SHARE = 0.25
+
+/**
+ * "Our own part" covers too little of the view to stand for the period
+ * (the market on arrival exists from 13 Dec 2026), and "Against the alert"
+ * would measure more. The page then says so and offers the switch.
+ */
+export function thinBasis(fills: ExecutionFill[], basis: SlipBasis): boolean {
+  if (basis !== 'arrival' || fills.length === 0) return false
+  const shown = measurable(fills, 'arrival').length
+  return shown / fills.length < THIN_SHARE && measurable(fills, 'signal').length > shown
+}
+
 /** Fewer fills than this and the trend is never called clear. */
 export const FIT_MIN_FILLS = 30
 

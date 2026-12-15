@@ -58,7 +58,7 @@ export default function SpeedTab({ fills, basis, onBasis, from, to }: Props) {
         </EmptyNote>
       ) : (
         <>
-          <MeasuredNote fills={fills} basis={basis} from={from} start={start} />
+          <MeasuredNote fills={fills} basis={basis} from={from} start={start} onBasis={onBasis} />
           <div className="mb-4">
             <InsightCard
               icon={ScatterChart}
