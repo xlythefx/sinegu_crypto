@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'coin-filter-cards-and-positions',
+    date: '2026-12-15',
+    kind: 'improved',
+    area: 'Trading dashboard',
+    title: 'Pick a coin from its card, and keep the pick on Positions',
+    summary:
+      'Two quicker ways into the coin filter. The coin cards at the bottom of the Trading Dashboard can now be clicked: a click shows only that coin, a second click takes it back out. And the Positions page has the same floating "Coins" panel, sharing the dashboard’s pick, so a customer who looks at LTC on the dashboard and opens Positions still sees LTC only.',
+    howItWorks: [
+      'Example: on the dashboard, click the "RENDER/USDT" card. The whole page narrows to RENDER and the card is marked "Shown". Open Positions from the menu: the open and closed trades, the P&L cards and the analytics show RENDER only, with "Showing RENDER ×" above them.',
+      'On Positions the old "All Tickers" dropdown is gone: the panel replaces it, and several coins can be picked at once. "Clear" or "Every coin" resets it on both pages.',
+      'The pick is remembered for the browser tab only. A new tab, or a link without coins in it, starts on every coin.',
+    ],
+    technical: [
+      'AssetStrip cards are buttons when given onPick (PnlBreakdown hoverOnly inside them). useDashboardCoins keeps the last pick in sessionStorage (pixel-alpha.coins): a page opened without ?coins= restores it on the first render and writes it into its URL. Positions filters its loaded rows by coinKey(ticker) (client-side, as before) and mounts CoinFilterCloud with its own note; PositionFilters lost the ticker select. CoinChips is the shared "Showing … ×" row.',
+    ],
+    links: [
+      { label: 'Trading dashboard', href: '/dashboard' },
+      { label: 'Positions', href: '/dashboard/positions' },
+    ],
+  },
+  {
     id: 'dashboard-coin-filter',
     date: '2026-12-15',
     kind: 'new',

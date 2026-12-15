@@ -1,4 +1,5 @@
-import { displaySymbol, seriesColor } from '../../lib/chart'
+import { Filter, X } from 'lucide-react'
+import { coinKey, displaySymbol, seriesColor } from '../../lib/chart'
 import { fmtSigned } from '../../lib/format'
 import type { GroupSeries } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
@@ -7,73 +8,129 @@ import { onBasis } from '../../lib/feeBasis'
 
 interface AssetStripProps {
   assets: GroupSeries[]
+  /** Coins the page is narrowed to (`?coins=`); empty = every coin. */
+  picked?: string[]
+  /** Click on a card: show only that coin, or take it back out. */
+  onPick?: (key: string) => void
 }
 
 /** Bottom strip of compact per-asset cards: dot+symbol, signed total on the
  *  basis the "Profit shown" switch picks (hover for the other), Win%/PF/
- *  trades on that basis too, and a contribution bar. */
-export default function AssetStrip({ assets }: AssetStripProps) {
+ *  trades on that basis too, and a contribution bar.
+ *
+ *  With `onPick`, each card is a button feeding the dashboard's coin filter
+ *  (2026-12-15): a click on a coin narrows the whole page to it, a click on a
+ *  picked coin takes it back out — the same toggle as the floating panel. */
+export default function AssetStrip({ assets, picked = [], onPick }: AssetStripProps) {
   const { basis } = useFeeBasis()
   if (assets.length === 0) return null
   const shown = assets.map((a) => ({
     ...a,
+    key: coinKey(a.id),
     shownTotal: basis === 'net' ? a.total_net : a.total,
     shownWinRate: onBasis(basis, a.win_rate, a.win_rate_net),
     shownProfitFactor: onBasis(basis, a.profit_factor, a.profit_factor_net),
   }))
   const maxAbs = Math.max(1, ...shown.map((a) => Math.abs(a.shownTotal)))
+  const narrowed = picked.length > 0
 
   return (
-    <div className="flex gap-3.5 flex-wrap" data-aos="fade-up" data-aos-delay="400">
-      {shown.map((a, i) => {
-        const negative = a.shownTotal < 0
-        return (
-          <div
-            className="border border-border bg-surface grow basis-[200px] min-w-0 rounded-strip py-3.5 px-[15px]"
-            key={a.id}
-          >
-            <div className="flex items-center justify-between mb-[9px]">
-              <div className="flex items-center gap-[7px] text-[13px] font-extrabold min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-                <span
-                  className="w-[9px] h-[9px] rounded-[3px] flex-none"
-                  style={{ background: seriesColor(a.id, i) }}
-                />
-                {displaySymbol(a.id)}
-              </div>
-              <PnlBreakdown gross={a.total} net={a.total_net} heading={displaySymbol(a.id)}>
-                <span
-                  className={`font-mono text-[13px] font-extrabold ${negative ? 'text-red' : 'text-green'}`}
+    <div data-aos="fade-up" data-aos-delay="400">
+      {onPick && (
+        <div className="mb-2 flex items-center gap-1.5 font-mono text-[10.5px] tracking-[0.4px] text-faint">
+          <Filter size={11} />
+          {narrowed
+            ? 'CLICK A COIN TO TAKE IT OUT'
+            : 'CLICK A COIN TO SHOW ONLY IT'}
+        </div>
+      )}
+      <div className="flex gap-3.5 flex-wrap">
+        {shown.map((a, i) => {
+          const negative = a.shownTotal < 0
+          const isPicked = picked.includes(a.key)
+          const color = seriesColor(a.id, i)
+          const body = (
+            <>
+              <div className="flex items-center justify-between mb-[9px] gap-2">
+                <div className="flex items-center gap-[7px] text-[13px] font-extrabold min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
+                  <span
+                    className="w-[9px] h-[9px] rounded-[3px] flex-none"
+                    style={{ background: color }}
+                  />
+                  {displaySymbol(a.id)}
+                  {isPicked && (
+                    <span className="inline-flex items-center gap-0.5 rounded-pill border border-accent-line bg-accent-soft px-1.5 py-px font-mono text-[9.5px] font-bold tracking-[0.3px] text-accent">
+                      SHOWN <X size={9} />
+                    </span>
+                  )}
+                </div>
+                <PnlBreakdown
+                  gross={a.total}
+                  net={a.total_net}
+                  heading={displaySymbol(a.id)}
+                  hoverOnly={Boolean(onPick)}
                 >
-                  {fmtSigned(a.shownTotal)}
+                  <span
+                    className={`font-mono text-[13px] font-extrabold ${negative ? 'text-red' : 'text-green'}`}
+                  >
+                    {fmtSigned(a.shownTotal)}
+                  </span>
+                </PnlBreakdown>
+              </div>
+              <div className="flex gap-3.5 text-[10.5px] text-muted">
+                <span>
+                  Win{' '}
+                  <strong className="text-text">
+                    {a.shownWinRate !== null ? `${a.shownWinRate.toFixed(1)}%` : '—'}
+                  </strong>
                 </span>
-              </PnlBreakdown>
+                <span>
+                  PF{' '}
+                  <strong className="text-text">
+                    {a.shownProfitFactor !== null ? a.shownProfitFactor.toFixed(2) : '—'}
+                  </strong>
+                </span>
+                <span>
+                  {a.trades} trade{a.trades === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div className="mt-[9px] h-[5px] bg-surface2 rounded-[3px] overflow-hidden">
+                <div
+                  className={`h-full rounded-[3px] ${negative ? 'bg-red' : 'bg-green'}`}
+                  style={{ width: `${Math.round((Math.abs(a.shownTotal) / maxAbs) * 100)}%` }}
+                />
+              </div>
+            </>
+          )
+
+          const frame =
+            'border bg-surface grow basis-[200px] min-w-0 rounded-strip py-3.5 px-[15px] text-left'
+
+          return onPick ? (
+            <button
+              type="button"
+              key={a.id}
+              onClick={() => onPick(a.key)}
+              aria-pressed={isPicked}
+              aria-label={
+                isPicked
+                  ? `${displaySymbol(a.id)}: take it out of the filter`
+                  : `${displaySymbol(a.id)}: show only this coin`
+              }
+              className={`${frame} cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px ${
+                isPicked ? 'border-accent-line' : 'border-border hover:border-muted'
+              }`}
+              style={isPicked ? { boxShadow: `0 0 0 1.5px ${color}66` } : undefined}
+            >
+              {body}
+            </button>
+          ) : (
+            <div className={`${frame} border-border`} key={a.id}>
+              {body}
             </div>
-            <div className="flex gap-3.5 text-[10.5px] text-muted">
-              <span>
-                Win{' '}
-                <strong className="text-text">
-                  {a.shownWinRate !== null ? `${a.shownWinRate.toFixed(1)}%` : '—'}
-                </strong>
-              </span>
-              <span>
-                PF{' '}
-                <strong className="text-text">
-                  {a.shownProfitFactor !== null ? a.shownProfitFactor.toFixed(2) : '—'}
-                </strong>
-              </span>
-              <span>
-                {a.trades} trade{a.trades === 1 ? '' : 's'}
-              </span>
-            </div>
-            <div className="mt-[9px] h-[5px] bg-surface2 rounded-[3px] overflow-hidden">
-              <div
-                className={`h-full rounded-[3px] ${negative ? 'bg-red' : 'bg-green'}`}
-                style={{ width: `${Math.round((Math.abs(a.shownTotal) / maxAbs) * 100)}%` }}
-              />
-            </div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }

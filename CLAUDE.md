@@ -498,6 +498,14 @@ glass panel; a bottom-right button + bottom sheet under 900px).
   the HWM / commissions cards carry a "Whole account" tag.
 - `coin_list` (every coin traded or held, never narrowed by the pick) feeds
   the panel. `calendarDays` takes the same optional `$keep`.
+- **One pick, two pages (same day):** Positions mounts the same panel
+  (own `note`) and filters its loaded rows by `coinKey(ticker)`, client-side
+  like its other facets; its "All Tickers" select is gone. The pick follows
+  the trader between the pages through sessionStorage (`pixel-alpha.coins`,
+  per tab): a page opened without `?coins=` restores it on the FIRST render
+  and writes it into its URL, so the address always says what is shown.
+  The dashboard's coin cards (`AssetStrip onPick`) toggle the pick too;
+  `CoinChips` is the shared "Showing … ×" row.
 
 ## Customers vs master + strategy filters (2026-11-23)
 

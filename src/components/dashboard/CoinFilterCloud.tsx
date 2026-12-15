@@ -17,7 +17,12 @@ interface CoinFilterCloudProps {
   onClear: () => void
   /** A request is in flight for the current pick. */
   busy?: boolean
+  /** The footer line saying what follows the pick; the dashboard's by default. */
+  note?: string
 }
+
+const DASHBOARD_NOTE =
+  'Every trade figure follows the coins picked. Your balance, high-water mark and commissions always show the whole account.'
 
 /** Glass: the page shows through, blurred, so it reads as floating above it. */
 const GLASS =
@@ -31,13 +36,21 @@ const SEARCH_FROM = 8
  * on the right side"). Picking coins narrows every trade figure on the page —
  * P&L, ratios, %, the curve, the calendar, the per-coin cards — to them; the
  * balance, high-water mark and commissions stay the whole account's, which
- * the panel says.
+ * the panel says. Positions mounts it too (2026-12-15, same `?coins=` pick,
+ * narrowing the rows it already loaded) with its own `note`.
  *
  * Desktop: a tab on the right edge that opens a glass panel floating over
  * the page (Esc, the ✕ or a click outside closes it; picks stay). Phone: a
  * round button bottom-right that opens the same list as a bottom sheet.
  */
-export default function CoinFilterCloud({ list, coins, onToggle, onClear, busy = false }: CoinFilterCloudProps) {
+export default function CoinFilterCloud({
+  list,
+  coins,
+  onToggle,
+  onClear,
+  busy = false,
+  note = DASHBOARD_NOTE,
+}: CoinFilterCloudProps) {
   const [open, setOpen] = useState(false)
   const phone = useIsMobile(900)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -83,6 +96,7 @@ export default function CoinFilterCloud({ list, coins, onToggle, onClear, busy =
       onClear={onClear}
       onClose={() => setOpen(false)}
       busy={busy}
+      note={note}
     />
   )
 
@@ -165,6 +179,7 @@ function CoinFilterBody({
   onClear,
   onClose,
   busy,
+  note,
 }: {
   list: CoinListEntry[]
   coins: string[]
@@ -172,6 +187,7 @@ function CoinFilterBody({
   onClear: () => void
   onClose: () => void
   busy: boolean
+  note: string
 }) {
   const { afterFees } = useFeeBasis()
   const [query, setQuery] = useState('')
@@ -257,10 +273,7 @@ function CoinFilterBody({
       </div>
 
       <div className="border-t border-hair px-4 py-3">
-        <p className="text-[11px] leading-[1.5] text-muted">
-          Every trade figure follows the coins picked. Your balance, high-water mark and
-          commissions always show the whole account.
-        </p>
+        <p className="text-[11px] leading-[1.5] text-muted">{note}</p>
         {!none && (
           <button
             type="button"

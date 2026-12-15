@@ -8,6 +8,10 @@ import FetchPositionsButton from '../components/positions/FetchPositionsButton'
 import PnlOverview from '../components/positions/PnlOverview'
 import PortfolioMetrics from '../components/positions/PortfolioMetrics'
 import PositionFilters from '../components/positions/PositionFilters'
+import CoinFilterCloud from '../components/dashboard/CoinFilterCloud'
+import CoinChips from '../components/dashboard/CoinChips'
+import { useDashboardCoins } from '../hooks/useDashboardCoins'
+import { coinKey } from '../lib/dashboardCoins'
 import ActivePositionsTable from '../components/positions/ActivePositionsTable'
 import ClosedPositionsTable from '../components/positions/ClosedPositionsTable'
 import { toActivePosition, toClosedTrade } from '../components/positions/adapters'
@@ -52,7 +56,10 @@ export default function Positions() {
 
   const [tab, setTab] = useState<Tab>('active')
   const [exchange, setExchange] = useState<ExchangeFilter>('all')
-  const [ticker, setTicker] = useState('all')
+  // The coin pick is the Dashboard's (`?coins=`, remembered per tab), so it
+  // carries between the two pages; here it narrows the rows already loaded.
+  const { coins, toggle: toggleCoin, clear: clearCoins } = useDashboardCoins()
+  const coinsKey = coins.join(',')
   const [strategy, setStrategy] = useState('all')
   const [showAnalytics, setShowAnalytics] = useState(false)
   const [page, setPage] = useState(1)
@@ -72,13 +79,10 @@ export default function Positions() {
         : [],
     [data]
   )
-  const tickers = useMemo(
-    () =>
-      Array.from(
-        new Set([...active.map((p) => p.ticker), ...closed.map((t) => t.ticker)])
-      ).sort(),
-    [active, closed]
-  )
+  const coinOk = useMemo(() => {
+    const set = new Set(coins)
+    return (ticker: string) => set.size === 0 || set.has(coinKey(ticker))
+  }, [coins])
   const strategies = useMemo(
     () => Array.from(new Set(closed.map((t) => t.strategy))).sort(),
     [closed]
@@ -89,9 +93,9 @@ export default function Positions() {
       active.filter(
         (p) =>
           (exchange === 'all' || p.exchange === exchange) &&
-          (ticker === 'all' || p.ticker === ticker)
+          coinOk(p.ticker)
       ),
-    [active, exchange, ticker]
+    [active, exchange, coinOk]
   )
 
   const closedFiltered = useMemo(
@@ -99,15 +103,15 @@ export default function Positions() {
       closed.filter(
         (t) =>
           (exchange === 'all' || t.exchange === exchange) &&
-          (ticker === 'all' || t.ticker === ticker) &&
+          coinOk(t.ticker) &&
           (strategy === 'all' || t.strategy === strategy)
       ),
-    [closed, exchange, ticker, strategy]
+    [closed, exchange, coinOk, strategy]
   )
 
   // With a chip on, the cards describe the rows the tables list — not the
   // whole account the summary was computed over.
-  const filtered = exchange !== 'all' || ticker !== 'all' || strategy !== 'all'
+  const filtered = exchange !== 'all' || coins.length > 0 || strategy !== 'all'
   const stats = useMemo(() => {
     if (!data) return null
     const s = data.summary
@@ -133,9 +137,19 @@ export default function Positions() {
     setPage(1)
   }
 
+  // A new pick starts the closed list back on its first page, like any filter.
+  const pickCoin = (key: string) => {
+    toggleCoin(key)
+    setPage(1)
+  }
+  const clearPicked = () => {
+    clearCoins()
+    setPage(1)
+  }
+
   const clearFilters = () => {
     setExchange('all')
-    setTicker('all')
+    clearCoins()
     setStrategy('all')
     setPage(1)
   }
@@ -174,12 +188,10 @@ export default function Positions() {
           <PositionFilters
             exchange={exchange}
             setExchange={applyFilter(setExchange)}
-            ticker={ticker}
-            setTicker={applyFilter(setTicker)}
             strategy={strategy}
             setStrategy={applyFilter(setStrategy)}
             onClear={clearFilters}
-            tickers={tickers}
+            coinsPicked={coins.length > 0}
             strategies={strategies}
           />
           {canFetch && <FetchPositionsButton onFetched={reload} onError={setFetchError} />}
@@ -197,6 +209,21 @@ export default function Positions() {
           </button>
         </div>
       </div>
+
+      {/* What the coin pick narrowed, with a way out; the panel itself floats
+          on the right edge (a button bottom-right on a phone). */}
+      {coins.length > 0 && (
+        <div className="mb-3">
+          <CoinChips coins={coins} onToggle={pickCoin} onClear={clearPicked} />
+        </div>
+      )}
+      <CoinFilterCloud
+        list={data.summary.coin_list ?? []}
+        coins={coins}
+        onToggle={pickCoin}
+        onClear={clearPicked}
+        note="Every card and table on this page follows the coins picked. The pick carries over to your Trading Dashboard."
+      />
 
       {fetchError && (
         <NoticeStrip icon={<AlertTriangle size={16} />} message={fetchError} tone="danger" />
@@ -253,7 +280,7 @@ export default function Positions() {
         {/* key on the filter/tab signature re-mounts the table so it replays the
             fade-slide reveal every time the category or filters change. */}
         <div
-          key={`${tab}-${exchange}-${ticker}-${strategy}-${page}`}
+          key={`${tab}-${exchange}-${coinsKey}-${strategy}-${page}`}
           className="animate-[fadeup_0.35s_ease-out]"
         >
           {tab === 'active' ? (

@@ -10,6 +10,7 @@ import DailyPnlCalendar from '../components/dashboard/DailyPnlCalendar'
 import PnlBreakdownCard from '../components/dashboard/PnlBreakdownCard'
 import AssetStrip from '../components/dashboard/AssetStrip'
 import CoinFilterCloud from '../components/dashboard/CoinFilterCloud'
+import CoinChips from '../components/dashboard/CoinChips'
 import KeyBlockedGate from '../components/dashboard/KeyBlockedGate'
 import ContactsGate from '../components/dashboard/ContactsGate'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
@@ -17,11 +18,10 @@ import { useApiData } from '../hooks/useApiData'
 import { useSessionUser } from '../hooks/useSessionUser'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { useDashboardCoins } from '../hooks/useDashboardCoins'
-import { coinName, coinsLabel } from '../lib/dashboardCoins'
+import { coinsLabel } from '../lib/dashboardCoins'
 import { EXCHANGE_META } from '../components/exchanges/meta'
 import { getDashboardSummary } from '../services/dashboard'
 import { ApiError } from '../services/api'
-import { X } from 'lucide-react'
 
 /**
  * The trading dashboard. Every figure on it is computed server-side for the
@@ -80,32 +80,7 @@ export default function Dashboard() {
             chips beside it say the page is narrowed, with a way back. */}
         {connected && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            {coins.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11.5px] font-bold text-muted">Showing</span>
-                {coins.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => toggle(k)}
-                    aria-label={`Remove ${coinName(k)}`}
-                    className="inline-flex min-h-[28px] items-center gap-1 rounded-pill border border-accent-line bg-accent-soft py-[3px] pr-1.5 pl-2.5 font-mono text-[11.5px] font-bold text-accent transition-colors hover:brightness-110"
-                  >
-                    {coinName(k)}
-                    <X size={12} />
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={clear}
-                  className="min-h-[28px] px-1.5 text-[11.5px] font-bold text-muted underline-offset-2 hover:text-text hover:underline"
-                >
-                  Every coin
-                </button>
-              </div>
-            ) : (
-              <span />
-            )}
+            {coins.length > 0 ? <CoinChips coins={coins} onToggle={toggle} onClear={clear} /> : <span />}
             <FeeBasisSwitch />
           </div>
         )}
@@ -169,7 +144,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <AssetStrip assets={data.by_asset} />
+          <AssetStrip assets={data.by_asset} picked={coins} onPick={toggle} />
         </div>
         </>
       ) : (

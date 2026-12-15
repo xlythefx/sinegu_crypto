@@ -1,16 +1,15 @@
-import { Building2, Layers, Tags, X } from 'lucide-react'
+import { Building2, Layers, X } from 'lucide-react'
 import { AVAILABLE_EXCHANGES, EXCHANGES, type ExchangeFilter } from './types'
 
 interface Props {
   exchange: ExchangeFilter
   setExchange: (v: ExchangeFilter) => void
-  ticker: string
-  setTicker: (v: string) => void
   strategy: string
   setStrategy: (v: string) => void
   onClear: () => void
+  /** A coin pick is on (the floating coin panel owns it; Clear resets it too). */
+  coinsPicked: boolean
   /** Options derived from the loaded positions. */
-  tickers: string[]
   strategies: string[]
 }
 
@@ -19,19 +18,18 @@ const FIELD =
 const SELECT =
   'border-0 bg-transparent text-text font-body text-[12.5px] font-semibold outline-none cursor-pointer max-w-[150px] max-[640px]:max-w-none max-[640px]:w-full'
 
-/** Faceted filter row: Exchange / Ticker / Strategy selects + Clear. */
+/** Faceted filter row: Exchange / Strategy selects + Clear. Coins are picked
+ *  in the floating coin panel (shared with the Trading Dashboard). */
 export default function PositionFilters({
   exchange,
   setExchange,
-  ticker,
-  setTicker,
   strategy,
   setStrategy,
   onClear,
-  tickers,
+  coinsPicked,
   strategies,
 }: Props) {
-  const hasActive = exchange !== 'all' || ticker !== 'all' || strategy !== 'all'
+  const hasActive = exchange !== 'all' || coinsPicked || strategy !== 'all'
 
   return (
     <div className="flex items-center justify-end gap-2 flex-wrap max-[640px]:justify-start">
@@ -54,24 +52,6 @@ export default function PositionFilters({
               disabled={!AVAILABLE_EXCHANGES.includes(x)}
             >
               {AVAILABLE_EXCHANGES.includes(x) ? x : `${x} (soon)`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className={`${FIELD} max-[640px]:flex-1 max-[640px]:basis-[140px]`}>
-        <Tags size={14} />
-        <select
-          className={SELECT}
-          value={ticker}
-          onChange={(e) => setTicker(e.target.value)}
-          aria-label="Filter by ticker"
-        >
-          <option className="bg-surface text-text" value="all">
-            All Tickers
-          </option>
-          {tickers.map((t) => (
-            <option key={t} className="bg-surface text-text" value={t}>
-              {t}
             </option>
           ))}
         </select>

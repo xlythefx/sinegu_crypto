@@ -8,8 +8,13 @@ import type { ActivePosition, ClosedTrade, Exchange } from './types'
 import { strategyKey } from '../../lib/tradeScope'
 
 const num = (v: string | null): number => (v === null ? 0 : Number(v))
-/** A price that may not be recorded — null stays null, never $0. */
-const price = (v: string | null): number | null => (v === null ? null : Number(v))
+/** A price that may not be recorded — null (or a missing field) stays null,
+ *  never $0 and never NaN. */
+const price = (v: string | null | undefined): number | null => {
+  if (v === null || v === undefined || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
 
 /** The venue label for a row; rows from an API that predates the `exchange`
  *  column are Binance rows. */
