@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'user-analytics-subpages',
+    date: '2026-12-15',
+    kind: 'improved',
+    area: 'User Management',
+    title: 'A customer’s Performance Analytics now has sub-pages',
+    summary:
+      'The Performance Analytics tab on a customer’s profile was one long page of about fourteen cards, with the profit repeated on four of them. It now opens on six key figures (profit, return, trades, win rate, max drawdown, exchange fees) and six short sub-pages: Summary, Returns, Risk, Coins, Money and Trades. No figure changed, only where each one sits.',
+    howItWorks: [
+      'Example: open a customer, then Performance Analytics. The filters are folded into one line ("Showing: All exchanges · All time · Every coin"); "Edit filters" opens them. Under it, the six figures, then the sub-page tabs.',
+      'Summary: the profit chart and the average, best and worst day. Returns: month by month with each month’s bill, and the weekdays. Risk: drawdown, Sharpe, win/loss figures. Coins: profit per coin and open positions. Money: deposits, withdrawals and the exchange fees. Trades: every closed trade in the view.',
+      'Filters apply to every sub-page, and the sub-page is in the address, so a shared link or the Back button opens the same view. On a phone the tabs scroll sideways.',
+    ],
+    technical: [
+      'AnalyticsView takes `subpages` (set only by UserAnalyticsTab): the same card elements, placed per `?view=summary|returns|risk|coins|money|trades` (useUrlFilters), re-keyed on the view for the fadeup reveal. New AnalyticsFiguresStrip; AnalyticsFilterPanel `foldable` (localStorage pixel-alpha.analytics-filters); AnalyticsKpis `hideTotal`. The trader’s /dashboard/analytics is unchanged.',
+    ],
+    links: [{ label: 'User Management', href: '/admin/users' }],
+  },
+  {
     id: 'coin-filter-cards-and-positions',
     date: '2026-12-15',
     kind: 'improved',

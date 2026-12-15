@@ -1367,6 +1367,12 @@ write there (see "Creatives" above).
   {date}" footer. It forces AOS nodes visible for the capture and retries
   without embedded fonts if the Google Fonts embed fails. The trader's own
   `/dashboard/analytics` passes no `capture` and is unchanged.
+  **Since 2026-12-15 that tab is split into sub-pages** (the user picked
+  design "A"): `AnalyticsView subpages` folds the filters into one line,
+  shows `AnalyticsFiguresStrip` (profit, return, trades, win rate, max
+  drawdown, fees) and places the SAME card elements under
+  `?view=summary|returns|risk|coins|money|trades`. A new analytics card
+  joins the `cards` object once and gets a place in both layouts.
 - **"P&L card" button on user detail, every staff role** (2026-09-28,
   `components/admin/pnl-card/`, math in `lib/pnlCard.ts`): a shareable PNG
   for Today / This week / This month / All time — the days' % ADDED (chained

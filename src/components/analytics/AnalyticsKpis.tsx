@@ -27,11 +27,15 @@ interface AnalyticsKpisProps {
   afterFees?: boolean
   /** The Total Return % after fees (afterFees only). */
   totalReturnPctNet?: number | null
+  /** Leave out the Total Return hero (the admin's sub-pages, whose figures
+   *  strip already shows the return and the profit). */
+  hideTotal?: boolean
 }
 
 // The four small figures beside the Total Return hero (2026-12-09: a 2 × 2
 // grid in the page's narrow right column, values on DESIGN.md's 18px step).
-const CARD = 'rounded-card px-4 py-3.5 border border-border bg-surface flex flex-col gap-1.5 min-w-0'
+const CARD =
+  'rounded-card px-4 py-3.5 border border-border bg-surface flex flex-col gap-1.5 min-w-0'
 const LABEL =
   'inline-flex items-center gap-[5px] text-[10.5px] font-extrabold tracking-[0.5px] text-faint uppercase'
 const VALUE = 'font-mono text-[18px] font-extrabold tracking-[-0.3px]'
@@ -55,6 +59,7 @@ export default function AnalyticsKpis({
   fees,
   afterFees = false,
   totalReturnPctNet = null,
+  hideTotal = false,
 }: AnalyticsKpisProps) {
   const feesSince = fees.trades_without_fee > 0 ? fees.since : null
   const basis = afterFees ? 'after fees' : 'before fees'
@@ -64,15 +69,17 @@ export default function AnalyticsKpis({
 
   return (
     <div className="flex flex-col gap-stack" data-aos="fade-up" data-aos-delay="200">
-      <TotalReturnCard
-        totalReturnPct={totalReturnPct}
-        totalReturnAbs={totalReturnAbs}
-        totalReturnAbsNet={totalReturnAbsNet}
-        filtered={filtered}
-        feesSince={feesSince}
-        afterFees={afterFees}
-        totalReturnPctNet={totalReturnPctNet}
-      />
+      {!hideTotal && (
+        <TotalReturnCard
+          totalReturnPct={totalReturnPct}
+          totalReturnAbs={totalReturnAbs}
+          totalReturnAbsNet={totalReturnAbsNet}
+          filtered={filtered}
+          feesSince={feesSince}
+          afterFees={afterFees}
+          totalReturnPctNet={totalReturnPctNet}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-3 min-[700px]:max-[1100px]:grid-cols-4">
         <div className={CARD}>
@@ -83,7 +90,12 @@ export default function AnalyticsKpis({
             {avgDailyPnl === null || avgDailyPnlNet === null || avgShown === null ? (
               '—'
             ) : (
-              <PnlBreakdown gross={avgDailyPnl} net={avgDailyPnlNet} feesSince={feesSince} heading="Per trading day">
+              <PnlBreakdown
+                gross={avgDailyPnl}
+                net={avgDailyPnlNet}
+                feesSince={feesSince}
+                heading="Per trading day"
+              >
                 {fmtSignedMoney(avgShown)}
               </PnlBreakdown>
             )}
@@ -109,8 +121,9 @@ export default function AnalyticsKpis({
           </div>
           {fees.trades_without_fee > 0 && (
             <div className="text-[10.5px] text-faint font-semibold leading-[1.45]">
-              Recorded from {fmtMediumDate(fees.since)} — {fees.trades_without_fee.toLocaleString('en-US')}{' '}
-              earlier trade{fees.trades_without_fee === 1 ? '' : 's'} show the same figure before and after.
+              Recorded from {fmtMediumDate(fees.since)} —{' '}
+              {fees.trades_without_fee.toLocaleString('en-US')} earlier trade
+              {fees.trades_without_fee === 1 ? '' : 's'} show the same figure before and after.
             </div>
           )}
         </div>
@@ -119,9 +132,15 @@ export default function AnalyticsKpis({
           <span className={LABEL}>
             <ArrowUp size={13} className="text-green" aria-hidden="true" /> Best Day
           </span>
-          <div className={`${VALUE} ${bestShown !== null && bestShown < 0 ? 'text-red' : 'text-green'}`}>
+          <div
+            className={`${VALUE} ${bestShown !== null && bestShown < 0 ? 'text-red' : 'text-green'}`}
+          >
             {bestDay && bestShown !== null ? (
-              <PnlBreakdown gross={bestDay.pnl} net={bestDay.pnl_net} heading={fmtMediumDate(bestDay.date)}>
+              <PnlBreakdown
+                gross={bestDay.pnl}
+                net={bestDay.pnl_net}
+                heading={fmtMediumDate(bestDay.date)}
+              >
                 {fmtSignedMoney(bestShown)}
               </PnlBreakdown>
             ) : (
@@ -137,9 +156,15 @@ export default function AnalyticsKpis({
           <span className={LABEL}>
             <ArrowDown size={13} className="text-red" aria-hidden="true" /> Worst Day
           </span>
-          <div className={`${VALUE} ${worstShown !== null && worstShown >= 0 ? 'text-green' : 'text-red'}`}>
+          <div
+            className={`${VALUE} ${worstShown !== null && worstShown >= 0 ? 'text-green' : 'text-red'}`}
+          >
             {worstDay && worstShown !== null ? (
-              <PnlBreakdown gross={worstDay.pnl} net={worstDay.pnl_net} heading={fmtMediumDate(worstDay.date)}>
+              <PnlBreakdown
+                gross={worstDay.pnl}
+                net={worstDay.pnl_net}
+                heading={fmtMediumDate(worstDay.date)}
+              >
                 {fmtSignedMoney(worstShown)}
               </PnlBreakdown>
             ) : (

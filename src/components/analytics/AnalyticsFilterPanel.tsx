@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarRange, Layers, SlidersHorizontal, X } from 'lucide-react'
+import { CalendarRange, ChevronDown, Layers, SlidersHorizontal, X } from 'lucide-react'
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
 import ChipFilterPanel, { type ChipOption } from './ChipFilterPanel'
 import OpenDateInput from '../ui/OpenDateInput'
@@ -36,6 +36,22 @@ interface AnalyticsFilterPanelProps {
   onStrategiesClear: () => void
 
   onClearAll: () => void
+
+  /**
+   * Fold the panel into one line ("Showing: … · Edit filters"), closed by
+   * default and remembered per device (the admin's read of one user,
+   * 2026-12-15, where the figures and sub-pages sit right under it).
+   */
+  foldable?: boolean
+}
+
+const FOLD_KEY = 'pixel-alpha.analytics-filters'
+function readOpen(): boolean {
+  try {
+    return window.localStorage.getItem(FOLD_KEY) === 'open'
+  } catch {
+    return false
+  }
 }
 
 const DATE_INPUT =
@@ -47,8 +63,7 @@ const CHIP_BASE =
 const TAB_BASE =
   'inline-flex items-center justify-center gap-2 text-center py-[9px] px-2 rounded-btn text-[12.5px] cursor-pointer transition-colors'
 const TAB_ON = 'bg-surface border border-border font-bold text-text'
-const TAB_OFF =
-  'font-semibold text-muted border border-transparent bg-transparent hover:text-text'
+const TAB_OFF = 'font-semibold text-muted border border-transparent bg-transparent hover:text-text'
 
 const BADGE =
   'inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-pill font-mono text-[10px] font-bold'
@@ -114,8 +129,19 @@ export default function AnalyticsFilterPanel({
   onStrategyMode,
   onStrategiesClear,
   onClearAll,
+  foldable = false,
 }: AnalyticsFilterPanelProps) {
   const [tab, setTab] = useState<Tab>('scope')
+  const [openState, setOpenState] = useState(readOpen)
+  const open = !foldable || openState
+  const setOpen = (v: boolean) => {
+    setOpenState(v)
+    try {
+      window.localStorage.setItem(FOLD_KEY, v ? 'open' : 'closed')
+    } catch {
+      /* private mode: the choice lasts this visit */
+    }
+  }
 
   const hasDates = filters.from !== '' || filters.to !== ''
   const dateLabel = !hasDates
@@ -128,9 +154,7 @@ export default function AnalyticsFilterPanel({
 
   // EXCHANGE_META is keyed by ExchangeKind, so narrow before indexing it.
   const activeExchange = EXCHANGE_ORDER.find((key) => key === filters.exchange)
-  const exchangeLabel = activeExchange
-    ? EXCHANGE_META[activeExchange].label
-    : filters.exchange
+  const exchangeLabel = activeExchange ? EXCHANGE_META[activeExchange].label : filters.exchange
 
   const anyActive =
     filters.exchange !== 'all' || hasDates || symbols.size > 0 || strategies.size > 0
@@ -151,10 +175,70 @@ export default function AnalyticsFilterPanel({
       ? 'text-green bg-[color-mix(in_srgb,var(--green)_18%,transparent)]'
       : 'text-red bg-[color-mix(in_srgb,var(--red)_18%,transparent)]'
 
+  const pills = (
+    <div className="flex flex-wrap items-center gap-2">
+      {filters.exchange !== 'all' && (
+        <SummaryPill label={exchangeLabel} tone="accent" onClear={() => onExchange('all')} />
+      )}
+      {hasDates && <SummaryPill label={dateLabel} tone="accent" onClear={onClearDates} />}
+      {symbols.size > 0 && (
+        <SummaryPill
+          label={`${symbols.size} ticker${symbols.size > 1 ? 's' : ''} ${symbolMode}d`}
+          tone={symbolMode === 'include' ? 'green' : 'red'}
+          onClear={onSymbolsClear}
+        />
+      )}
+      {strategies.size > 0 && (
+        <SummaryPill
+          label={`${strategies.size} strateg${strategies.size > 1 ? 'ies' : 'y'} ${strategyMode}d`}
+          tone={strategyMode === 'include' ? 'green' : 'red'}
+          onClear={onStrategiesClear}
+        />
+      )}
+      <button
+        type="button"
+        onClick={onClearAll}
+        className="text-[11.5px] font-bold text-muted underline underline-offset-2 cursor-pointer hover:text-text"
+      >
+        Clear all
+      </button>
+    </div>
+  )
+
+  if (!open) {
+    return (
+      <section className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-border bg-surface px-4 py-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-accent-line bg-accent-soft text-accent">
+          <SlidersHorizontal size={15} />
+        </span>
+        <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">
+          Showing
+        </span>
+        {anyActive ? (
+          pills
+        ) : (
+          <span className="text-[13px] text-text">
+            All exchanges · All time · Every coin · Every strategy
+          </span>
+        )}
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-btn border border-accent-line bg-accent-soft px-3.5 text-[12.5px] font-bold text-accent cursor-pointer hover:brightness-110"
+        >
+          Edit filters
+          <ChevronDown size={14} />
+        </button>
+      </section>
+    )
+  }
+
   return (
     <section
       className="rounded-card p-card border border-border bg-surface"
-      data-aos="fade-up"
+      data-aos={foldable ? undefined : 'fade-up'}
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 mb-3.5">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -169,41 +253,20 @@ export default function AnalyticsFilterPanel({
           </div>
         </div>
 
-        {anyActive && (
-          <div className="flex flex-wrap items-center gap-2">
-            {filters.exchange !== 'all' && (
-              <SummaryPill
-                label={exchangeLabel}
-                tone="accent"
-                onClear={() => onExchange('all')}
-              />
-            )}
-            {hasDates && (
-              <SummaryPill label={dateLabel} tone="accent" onClear={onClearDates} />
-            )}
-            {symbols.size > 0 && (
-              <SummaryPill
-                label={`${symbols.size} ticker${symbols.size > 1 ? 's' : ''} ${symbolMode}d`}
-                tone={symbolMode === 'include' ? 'green' : 'red'}
-                onClear={onSymbolsClear}
-              />
-            )}
-            {strategies.size > 0 && (
-              <SummaryPill
-                label={`${strategies.size} strateg${strategies.size > 1 ? 'ies' : 'y'} ${strategyMode}d`}
-                tone={strategyMode === 'include' ? 'green' : 'red'}
-                onClear={onStrategiesClear}
-              />
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          {anyActive && pills}
+          {foldable && (
             <button
               type="button"
-              onClick={onClearAll}
-              className="text-[11.5px] font-bold text-muted underline underline-offset-2 cursor-pointer hover:text-text"
+              onClick={() => setOpen(false)}
+              aria-expanded
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-btn border border-border px-3 text-[12px] font-bold text-muted cursor-pointer hover:text-text hover:border-accent-line"
             >
-              Clear all
+              Done
+              <ChevronDown size={13} className="rotate-180" />
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-1 bg-surface2 border border-hair rounded-xl p-[5px] mb-4">
@@ -256,10 +319,7 @@ export default function AnalyticsFilterPanel({
                         className={`${CHIP_BASE} border-hair bg-surface2 text-faint opacity-60 cursor-not-allowed`}
                         title="Coming soon"
                       >
-                        <i
-                          className="w-2 h-2 rounded-full"
-                          style={{ background: meta.color }}
-                        />
+                        <i className="w-2 h-2 rounded-full" style={{ background: meta.color }} />
                         {meta.label}
                         <span className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-muted">
                           Soon
@@ -278,10 +338,7 @@ export default function AnalyticsFilterPanel({
                       }`}
                       onClick={() => onExchange(key)}
                     >
-                      <i
-                        className="w-2 h-2 rounded-full"
-                        style={{ background: meta.color }}
-                      />
+                      <i className="w-2 h-2 rounded-full" style={{ background: meta.color }} />
                       {meta.label}
                     </button>
                   )
