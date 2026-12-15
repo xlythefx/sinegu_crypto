@@ -99,9 +99,12 @@ function FasterCard({
   const [faster, setFaster] = useState(100)
   const saving = fasterSaving(points, fit, faster)
   const days = daySpan(from, to)
-  const perMonth = (saving.usd / days) * 30
+  const month = (usd: number) => (usd / days) * 30
   const per100 = fit.perHundredMs
   const slowerWorse = per100 !== null && per100 > 0
+  // Green only for a saving the data is sure of; a trend inside the noise is greyed.
+  const sure = fit.clear && slowerWorse && saving.usd > 0.005
+  const tone = fit.clear ? '' : 'text-muted'
 
   let verdict: string
   if (fit.n < FIT_MIN_FILLS || per100 === null) {
@@ -109,7 +112,7 @@ function FasterCard({
   } else if (!fit.clear) {
     verdict = `No clear link in this view: slower fills got about the same prices as faster ones (each extra 100 ms: ${
       per100 >= 0 ? '+' : '−'
-    }${fmtPctOfBps(per100, 3)}, within the noise). Being faster would not be expected to save money here.`
+    }${fmtPctOfBps(per100, 3)}, within the noise). The figures below follow the trend line anyway, but their range runs through $0: the real saving could be nothing.`
   } else if (!slowerWorse) {
     verdict = `Slower fills got slightly better prices here (each extra 100 ms: ${fmtPctOfBps(per100, 3)} better), often the market coming back after a jump. Being faster would not have saved money.`
   } else {
@@ -145,15 +148,19 @@ function FasterCard({
       <div className="mt-4 grid grid-cols-3 gap-2.5 max-[560px]:grid-cols-1">
         <Figure
           label="Saved in this view"
-          value={fit.clear && slowerWorse ? fmtUsdShort(saving.usd) : '$0'}
-          sub={`on ${saving.fills.toLocaleString()} fills`}
-          good={fit.clear && slowerWorse && saving.usd > 0.005}
+          value={signedUsd(saving.usd)}
+          sub={`likely ${signedUsd(saving.low)} to ${signedUsd(saving.high)} · ${saving.fills.toLocaleString()} fills`}
+          good={sure}
+          tone={tone}
         />
         <Figure
           label="About per month"
-          value={fit.clear && slowerWorse ? fmtUsdShort(perMonth) : '$0'}
-          sub={`from ${days} ${days === 1 ? 'day' : 'days'} in view`}
-          good={fit.clear && slowerWorse && perMonth > 0.005}
+          value={signedUsd(month(saving.usd))}
+          sub={`likely ${signedUsd(month(saving.low))} to ${signedUsd(month(saving.high))} · from ${days} ${
+            days === 1 ? 'day' : 'days'
+          }`}
+          good={sure}
+          tone={tone}
         />
         <Figure
           label="What they cost"
@@ -162,18 +169,37 @@ function FasterCard({
         />
       </div>
       <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
-        This follows the trend line: it shows that slower fills went with other prices, not that the delay caused
-        it. Each fill is moved sooner by the amount on the slider, never below 0 ms.
+        A plus means money saved, a minus that being faster would have cost. "Likely" is the range the data allows
+        (95% sure). This follows the trend line: it shows that slower fills went with other prices, not that the
+        delay caused it. Each fill is moved sooner by the amount on the slider, never below 0 ms.
       </p>
     </InsightCard>
   )
 }
 
-function Figure({ label, value, sub, good }: { label: string; value: string; sub: string; good?: boolean }) {
+/** "+$1.20" saved, "−$0.40" cost, "$0.00" for under half a cent. */
+function signedUsd(usd: number): string {
+  if (Math.abs(usd) < 0.005) return '$0.00'
+  return `${usd > 0 ? '+' : '−'}${fmtUsdShort(usd)}`
+}
+
+function Figure({
+  label,
+  value,
+  sub,
+  good,
+  tone = '',
+}: {
+  label: string
+  value: string
+  sub: string
+  good?: boolean
+  tone?: string
+}) {
   return (
     <div className="rounded-row border border-border bg-surface2 px-3.5 py-3">
       <div className="text-[11.5px] text-muted">{label}</div>
-      <div className={`font-display text-[20px] font-extrabold leading-tight ${good ? 'text-green' : ''}`}>{value}</div>
+      <div className={`font-display text-[20px] font-extrabold leading-tight ${good ? 'text-green' : tone}`}>{value}</div>
       <div className="mt-0.5 text-[11px] text-faint">{sub}</div>
     </div>
   )

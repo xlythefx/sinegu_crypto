@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'execution-faster-slider-range',
+    date: '2026-12-15',
+    kind: 'fixed',
+    area: 'Execution quality',
+    title: 'The "What if orders filled faster?" slider now always answers, with a range',
+    summary:
+      'On Speed vs price, moving the slider used to change nothing whenever the data showed no clear link between speed and price: every figure stayed at $0, so it looked broken. It now always shows what the trend line says, plus the range the data allows. A plus means money saved, a minus that being faster would have cost.',
+    howItWorks: [
+      'Example: 100 fills, no clear link. At 100 ms the card reads "−$0.12, likely −$0.90 to +$0.65"; at 300 ms "−$0.36, likely −$2.70 to +$1.95". The range runs through $0, so the honest reading is "could be nothing", and the figures stay grey.',
+      'When the link IS clear (slower fills got worse prices), the saving is shown in green and its range stays above $0.',
+      '"About per month" moves the same way, scaled from the days in view.',
+    ],
+    technical: [
+      'lib/executionFills.ts fasterSaving: adds low/high = (slope ± 2 SE) × Σ(ms cut × notional). SpeedTab FasterCard shows signed figures always; green only when clear and saving > 0, grey when not clear. Tests in lib/executionFills.test.ts.',
+    ],
+    links: [{ label: 'Speed vs price', href: '/admin/execution?view=speed' }],
+  },
+  {
     id: 'execution-lab-tabs',
     date: '2026-12-15',
     kind: 'new',

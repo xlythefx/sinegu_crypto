@@ -1704,9 +1704,11 @@ The user: "order speed over time + slippage estimation for coins", read only.
   Every fill (`components/admin/execution/tabs/`, math in
   `lib/executionFills.ts` + `lib/executionForecast.ts`). `?vs=arrival`
   switches every tab to "our own part". Rules: the speed trend is called a
-  link only when |slope| ≥ 2 standard errors on ≥ 30 fills, and the
-  "what if faster" dollars are $0 otherwise (a correlation, which the card
-  says). The forecast is a SEEDED day-level bootstrap of the days in view,
+  link only when |slope| ≥ 2 standard errors on ≥ 30 fills. The "what if
+  faster" dollars ALWAYS follow the slider (the user, same day: showing $0
+  read as a broken slider), with a "likely" range = slope ± 2 SE; they are
+  green only when the link is clear, grey otherwise, and the card says the
+  range runs through $0 (a correlation, which the card also says). The forecast is a SEEDED day-level bootstrap of the days in view,
   quiet days as $0, so a reload draws the same picture. The signal basis
   falls back per fill to the market on arrival (QuantLab alerts carry no
   price). A 3D surface was offered and replaced by the heatmap (readable on

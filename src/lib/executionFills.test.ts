@@ -93,6 +93,20 @@ describe('speed vs price', () => {
     expect(saving.usd).toBeCloseTo(0.15, 6)
     expect(saving.bps).toBeCloseTo(0.75, 6)
     expect(saving.actualUsd).toBeCloseTo(1.0, 6)
+    // The range: slope 1 ± 2 × 0.1 bp per 100 ms → 0.8 … 1.2 times the saving.
+    expect(saving.low).toBeCloseTo(0.12, 6)
+    expect(saving.high).toBeCloseTo(0.18, 6)
+  })
+
+  it('moves with the slider even when the trend is unclear, with a range through 0', () => {
+    const points = speedPoints([fill({ first_fill_ms: 300 }), fill({ first_fill_ms: 500 })], 'signal')
+    const fit = { n: 40, perHundredMs: -0.1, se: 0.3, clear: false, meanMs: 0, meanBps: 0 }
+    const at100 = fasterSaving(points, fit, 100)
+    const at300 = fasterSaving(points, fit, 300)
+    expect(at100.usd).toBeCloseTo(-0.02, 6)
+    expect(at300.usd).toBeCloseTo(-0.06, 6)
+    expect(at300.low).toBeLessThan(0)
+    expect(at300.high).toBeGreaterThan(0)
   })
 })
 

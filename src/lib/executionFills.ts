@@ -129,6 +129,12 @@ export function speedFit(points: SpeedPoint[]): SpeedFit {
 export interface FasterSaving {
   /** Dollars the trend says would have been saved (negative = it would have cost). */
   usd: number
+  /**
+   * The same with the trend at two standard errors either side: the range the
+   * data allows, low ≤ high. When it spans 0 the true saving could be nothing.
+   */
+  low: number
+  high: number
   /** The same over everything traded on those fills, bp. */
   bps: number
   /** What those fills actually cost against the yardstick, dollars. */
@@ -145,16 +151,30 @@ export interface FasterSaving {
  */
 export function fasterSaving(points: SpeedPoint[], fit: SpeedFit, fasterMs: number): FasterSaving {
   const perMs = (fit.perHundredMs ?? 0) / 100
-  let usd = 0
+  const seMs = (fit.se ?? 0) / 100
+  // The saving is the slope times this "exposure" (ms cut × dollars traded),
+  // so the range is the slope's range times the same exposure.
+  let exposure = 0
   let actualUsd = 0
   let notional = 0
   for (const p of points) {
     const cut = Math.min(Math.max(0, fasterMs), p.ms)
-    usd += ((perMs * cut) / 10_000) * p.usd
+    exposure += (cut / 10_000) * p.usd
     actualUsd += (p.bps / 10_000) * p.usd
     notional += p.usd
   }
-  return { usd, bps: notional > 0 ? (usd / notional) * 10_000 : 0, actualUsd, fills: points.length, notional }
+  const usd = perMs * exposure
+  const a = (perMs - 2 * seMs) * exposure
+  const b = (perMs + 2 * seMs) * exposure
+  return {
+    usd,
+    low: Math.min(a, b),
+    high: Math.max(a, b),
+    bps: notional > 0 ? (usd / notional) * 10_000 : 0,
+    actualUsd,
+    fills: points.length,
+    notional,
+  }
 }
 
 // --- The spread of fill prices ---------------------------------------------
