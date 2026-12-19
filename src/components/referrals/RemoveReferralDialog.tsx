@@ -31,7 +31,7 @@ export default function RemoveReferralDialog({
     setBusy(true)
     setError(null)
     try {
-      await removeMember(member.userUniId)
+      await removeMember(member.memberId)
       onRemoved()
     } catch (err) {
       setError(getApiErrorMessage(err, 'Could not remove this member.'))

@@ -1896,6 +1896,56 @@ rules that came out of it:
   SSH with a password. They are named in the report so the next audit does
   not raise them as new.
 
+## Trader dashboard audit (2026-12-19)
+
+An audit of every trader page and every API route a trader can call (plan:
+`~/.claude/plans/aaudit-the-user-dashboard-delegated-swing-of-426164c9-ff10-4405-bb3f-21fd52058c86.md`,
+four phases). No IDOR, injection or role hole was found. The rules it added:
+
+- **Every `throttle:` in `routes/api.php` carries its own name or prefix.**
+  A plain `throttle:N,1` keys on the user alone (the IP for a guest), so all
+  of one caller's numeric throttles SHARE ONE COUNTER: the pay sheet's poll
+  used up the claim route's ten, and the home page's public calls used up
+  Discord sign-in's five. Write `throttle:N,M,prefix`, or a named limiter.
+  There is deliberately NO global API limiter (the engine, the webhooks and
+  the PC agent share the `api` group).
+- **Signed-in writes are limited per user**
+  (`AppServiceProvider::configureTraderLimiting`): `trader-password` (5/min +
+  20/h, on every route that checks the CURRENT password: change-password, the
+  profile's email change, Discord link), `exchange-connect` (6/min, 20/day),
+  `profile-image`, `trader-write` (60/min). A new trader write route gets one.
+- **Code emails have a ceiling over the 60 s cooldown**
+  (`App\Services\Auth\MailSendCap`: 5/hour and 10/day per account AND per
+  recipient; 429 `SEND_LIMIT`; forgot-password stays a silent 200).
+- **A name is a name** (`App\Services\Auth\PersonName::rules`, client twin
+  `lib/personName.ts`): letters, digits, spaces and `. ' - _`, ≤ 100. An email
+  that can reach an unproven address greets with `PersonName::greeting`
+  (first word, letters only), never the raw name.
+- **Connecting Discord takes the account password** (`current_password` on
+  `POST /user/discord/link`, checked before the code is spent). The sign-in
+  link step is capped 5 wrong passwords a minute per ACCOUNT, and an
+  unverified Discord email never reaches an existing account's password step
+  (409 `DISCORD_EMAIL_UNVERIFIED`).
+- **A referrer sees a first name and their own commission, nothing else**
+  (`ReferralService::memberForReferrer`; the user decided). Never the
+  referred person's P&L, fee rates, fees, unpaid status or uni_id; an unpaid
+  one reads `inactive`. `member_id` = the tracking row. `ReferralMemberPrivacyTest`
+  pins the exact key list: a new field for referrers joins that list on purpose.
+- **A TXID claim settles only an invoice that was ASKED about the payment**
+  (in `candidate_invoice_ids`). Any other claim on an unplaced payment is
+  HELD (`tron_payment_claims.outcome = held`, 202 `CLAIM_HELD`, prompt state
+  `under_review`): team email `team-payment-claim-held`, Overview
+  `attention.held_claims`, Crypto Transfers `?status=claimed`. An admin's
+  attribute / ignore closes it (`TronPaymentClaims::closeHeld`); "Close
+  claim" turns it down. The user decided, accepting that an honest customer
+  who paid without the pay sheet waits for a person.
+- **Payout wallets are TRC20 only, checked with `TronAddress::isValid`**, at
+  most 10 wallets and 10 banks (`PAYOUT_LIMIT`).
+- **The trader's position rows carry no `api_key`**; the public track record
+  reduces `symbols` / `exclude_symbols` to coins the master traded before the
+  cache key (the echo still says what was asked); `Invoice::account()` reads
+  the invoice's own venue.
+
 ## Owner to-do list — Admin → To be Done (`/admin/todo`, 2026-09-21)
 
 **Whenever a feature leaves work only the OWNER can do — register at a third

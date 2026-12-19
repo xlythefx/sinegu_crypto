@@ -1,7 +1,11 @@
 import type { ExchangeKind } from './exchanges'
 
-/** User-surface member status (the backend maps internal "overdue" → "suspended" here). */
-export type MemberStatus = 'new' | 'active' | 'suspended'
+/**
+ * What a referrer is told about one referred person: trading, not connected
+ * yet, or not trading. The reason for "inactive" (an unpaid invoice, say) is
+ * that person's own business and is never sent.
+ */
+export type MemberStatus = 'new' | 'active' | 'inactive'
 /** Admin-surface member status (same rule, admin label). */
 export type AdminMemberStatus = 'new' | 'active' | 'overdue'
 export type PaymentReleaseStatus = 'n_a' | 'pending' | 'partial' | 'paid'
@@ -37,8 +41,32 @@ interface ReferralMemberBase {
   unrealizedPercentage: number | null
 }
 
-export interface ReferralMember extends ReferralMemberBase {
+/** The referrer's own commission from one person, per exchange. */
+export interface MemberCommission {
+  exchange: ExchangeKind
+  paidCommission: number
+  releasedCommission: number
+  unreleasedCommission: number
+}
+
+/**
+ * One referred person as their REFERRER sees them (owner decision,
+ * 2026-12-19): first name, joined, active or not, and the commission earned
+ * from them. No P&L, fee rates, unpaid status or account id — the API does
+ * not send them (ReferralMemberPrivacyTest pins the list).
+ */
+export interface ReferralMember {
+  /** The network link's own id (what "remove" takes) — not the person's. */
+  memberId: number
+  /** First name only. */
+  name: string
+  referredAt: string | null
   status: MemberStatus
+  lastEarningsMonth: string | null
+  /** Server-computed commission on their latest paid month — never multiplied here. */
+  yourFee: number | null
+  paymentReleaseStatus: PaymentReleaseStatus
+  commission: MemberCommission[]
 }
 
 export interface AdminReferralMember extends ReferralMemberBase {

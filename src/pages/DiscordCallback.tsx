@@ -14,13 +14,14 @@ import {
 } from '../components/auth/authClasses'
 import { DiscordMark } from '../components/ui/BrandIcons'
 import { consumeDiscordFlow } from '../lib/discordOAuth'
-import { isLoggedIn, saveUser } from '../lib/session'
+import { getUser, isLoggedIn, saveUser } from '../lib/session'
 import { ApiError } from '../services/api'
 import {
   exchangeDiscordCode,
   linkDiscord,
   linkDiscordWithPassword,
 } from '../services/discord'
+import type { AuthUser } from '../types/auth'
 import type { DiscordProfile } from '../types/discord'
 
 /** Hand-off to the Terms page (same tab from here on, so sessionStorage is right). */
@@ -29,6 +30,8 @@ export const DISCORD_SIGNUP_KEY = 'pa:discord-signup'
 type Phase =
   | { kind: 'exchanging' }
   | { kind: 'password'; linkToken: string; profile: DiscordProfile }
+  /** Settings → Connect Discord: the account's password before it is attached. */
+  | { kind: 'confirm'; code: string; returnTo: string }
   | { kind: 'mismatch' }
   | { kind: 'denied' }
   | { kind: 'error'; message: string }
@@ -89,12 +92,22 @@ export default function DiscordCallback() {
         setPhase({ kind: 'error', message: 'Sign in first, then connect Discord from Settings.' })
         return
       }
+      // An account with a password proves itself with it first; one created
+      // through Discord has none to ask for.
+      if (getUser()?.has_password !== false) {
+        setPhase({ kind: 'confirm', code, returnTo: flow.returnTo })
+        return
+      }
       linkDiscord(code)
         .then((res) => {
           saveUser(res.user)
           navigate(flow.returnTo, { replace: true, state: { discordLinked: true } })
         })
-        .catch(fail)
+        .catch((err) => {
+          if (err instanceof ApiError && err.errorCode === 'PASSWORD_REQUIRED') {
+            setPhase({ kind: 'confirm', code, returnTo: flow.returnTo })
+          } else fail(err)
+        })
       return
     }
 
@@ -145,6 +158,17 @@ export default function DiscordCallback() {
           profile={phase.profile}
           onDone={() => navigate('/dashboard', { replace: true })}
           onExpired={() => setPhase({ kind: 'mismatch' })}
+          onRefused={(message) => setPhase({ kind: 'error', message })}
+        />
+      )}
+
+      {phase.kind === 'confirm' && (
+        <ConfirmLinkStep
+          code={phase.code}
+          onDone={(user) => {
+            saveUser(user)
+            navigate(phase.returnTo, { replace: true, state: { discordLinked: true } })
+          }}
           onRefused={(message) => setPhase({ kind: 'error', message })}
         />
       )}
@@ -201,6 +225,88 @@ export default function DiscordCallback() {
         </>
       )}
     </AuthFrame>
+  )
+}
+
+/**
+ * Settings → Connect Discord, last step: the account's password. Connecting
+ * Discord adds a way to sign in, so being signed in is not enough on its own
+ * (a stolen session would attach someone else's Discord). A wrong password
+ * can be retried here — the API checks it before it spends Discord's code.
+ */
+function ConfirmLinkStep({
+  code,
+  onDone,
+  onRefused,
+}: {
+  code: string
+  onDone: (user: AuthUser) => void
+  onRefused: (message: string) => void
+}) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (loading) return
+    setError(null)
+    setLoading(true)
+    try {
+      const res = await linkDiscord(code, password)
+      onDone(res.user)
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.errorCode === 'INVALID_PASSWORD' || err.errorCode === 'PASSWORD_REQUIRED') {
+          setError('Incorrect password. Please try again.')
+        } else if (err.status === 429) {
+          setError('Too many attempts. Wait a minute and try again.')
+        } else {
+          onRefused(err.message || 'Could not connect Discord to this account.')
+        }
+      } else {
+        setError('Something went wrong. Please try again.')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <>
+      <span className={ICON_CHIP}>
+        <KeyRound size={20} />
+      </span>
+      <h1 className={`${TITLE} mt-4`}>Confirm it's you</h1>
+      <p className={SUBTITLE}>
+        Connecting Discord adds a way to sign in to your account. Enter your Pixel
+        Alpha password to finish.
+      </p>
+
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <input
+          type="password"
+          placeholder="Account password"
+          autoComplete="current-password"
+          className={INPUT}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoFocus
+          required
+        />
+        {error && (
+          <p className={ERROR} role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className={BUTTON} disabled={loading}>
+          {loading ? 'Please wait…' : 'Connect Discord'}
+        </button>
+      </form>
+      <Link to="/dashboard/settings" className={`${BUTTON_GHOST} mt-3`}>
+        Cancel
+      </Link>
+    </>
   )
 }
 

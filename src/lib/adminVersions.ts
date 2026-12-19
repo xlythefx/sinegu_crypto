@@ -14,6 +14,60 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'audit-referrals-privacy',
+    date: '2026-12-19',
+    kind: 'fixed',
+    area: 'Referrals',
+    title: 'A referrer no longer sees the referred person’s profit, fee rates or unpaid bills',
+    summary:
+      'From the audit of the customer dashboard. A customer who referred someone could open that person on the Referrals page and read their full name, their profit and loss in dollars, their fee rates, and whether their invoice was unpaid. A referrer now sees a first name, the date they joined, whether they are trading, and the commission the referrer earns from them. Admins still see everything on Admin → Referrals.',
+    howItWorks: [
+      'Example: Rhea referred Maria Santos. Rhea’s list now shows "Maria · Active · Your commission $18.40 (Nov 2026) · Partially released · Joined Sep 29". The eye button opens "Your commission from Maria": per exchange, what was earned, released and still to release.',
+      'A referred person who is not trading reads "Not active". The reason (an unpaid invoice, for example) is that person’s own business and is not shown. "New account" still means they have not connected an exchange yet.',
+      'Nothing about the commission itself changed: the same amounts, the same release steps.',
+    ],
+    technical: [
+      'ReferralService::memberForReferrer builds the user surface of membersFor(): member_id (the tracking row id), first name, referred_at, status new|active|inactive, last_earnings_month, your_fee, payment_release_status, commission[] {exchange, paid/released/unreleased}. Dropped for that surface: user_uni_id, surname, realized/unrealized P&L, both fee rates, fee, payment_status, paid_fee, pending_fee, pending_commission, has_overdue. POST /referrals/members/remove takes member_id (the old referred_user_uni_id is accepted for one release). Pinned by ReferralMemberPrivacyTest (exact key list). The aggregate "projected commission" stat is unchanged.',
+    ],
+    links: [{ label: 'Referrals (admin)', href: '/admin/referrals' }],
+  },
+  {
+    id: 'audit-txid-claim-held',
+    date: '2026-12-19',
+    kind: 'fixed',
+    area: 'Crypto payments',
+    title: 'A transaction ID no longer pays an invoice the payment was never matched to',
+    summary:
+      'From the audit. A USDT payment that arrived without the customer opening the payment window is not matched to any invoice, and nobody is asked about it. Until now, any customer owing a similar amount could look the payment up on the public explorer, send its transaction ID, and have it pay their own invoice. Such a claim is now kept for a person to check: nothing is paid, the team gets one email, and it appears on Admin → Crypto Transfers under "Claims to check".',
+    howItWorks: [
+      'Example: a 31.32 USDT payment arrives and no invoice is waiting for it. Customer A owes about 31 and sends its transaction ID. A is told "We have your transaction ID. Our team will check it". Their invoice stays unpaid. The team opens Crypto Transfers, asks A for the withdrawal record, then either matches the payment to A’s invoice (the usual "match by hand") or presses "Close claim".',
+      'Nothing changed for the normal cases. A payment made from the payment window still confirms by itself. When two customers wait for the same amount, or a payment arrives after the timer, the customer who is asked still confirms it with their transaction ID at once.',
+      'The cost, accepted: an honest customer who paid without using the payment window now waits for someone on the team instead of being confirmed at once.',
+    ],
+    technical: [
+      'TronPaymentClaims::claim: an UNMATCHED transfer whose candidate_invoice_ids does not hold the invoice → hold(): tron_payment_claims.outcome = held, 202 CLAIM_HELD, settles nothing; promptFor answers state under_review. Team email team-payment-claim-held (TeamNotices + EmailCatalogue, once per claim). Admin: GET /admin/tron-transfers?status=claimed, counts.claimed, row.held; attribute and ignore close the held claims (closeHeld); the resolve endpoint also closes one. Overview attention.held_claims (hidden from collaborators). TronPaymentClaimsTest.',
+    ],
+    links: [{ label: 'Crypto Transfers', href: '/admin/tron-transfers?status=claimed' }],
+  },
+  {
+    id: 'audit-account-limits',
+    date: '2026-12-19',
+    kind: 'fixed',
+    area: 'Security',
+    title: 'Limits on repeated attempts, and a password to connect Discord',
+    summary:
+      'From the audit. Once signed in, nothing limited how often a request could be repeated, so someone holding a stolen session could guess the account’s password quickly, flood the team’s inbox by connecting and disconnecting an exchange, or ask for verification emails about 1,400 times a day. Each of these now has a limit. Connecting Discord, which adds a way to sign in, now asks for the account password. The audit also found that all of a person’s limits shared one counter, so a customer waiting on the payment window could be refused on an unrelated button, and a visitor coming from the home page could be refused at "Continue with Discord". Each limit now counts by itself.',
+    howItWorks: [
+      'Password: 5 wrong tries a minute and 20 an hour per account, on change-password, on the email change and on connecting Discord. Connecting an exchange: 6 a minute, 20 a day. Other changes: 60 a minute. A person using the site normally never meets these.',
+      'Code emails (verify your email, reset your password): still one a minute, and now at most 5 an hour and 10 a day per account and per inbox. Past that the page says to try again in about an hour.',
+      'Names: a name is letters, numbers, spaces and . \' - , up to 100 characters. The email with the verification code greets with the first name only, so a made-up "name" can no longer put a sentence or a link into an email we send.',
+      'Payout wallets: the address is now checked as a real TRON address (a one-letter typo is refused), and up to 10 wallets and 10 bank accounts can be saved.',
+    ],
+    technical: [
+      'AppServiceProvider::configureTraderLimiting: named limiters trader-password, exchange-connect, profile-image, trader-write, keyed on the user. Every numeric throttle in routes/api.php now carries a prefix (throttle:N,M,prefix): unprefixed ones share ONE counter per user (or per IP for guests). MailSendCap (verify / reset / email-change sends; 429 SEND_LIMIT). PersonName::rules + greeting(). ProfileController: email-taken checked after the password; image stored before the old one is deleted under a row lock. PayoutMethodController: TronAddress::isValid, TRC20 only, MAX_PER_TYPE 10 (422 PAYOUT_LIMIT). DiscordAuthController: link needs current_password; link-with-password capped 5/min per account (429 TOO_MANY_ATTEMPTS); an unverified Discord email cannot reach an existing account’s password step (409 DISCORD_EMAIL_UNVERIFIED). Position rows no longer carry api_key. Public track record: filters reduced to coins the master traded before they reach the cache key. Invoice::account() resolves by the invoice’s venue. Two referral writes joined the activity log. Tests: TraderRateLimitTest, MailSendCapTest, DiscordAuthTest, PublicTrackRecordTest.',
+    ],
+  },
+  {
     id: 'user-analytics-subpages',
     date: '2026-12-15',
     kind: 'improved',

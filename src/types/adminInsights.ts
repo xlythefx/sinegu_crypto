@@ -93,6 +93,8 @@ export interface OverviewInsights {
     recent_payments?: RecentPayments
     /** Crypto payments two customers both say are theirs, not yet resolved. */
     disputed_payments?: number
+    /** Transaction-ID claims waiting for a person to confirm (absent for a collaborator). */
+    held_claims?: number
     /**
      * Coins currently switched off by the kill switch. Sent to every staff
      * role (collaborators included); optional only because an API that

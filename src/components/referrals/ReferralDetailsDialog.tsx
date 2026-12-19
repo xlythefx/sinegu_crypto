@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
-import { PieChart, TrendingUp, X } from 'lucide-react'
+import { Coins, X } from 'lucide-react'
 import ExchangeBadge from '../billing/ExchangeBadge'
-import { BreakdownStatusPill } from './status'
-import { fmtMoney, fmtSignedMoney } from '../../lib/format'
+import { CommissionStatusPill, MemberStatusPill } from './status'
+import { fmtMediumDate, fmtMoney } from '../../lib/format'
 import type { ReferralMember } from '../../types/referrals'
 
 interface ReferralDetailsDialogProps {
@@ -13,21 +13,15 @@ interface ReferralDetailsDialogProps {
 
 const SECTION_LABEL =
   'flex items-center gap-1.5 text-[11px] font-bold tracking-[0.05em] uppercase text-faint mb-2.5 [&_svg]:text-accent [&_svg]:flex-none'
-const TILE = 'rounded-row border border-hair bg-surface2 p-3.5'
-const TILE_LABEL = 'text-[10.5px] uppercase tracking-[0.07em] text-faint mb-1'
 const TH =
   'text-left text-[10.5px] uppercase tracking-[0.07em] text-faint font-semibold py-0 px-3 pb-2 border-b border-border whitespace-nowrap'
 const TD = 'py-3 px-3 border-b border-hair text-[12.5px] text-text align-middle'
 
-function pnlClass(n: number): string {
-  if (n > 0) return 'text-green'
-  if (n < 0) return 'text-red'
-  return 'text-text'
-}
-
 /**
- * Eye-action modal: a member's P&L, profit-share rates, and the
- * per-exchange commission breakdown (all figures server-computed).
+ * Eye-action modal: what the REFERRER earns from one person, per exchange
+ * (all figures server-computed). It shows nothing about that person's own
+ * money — no P&L, no fee rates, no unpaid amounts; the API does not send
+ * them to a referrer (owner decision, 2026-12-19).
  */
 export default function ReferralDetailsDialog({
   member,
@@ -50,7 +44,7 @@ export default function ReferralDetailsDialog({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`${member.name} — P&L & profit share`}
+      aria-label={`Your commission from ${member.name}`}
     >
       <div
         className="relative w-full max-w-[560px] max-h-[85vh] overflow-y-auto bg-surface border border-border rounded-[18px] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
@@ -65,108 +59,63 @@ export default function ReferralDetailsDialog({
           <X size={18} />
         </button>
 
-        <h3 className="text-[17px] font-bold pr-10 mb-5">
-          {member.name} — P&amp;L &amp; profit share
+        <h3 className="text-[17px] font-bold pr-10 mb-2">
+          Your commission from {member.name}
         </h3>
-
-        {/* P&L */}
-        <div className="mb-5">
-          <p className={SECTION_LABEL}>
-            <TrendingUp size={13} />
-            P&amp;L
-          </p>
-          <div className="grid grid-cols-2 gap-3 max-[420px]:grid-cols-1">
-            <div className={TILE}>
-              <p className={TILE_LABEL}>Realized P&amp;L</p>
-              <p
-                className={`font-mono text-[18px] font-bold ${pnlClass(member.realizedPnl)}`}
-              >
-                {fmtSignedMoney(member.realizedPnl)}
-              </p>
-            </div>
-            <div className={TILE}>
-              <p className={TILE_LABEL}>Unrealized P&amp;L</p>
-              <p
-                className={`font-mono text-[18px] font-bold ${pnlClass(member.unrealizedPnl)}`}
-              >
-                {fmtSignedMoney(member.unrealizedPnl)}
-              </p>
-            </div>
-          </div>
+        <div className="flex items-center gap-2.5 flex-wrap mb-5">
+          <MemberStatusPill status={member.status} />
+          {member.referredAt && (
+            <span className="text-[12px] text-faint">
+              Joined {fmtMediumDate(member.referredAt)}
+            </span>
+          )}
         </div>
 
-        {/* Profit share */}
-        <div className="mb-5">
-          <p className={SECTION_LABEL}>
-            <PieChart size={13} />
-            Profit share
-          </p>
-          <div className="grid grid-cols-2 gap-3 max-[420px]:grid-cols-1">
-            <div className={TILE}>
-              <p className={TILE_LABEL}>Realized fee rate</p>
-              <p className="font-mono text-[18px] font-bold text-accent">
-                {member.realizedPercentage != null
-                  ? `${member.realizedPercentage}%`
-                  : '—'}
-              </p>
-            </div>
-            <div className={TILE}>
-              <p className={TILE_LABEL}>Unrealized fee rate</p>
-              <p className="font-mono text-[18px] font-bold text-accent">
-                {member.unrealizedPercentage != null
-                  ? `${member.unrealizedPercentage}%`
-                  : '—'}
-              </p>
-            </div>
-          </div>
-        </div>
+        <p className={SECTION_LABEL}>
+          <Coins size={13} />
+          By exchange
+        </p>
 
-        {/* Per-exchange breakdown */}
-        {member.breakdown.length > 0 && (
-          <div>
-            <p className={SECTION_LABEL}>Per-exchange breakdown</p>
-            <div className="overflow-x-auto rounded-row border border-hair">
-              <table className="w-full border-collapse min-w-[460px]">
-                <thead>
-                  <tr>
-                    <th className={`${TH} pt-3`}>Exchange</th>
-                    <th className={`${TH} pt-3 text-right`}>Fee paid</th>
-                    <th className={`${TH} pt-3 text-right`}>Fee pending</th>
-                    <th className={`${TH} pt-3 text-right`}>Commission</th>
-                    <th className={`${TH} pt-3`}>Status</th>
+        {member.commission.length > 0 ? (
+          <div className="overflow-x-auto rounded-row border border-hair">
+            <table className="w-full border-collapse min-w-[440px]">
+              <thead>
+                <tr>
+                  <th className={`${TH} pt-3`}>Exchange</th>
+                  <th className={`${TH} pt-3 text-right`}>Earned</th>
+                  <th className={`${TH} pt-3 text-right`}>Released</th>
+                  <th className={`${TH} pt-3 text-right`}>To release</th>
+                  <th className={`${TH} pt-3`}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {member.commission.map((c) => (
+                  <tr key={c.exchange}>
+                    <td className={TD}>
+                      <ExchangeBadge exchange={c.exchange} />
+                    </td>
+                    <td className={`${TD} text-right font-mono font-semibold text-accent`}>
+                      {fmtMoney(c.paidCommission)}
+                    </td>
+                    <td className={`${TD} text-right font-mono`}>
+                      {fmtMoney(c.releasedCommission)}
+                    </td>
+                    <td className={`${TD} text-right font-mono text-muted`}>
+                      {fmtMoney(c.unreleasedCommission)}
+                    </td>
+                    <td className={TD}>
+                      <CommissionStatusPill commission={c} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {member.breakdown.map((b) => (
-                    <tr key={b.exchange}>
-                      <td className={TD}>
-                        <ExchangeBadge exchange={b.exchange} />
-                      </td>
-                      <td className={`${TD} text-right font-mono`}>
-                        {fmtMoney(b.paidFee)}
-                      </td>
-                      <td className={`${TD} text-right font-mono text-muted`}>
-                        {fmtMoney(b.pendingFee)}
-                      </td>
-                      <td className={`${TD} text-right`}>
-                        <span className="font-mono font-semibold text-accent">
-                          {fmtMoney(b.paidCommission)}
-                        </span>
-                        {b.pendingCommission > 0 && (
-                          <span className="block text-[10.5px] text-faint mt-0.5">
-                            +{fmtMoney(b.pendingCommission)} pending
-                          </span>
-                        )}
-                      </td>
-                      <td className={TD}>
-                        <BreakdownStatusPill breakdown={b} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
+        ) : (
+          <p className="rounded-row border border-hair bg-surface2 p-4 text-[13px] text-muted leading-relaxed">
+            No commission from {member.name} yet. It appears here once they pay
+            their first monthly fee.
+          </p>
         )}
       </div>
     </div>

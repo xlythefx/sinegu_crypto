@@ -5,7 +5,7 @@ import {
   mapApiPayout,
   mapApiStats,
   type ApiCommunity,
-  type ApiReferralMember,
+  type ApiTraderMember,
   type ApiReferralStats,
   type ApiReleasedPayout,
 } from '../lib/referrals'
@@ -20,7 +20,7 @@ export async function getReferrals(): Promise<ReferralsData> {
     affiliate_percentage: number | null
     community: ApiCommunity | null
     stats: ApiReferralStats
-    referrals: ApiReferralMember[]
+    referrals: ApiTraderMember[]
   }>('/referrals', { auth: true })
 
   return {
@@ -55,10 +55,10 @@ export async function saveCommunity(
 }
 
 /** POST /referrals/members/remove — deletes the network edge only. */
-export async function removeMember(referredUserUniId: string): Promise<void> {
+export async function removeMember(memberId: number): Promise<void> {
   await apiFetch<{ success: boolean }>('/referrals/members/remove', {
     method: 'POST',
-    body: { referred_user_uni_id: referredUserUniId },
+    body: { member_id: memberId },
     auth: true,
   })
 }

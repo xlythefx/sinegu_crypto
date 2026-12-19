@@ -256,7 +256,6 @@ export interface OpenPosition {
   id: number
   /** Which venue's table the row came from. */
   exchange: ExchangeKind
-  api_key: string
   symbol: string
   position_side: string
   position_amt: string
@@ -305,7 +304,6 @@ export interface PastPosition {
   id: number
   /** Which venue's table the row came from. */
   exchange: ExchangeKind
-  api_key: string
   symbol: string
   position_side: string
   position_amt: string

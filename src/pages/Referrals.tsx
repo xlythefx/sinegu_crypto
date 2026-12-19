@@ -45,7 +45,7 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All statuses' },
   { value: 'active', label: 'Active' },
   { value: 'new', label: 'New' },
-  { value: 'suspended', label: 'Suspended' },
+  { value: 'inactive', label: 'Not active' },
 ]
 
 const TAB_BTN =

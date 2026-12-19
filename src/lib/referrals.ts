@@ -8,6 +8,7 @@ import type {
   CommunityDetails,
   CryptoWallet,
   ExchangeBreakdown,
+  MemberCommission,
   MemberStatus,
   PaymentMethod,
   PaymentReleaseStatus,
@@ -47,6 +48,23 @@ export interface ApiReferralMember {
   unrealized_pnl: number
   realized_percentage: number | null
   unrealized_percentage: number | null
+}
+
+/** The reduced row a referrer gets (GET /referrals). */
+export interface ApiTraderMember {
+  member_id: number
+  name: string
+  referred_at: string | null
+  status: string
+  last_earnings_month: string | null
+  your_fee: number | null
+  payment_release_status: PaymentReleaseStatus
+  commission: {
+    exchange: ExchangeKind
+    paid_commission: number
+    released_commission: number
+    unreleased_commission: number
+  }[]
 }
 
 export interface ApiReferralStats {
@@ -163,8 +181,29 @@ function mapMemberBase(m: ApiReferralMember) {
   }
 }
 
-export function mapApiMember(m: ApiReferralMember): ReferralMember {
-  return { ...mapMemberBase(m), status: m.status as MemberStatus }
+const MEMBER_STATUSES: MemberStatus[] = ['new', 'active', 'inactive']
+
+export function mapApiMember(m: ApiTraderMember): ReferralMember {
+  return {
+    memberId: m.member_id,
+    name: m.name,
+    referredAt: m.referred_at,
+    // An unknown word from a newer API reads as the safe one.
+    status: MEMBER_STATUSES.includes(m.status as MemberStatus)
+      ? (m.status as MemberStatus)
+      : 'inactive',
+    lastEarningsMonth: m.last_earnings_month,
+    yourFee: m.your_fee,
+    paymentReleaseStatus: m.payment_release_status,
+    commission: (m.commission ?? []).map(
+      (c): MemberCommission => ({
+        exchange: c.exchange,
+        paidCommission: c.paid_commission,
+        releasedCommission: c.released_commission,
+        unreleasedCommission: c.unreleased_commission,
+      }),
+    ),
+  }
 }
 
 export function mapApiAdminMember(m: ApiReferralMember): AdminReferralMember {

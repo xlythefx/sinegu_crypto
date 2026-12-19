@@ -18,6 +18,25 @@ import type { AdminTodo } from '../types/adminTodos'
  *    the note and the date it was settled stay readable.
  */
 export const ADMIN_TODOS: AdminTodo[] = [
+  // ── Crypto payments: claim held for a check (2026-12-19) ────────────────
+  {
+    id: 'payment-claim-held-email-wording',
+    feature: 'Crypto payments',
+    kind: 'decision',
+    title: 'Approve the wording of the new "payment claim to check" team email',
+    added: '2026-12-19',
+    why: 'When a customer sends the transaction ID of a USDT payment that was never matched to their invoice, nothing is paid any more: the team gets an email asking someone to check it. That email is new and already being sent to the team list. Its wording, and what the customer is told on screen ("We have your transaction ID. Our team will check it and confirm your payment, usually within one working day."), are yours to approve. In particular, "one working day" is a promise.',
+    steps: [
+      'Open the email preview (link below) and read it at phone and desktop width.',
+      'Write any change to the email or to the customer’s sentence in the note below, or "approved". Then tick this item.',
+      'To change who receives it, use Admin → Notifications → "Crypto payment claim waiting for a check".',
+    ],
+    links: [
+      { label: 'Email preview', href: '/admin/sandbox/emails/team-payment-claim-held' },
+      { label: 'Notifications', href: '/admin/notifications' },
+      { label: 'Crypto Transfers', href: '/admin/tron-transfers?status=claimed' },
+    ],
+  },
   // ── AI Access: Telegram usernames (2026-11-26) ──────────────────────────
   {
     id: 'privacy-policy-ai-provider',

@@ -1,3 +1,4 @@
+import { nameProblem } from './personName'
 import { contactsProblem, type SignupSource } from './signupSources'
 
 /**
@@ -105,7 +106,7 @@ export interface RegisterValues {
 export function stepProblem(key: RegisterStepKey, v: RegisterValues): string | null {
   switch (key) {
     case 'name':
-      return v.name.trim() ? null : 'Please enter your name.'
+      return nameProblem(v.name)
     case 'login':
       if (!EMAIL_PATTERN.test(v.email.trim())) return 'Please enter a valid email address.'
       if (v.password.length < MIN_PASSWORD_LENGTH)

@@ -1,11 +1,7 @@
 import { Eye, Trash2 } from 'lucide-react'
 import { fmtMediumDate, fmtMoney } from '../../lib/format'
 import { formatMonth, getInitials } from '../../lib/referrals'
-import {
-  InvoicePaymentPill,
-  MemberStatusPill,
-  ReleaseStatusPill,
-} from './status'
+import { MemberStatusPill, ReleaseStatusPill } from './status'
 import type { ReferralMember } from '../../types/referrals'
 
 export interface NetworkListProps {
@@ -39,14 +35,12 @@ export default function NetworkTable({
 }: NetworkListProps) {
   return (
     <div className="rounded-card border border-border bg-surface p-[18px] overflow-x-auto">
-      <table className="w-full border-collapse min-w-[860px]">
+      <table className="w-full border-collapse min-w-[680px]">
         <thead>
           <tr>
             <th className={TH}>Trader</th>
             <th className={TH}>Status</th>
-            <th className={`${TH} text-right`}>Last earnings</th>
-            <th className={`${TH} text-right`}>Your fee</th>
-            <th className={TH}>Invoice</th>
+            <th className={`${TH} text-right`}>Your commission</th>
             <th className={TH}>Payment release</th>
             <th className={TH}>Joined</th>
             <th className={`${TH} text-right`}>Actions</th>
@@ -54,7 +48,7 @@ export default function NetworkTable({
         </thead>
         <tbody>
           {members.map((m) => (
-            <tr key={m.userUniId}>
+            <tr key={m.memberId}>
               <td className={TD}>
                 <span className="inline-flex items-center gap-2.5">
                   <MemberAvatar name={m.name} />
@@ -65,10 +59,10 @@ export default function NetworkTable({
                 <MemberStatusPill status={m.status} />
               </td>
               <td className={`${TD} text-right`}>
-                {m.lastEarnings != null ? (
+                {m.yourFee != null ? (
                   <>
-                    <span className="font-mono font-semibold">
-                      {fmtMoney(m.lastEarnings)}
+                    <span className="font-mono font-semibold text-accent">
+                      {fmtMoney(m.yourFee)}
                     </span>
                     {m.lastEarningsMonth && (
                       <span className="block text-[11px] text-faint mt-0.5">
@@ -79,18 +73,6 @@ export default function NetworkTable({
                 ) : (
                   <span className="text-faint">—</span>
                 )}
-              </td>
-              <td className={`${TD} text-right`}>
-                {m.yourFee != null ? (
-                  <span className="font-mono font-semibold text-accent">
-                    {fmtMoney(m.yourFee)}
-                  </span>
-                ) : (
-                  <span className="text-faint">—</span>
-                )}
-              </td>
-              <td className={TD}>
-                <InvoicePaymentPill status={m.paymentStatus} />
               </td>
               <td className={TD}>
                 <ReleaseStatusPill status={m.paymentReleaseStatus} />

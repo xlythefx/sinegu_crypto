@@ -1269,18 +1269,22 @@ export interface AdminTronTransfer {
   claims: AdminTronClaim[]
   /** An unresolved "two customers claim this payment" row exists. */
   disputed: boolean
+  /** A customer's TXID claim on this unplaced payment is waiting for a person. */
+  held?: boolean
 }
 
 /**
  * A customer saying "that payment is mine" with its transaction ID.
  * `accepted` settled their invoice; `disputed` means the payment was already
- * on `against_invoice_id` — one of the two is wrong, a human decides.
+ * on `against_invoice_id` — one of the two is wrong, a human decides. `held`
+ * settled nothing: the payment was never matched to that invoice, so a person
+ * places it by hand or closes the claim.
  */
 export interface AdminTronClaim {
   id: number
   invoice_id: number
   user_id: string
-  outcome: 'accepted' | 'disputed'
+  outcome: 'accepted' | 'disputed' | 'held'
   against_invoice_id: number | null
   created_at: string | null
   resolved_at: string | null
@@ -1374,6 +1378,8 @@ export interface AdminTronCounts {
   rejected: number
   /** Transfers with an open dispute — a filter, not a status. */
   disputed: number
+  /** Transfers with a claim waiting for a person — also a filter. */
+  claimed?: number
 }
 
 export interface AdminTronTransfersData {

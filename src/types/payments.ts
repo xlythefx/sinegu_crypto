@@ -132,9 +132,12 @@ export interface TronIntentStatus {
  *  - `claimed_by_other` — another customer confirmed it; if it was yours, say so.
  *  - `disputed`         — you claimed a payment already on someone else's
  *                         invoice; the team is reviewing.
+ *  - `under_review`     — your transaction ID is with the team: the payment
+ *                         had not been matched to this invoice, so a person
+ *                         confirms it. Nothing more to enter.
  */
 export interface TronClaimPrompt {
-  state: 'needed' | 'claimed_by_other' | 'disputed'
+  state: 'needed' | 'claimed_by_other' | 'disputed' | 'under_review'
   amount: string
   asset: string
   seenAt: string | null

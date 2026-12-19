@@ -1995,6 +1995,38 @@ const GET = {
     connect_locked: true,
   },
   '/exchange/accounts': { success: true, accounts: [], server_ip: null },
+  // The Referrals page as a REFERRER sees it (2026-12-19): first names, joined,
+  // active or not, and the referrer's own commission. Invented people.
+  '/referrals': {
+    success: true,
+    code: 'SAMPLE10',
+    referral_id: 1,
+    affiliate_percentage: 10,
+    community: { community_name: 'Sample Traders', bio: 'A sample community.', profile_banner: null, profile_image: null },
+    stats: {
+      total_referrals: 3, active_referrals: 1, lifetime_earnings: 46.2,
+      last_payout_at: ago(12), pending_payout: 18.4, projected_commission: 7.5,
+    },
+    referrals: [
+      {
+        member_id: 31, name: 'Maria', referred_at: ago(80), status: 'active',
+        last_earnings_month: '2026-11', your_fee: 18.4, payment_release_status: 'partial',
+        commission: [{ exchange: 'binance', paid_commission: 64.6, released_commission: 46.2, unreleased_commission: 18.4 }],
+      },
+      {
+        member_id: 32, name: 'Jonas', referred_at: ago(41), status: 'inactive',
+        last_earnings_month: null, your_fee: null, payment_release_status: 'n_a', commission: [],
+      },
+      {
+        member_id: 33, name: 'Aiko', referred_at: ago(3), status: 'new',
+        last_earnings_month: null, your_fee: null, payment_release_status: 'n_a', commission: [],
+      },
+    ],
+  },
+  '/referrals/payouts': { success: true, payouts: [] },
+  '/payout-methods': { success: true, wallets: [], bank_accounts: [] },
+  '/assets': { success: true, assets: [] },
+  '/auth/discord/config': { success: true, configured: false, enabled: false, authorize_url: null },
   '/admin/ai-access/log': { success: true, entries: [], has_more: false, last_24h: { calls: 14, questions: 3, errors: 0 } },
   '/admin/ai-access': () => AI_ACCESS(),
   ...CREATIVE_GET,

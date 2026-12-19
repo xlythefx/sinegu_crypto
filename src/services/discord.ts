@@ -82,12 +82,24 @@ export async function completeDiscordSignup(
   return res
 }
 
-/** Settings → Connect Discord for a signed-in user. */
-export function linkDiscord(code: string): Promise<{ success: boolean; user: AuthUser }> {
+/**
+ * Settings → Connect Discord for a signed-in user. Adding a way to sign in
+ * takes the account's password (422 PASSWORD_REQUIRED / INVALID_PASSWORD); an
+ * account with no password yet sends none. The API checks the password before
+ * it spends the code, so a wrong one can be retried with the same code.
+ */
+export function linkDiscord(
+  code: string,
+  currentPassword?: string,
+): Promise<{ success: boolean; user: AuthUser }> {
   return apiFetch('/user/discord/link', {
     method: 'POST',
     auth: true,
-    body: { code, redirect_uri: discordRedirectUri() },
+    body: {
+      code,
+      redirect_uri: discordRedirectUri(),
+      ...(currentPassword ? { current_password: currentPassword } : {}),
+    },
   })
 }
 

@@ -1,5 +1,5 @@
 import type {
-  ExchangeBreakdown,
+  MemberCommission,
   MemberStatus,
   PaymentReleaseStatus,
   PayoutStatus,
@@ -20,26 +20,12 @@ function Dash() {
 const MEMBER_STATUS: Record<MemberStatus, { label: string; tone: Tone }> = {
   active: { label: 'Active', tone: 'green' },
   new: { label: 'New account', tone: 'muted' },
-  suspended: { label: 'Suspended', tone: 'red' },
+  inactive: { label: 'Not active', tone: 'muted' },
 }
 
 export function MemberStatusPill({ status }: { status: MemberStatus }) {
   const s = MEMBER_STATUS[status] ?? MEMBER_STATUS.new
   return <Pill tone={s.tone}>{s.label}</Pill>
-}
-
-/** Latest-invoice payment status: paid / pending / — (no invoice yet). */
-export function InvoicePaymentPill({
-  status,
-}: {
-  status: 'pending' | 'paid' | null
-}) {
-  if (status === null) return <Dash />
-  return (
-    <Pill tone={status === 'paid' ? 'green' : 'accent'}>
-      {status === 'paid' ? 'Paid' : 'Pending'}
-    </Pill>
-  )
 }
 
 const RELEASE_STATUS: Record<
@@ -73,22 +59,20 @@ export function PayoutStatusPill({ status }: { status: PayoutStatus }) {
 }
 
 /**
- * Per-exchange breakdown row status, derived from the server-computed flags
- * (never from money math done here): released / partial / paid / overdue /
- * pending / —.
+ * Where the referrer's commission on one exchange stands, read off the
+ * server's own figures (no money math here): released / partly released /
+ * waiting for release / —.
  */
-export function BreakdownStatusPill({
-  breakdown,
+export function CommissionStatusPill({
+  commission,
 }: {
-  breakdown: ExchangeBreakdown
+  commission: MemberCommission
 }) {
-  if (breakdown.hasOverdue) return <Pill tone="red">Overdue</Pill>
-  if (breakdown.releasedCommission > 0 && breakdown.unreleasedCommission <= 0)
+  if (commission.releasedCommission > 0 && commission.unreleasedCommission <= 0)
     return <Pill tone="green">Released</Pill>
-  if (breakdown.releasedCommission > 0)
+  if (commission.releasedCommission > 0)
     return <Pill tone="accent">Partially released</Pill>
-  if (breakdown.paidCommission > 0) return <Pill tone="green">Paid</Pill>
-  if (breakdown.pendingCommission > 0 || breakdown.pendingFee > 0)
-    return <Pill tone="accent">Pending</Pill>
+  if (commission.paidCommission > 0)
+    return <Pill tone="accent">Waiting for release</Pill>
   return <Dash />
 }

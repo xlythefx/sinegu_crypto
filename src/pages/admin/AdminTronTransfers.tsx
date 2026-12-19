@@ -38,7 +38,7 @@ import type {
  * exactly — a chip whose number disagrees with its own list is worse than no
  * chip at all.
  */
-type TransferFilter = 'all' | 'disputed' | 'unmatched' | 'settled' | 'ignored' | 'rejected'
+type TransferFilter = 'all' | 'disputed' | 'claimed' | 'unmatched' | 'settled' | 'ignored' | 'rejected'
 
 const FILTERS: {
   key: TransferFilter
@@ -48,6 +48,8 @@ const FILTERS: {
   { key: 'all', label: 'All', match: () => true },
   // Not a status: two customers have pasted this payment's TXID.
   { key: 'disputed', label: 'Disputed', match: (t) => t.disputed },
+  // Not a status either: a customer's TXID claim is waiting for a person.
+  { key: 'claimed', label: 'Claims to check', match: (t) => t.held === true },
   { key: 'unmatched', label: 'Needs attention', match: (t) => t.status === 'unmatched' },
   { key: 'settled', label: 'Settled', match: (t) => t.status === 'settled' },
   { key: 'ignored', label: 'Ignored', match: (t) => t.status === 'ignored' },
@@ -459,6 +461,11 @@ export default function AdminTronTransfers() {
                     {t.disputed && (
                       <span className={`ml-1.5 inline-flex rounded-pill border px-2.5 py-1 text-[11px] font-bold ${STATUS_PILL.rejected}`}>
                         Disputed
+                      </span>
+                    )}
+                    {t.held && (
+                      <span className="ml-1.5 inline-flex rounded-pill border border-accent-line bg-accent-soft px-2.5 py-1 text-[11px] font-bold text-accent">
+                        Claim to check
                       </span>
                     )}
                     {t.reject_reason && (

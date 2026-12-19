@@ -80,6 +80,18 @@ function attentionItems(a: OverviewInsights['attention']): AttentionItem[] {
       urgent: true,
     })
   }
+  const heldClaims = a.held_claims ?? 0
+  if (heldClaims > 0) {
+    items.push({
+      key: 'held-claims',
+      icon: ShieldAlert,
+      text: `${heldClaims} crypto payment ${heldClaims === 1 ? 'claim is' : 'claims are'} waiting for a check`,
+      detail:
+        'A customer entered a transaction ID for a payment that was not matched to their invoice. Ask for their withdrawal record, then match the payment or close the claim.',
+      to: '/admin/tron-transfers?status=claimed',
+      urgent: true,
+    })
+  }
   const unmatched = a.unmatched_transfers ?? 0
   if (unmatched > 0) {
     items.push({

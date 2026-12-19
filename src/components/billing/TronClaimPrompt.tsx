@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { AlertTriangle, Check, Loader2, SearchCheck, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, Check, Clock, Loader2, SearchCheck, ShieldAlert } from 'lucide-react'
 import { claimTronPayment } from '../../services/payments'
 import { getApiErrorMessage } from '../../services/api'
 import { fmtCryptoAmount, fmtDateTime } from '../../lib/format'
@@ -66,6 +66,22 @@ export default function TronClaimPrompt({ invoiceId, prompt, onPaid, onChange }:
             The {amount} payment you confirmed is already matched to another invoice. We have
             been alerted and will contact you. Keep your exchange&apos;s withdrawal record for
             it. Questions: {SUPPORT_EMAIL}.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  // The ID was accepted for a check by a person (the payment had not been
+  // matched to this invoice). Calm, not an error, and nothing left to type.
+  if (prompt.state === 'under_review') {
+    return (
+      <div className="flex items-start gap-3 rounded-[14px] border border-accent-line bg-accent-soft p-4 max-[420px]:p-3.5">
+        <Clock size={18} className="mt-0.5 flex-none text-accent" />
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-bold text-text">We are checking your payment</p>
+          <p className="mt-1 text-[12.5px] leading-[1.55] text-muted">
+            {prompt.message} Questions: {SUPPORT_EMAIL}.
           </p>
         </div>
       </div>
