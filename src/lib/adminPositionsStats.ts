@@ -68,8 +68,10 @@ export function computeAdminPositionMetrics(
     cumulative += pnl
     peak = Math.max(peak, cumulative)
     maxDrawdown = Math.max(maxDrawdown, peak - cumulative)
-    if (pnl >= 0) winPnls.push(pnl)
-    else lossPnls.push(Math.abs(pnl))
+    // Above zero wins, below it loses, exactly zero is neither — the rule
+    // every other ratio on the platform uses (UserStatsService::tradeRatios).
+    if (pnl > 0) winPnls.push(pnl)
+    else if (pnl < 0) lossPnls.push(Math.abs(pnl))
   }
 
   const totalTrades = sorted.length

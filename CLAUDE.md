@@ -1906,7 +1906,9 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
   A plain `throttle:N,1` keys on the user alone (the IP for a guest), so all
   of one caller's numeric throttles SHARE ONE COUNTER: the pay sheet's poll
   used up the claim route's ten, and the home page's public calls used up
-  Discord sign-in's five. Write `throttle:N,M,prefix`, or a named limiter.
+  Discord sign-in's five. Write `throttle:N,M,prefix`, or a named limiter:
+  `TraderRateLimitTest::test_no_route_shares_a_throttle_counter_by_accident`
+  walks the route table and fails on a bare one (admin routes included).
   There is deliberately NO global API limiter (the engine, the webhooks and
   the PC agent share the `api` group).
 - **Signed-in writes are limited per user**
@@ -1917,6 +1919,10 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
 - **Code emails have a ceiling over the 60 s cooldown**
   (`App\Services\Auth\MailSendCap`: 5/hour and 10/day per account AND per
   recipient; 429 `SEND_LIMIT`; forgot-password stays a silent 200).
+  **Past the cap a RESET mail slows, it never stops:** one per code window
+  (15 min) while no code is live. Anyone can name any address on
+  forgot-password, so a cap that refused would let a stranger lock the owner
+  out of resetting for a day (the final review caught this).
 - **A name is a name** (`App\Services\Auth\PersonName::rules`, client twin
   `lib/personName.ts`): letters, digits, spaces and `. ' - _`, ≤ 100. An email
   that can reach an unproven address greets with `PersonName::greeting`
@@ -1937,8 +1943,12 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
   `under_review`): team email `team-payment-claim-held`, Overview
   `attention.held_claims`, Crypto Transfers `?status=claimed`. An admin's
   attribute / ignore closes it (`TronPaymentClaims::closeHeld`); "Close
-  claim" turns it down. The user decided, accepting that an honest customer
-  who paid without the pay sheet waits for a person.
+  claim" turns it down (audited, `payment.claim_closed`). When the payment
+  then settles on ANOTHER invoice through its owner's own TXID, a held claim
+  becomes a dispute (`escalateHeld`): two customers, one payment. A claim an
+  admin already closed answers `TX_NOT_CLAIMABLE` if pasted again. The user
+  decided, accepting that an honest customer who paid without the pay sheet
+  waits for a person.
 - **Payout wallets are TRC20 only, checked with `TronAddress::isValid`**, at
   most 10 wallets and 10 banks (`PAYOUT_LIMIT`).
 - **The trader's position rows carry no `api_key`**; the public track record
@@ -1955,7 +1965,7 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
   "Weekly" is 7 UTC days (today and six before), in dollars and in %.
 - **A win is P&L > 0, a loss < 0, exactly 0 is neither**, everywhere a ratio
   is worked out: `UserStatsService::tradeRatios`, `lib/strategyStats`,
-  `lib/strategyDetail`, `lib/positionFilterStats`. `>= 0` made a strategy
+  `lib/strategyDetail`, `lib/positionFilterStats`, `lib/adminPositionsStats`. `>= 0` made a strategy
   card's win rate sit above the Analytics tile beside it. A close with no
   P&L yet (`realized_pnl` NULL) is sent as null and shown "Result pending".
 - **The Positions page's tiles are after fees** (`afterFeeMetrics`, the
@@ -1963,7 +1973,8 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
 - **Coins are grouped and compared by `coinKey`** (LTCUSDT = LTC_USDT) on the
   dashboard's `by_asset`, Asset Performance and the Analytics chips.
 - **An invoice says where it stands ONCE, from the API**: `state`
-  (`no_fee | paid | overdue | outstanding`), `chargeable`, `below_mark`,
+  (`no_fee | paid | overdue | outstanding`), `chargeable`, `below_mark`
+  (CLOSED profit that was not charged, never the month's total),
   `realized_rate` / `unrealized_rate` (unrounded, null when no rate applied).
   A $0 month is stored `paid` and is `no_fee` on every screen. `is_overdue`
   is `scopeUnpaidPastDue`'s rule (due date BEHIND today), never

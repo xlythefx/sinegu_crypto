@@ -190,7 +190,9 @@ export function mapApiInvoice(row: ApiInvoice): Invoice {
       ? API_STATE[row.state]
       : invoiceState({ status, totalFee: row.total_fee, isOverdue: row.is_overdue }),
     belowMark:
-      row.below_mark ?? (row.total_fee <= 0 && !manual && row.realized_pnl + row.unrealized_pnl > 0),
+      // Closed profit that went uncharged (the API's rule): a closed loss
+      // with a bigger open gain is a $0 month for another reason.
+      row.below_mark ?? (row.total_fee <= 0 && !manual && row.realized_pnl > 0),
     totalFee: row.total_fee,
     feeSource: row.fee_source === 'manual' ? 'manual' : 'pnl',
     currency: 'USD',

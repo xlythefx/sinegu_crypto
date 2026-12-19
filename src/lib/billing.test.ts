@@ -109,3 +109,20 @@ describe('billing totals count payments, not $0 months', () => {
     expect(stats.outstandingAmount).toBe(40)
   })
 })
+
+describe('"below the mark" is about closed profit', () => {
+  it('does not blame the mark for a month that lost on closed trades (older API, no flag sent)', () => {
+    // A closed loss with a bigger open gain: no fee, but not because of the mark.
+    const old = row({ status: 'paid', total_fee: 0, fee_realized: 0, realized_pnl: -50, unrealized_pnl: 120 })
+    delete old.state
+    delete old.below_mark
+    expect(mapApiInvoice(old).belowMark).toBe(false)
+  })
+
+  it('still says so for closed profit that was not charged', () => {
+    const old = row({ status: 'paid', total_fee: 0, fee_realized: 0, realized_pnl: 64 })
+    delete old.state
+    delete old.below_mark
+    expect(mapApiInvoice(old).belowMark).toBe(true)
+  })
+})
