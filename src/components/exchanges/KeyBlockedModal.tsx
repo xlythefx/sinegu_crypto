@@ -23,10 +23,22 @@ interface KeyBlockedModalProps {
   /** IP the user must allow-list; falls back to the known prod address. */
   serverIp: string | null
   onClose: () => void
-  /** Re-test the key against the exchange (the balance-refresh call). */
-  onRecheck: () => Promise<void>
+  /**
+   * Re-test the key against the exchange (the balance-refresh call). Answers
+   * what happened so the modal can say it: without an answer the button
+   * looked dead whenever the key was still refused or the check was on its
+   * one-minute cooldown.
+   */
+  onRecheck: () => Promise<RecheckResult | void>
   /** Confirmed disconnect, so they can connect a fresh key. */
   onDisconnect: () => void
+}
+
+/** What a recheck found. `fixed` closes the modal at the caller. */
+export interface RecheckResult {
+  fixed: boolean
+  /** A sentence for under the button when it is not fixed. */
+  message?: string
 }
 
 /** Whole days left before the account is disconnected automatically. */
@@ -65,6 +77,7 @@ export default function KeyBlockedModal({
 }: KeyBlockedModalProps) {
   const [copied, setCopied] = useState(false)
   const [rechecking, setRechecking] = useState(false)
+  const [recheckNote, setRecheckNote] = useState<string | null>(null)
 
   if (!open) return null
 
@@ -88,8 +101,15 @@ export default function KeyBlockedModal({
 
   const recheck = async () => {
     setRechecking(true)
+    setRecheckNote(null)
     try {
-      await onRecheck()
+      const result = await onRecheck()
+      if (result && !result.fixed) {
+        setRecheckNote(
+          result.message ??
+            `${label} still refuses this key. Check the steps above, save the key on ${label}, then try again.`,
+        )
+      }
     } finally {
       setRechecking(false)
     }
@@ -208,7 +228,7 @@ export default function KeyBlockedModal({
           )}
         </div>
 
-        <footer className="flex flex-shrink-0 flex-col-reverse gap-2.5 border-t border-hair bg-surface p-5 max-[430px]:w-full sm:flex-row sm:justify-end max-[420px]:p-4">
+        <footer className="flex flex-shrink-0 flex-col-reverse gap-2.5 border-t border-hair bg-surface p-5 max-[430px]:w-full sm:flex-row sm:flex-wrap sm:justify-end max-[420px]:p-4">
           <button
             type="button"
             className="inline-flex items-center justify-center gap-2 rounded-pill border border-[color-mix(in_srgb,var(--red)_40%,transparent)] bg-transparent px-[18px] py-3 text-[13px] font-bold text-red transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--red)_12%,transparent)]"
@@ -231,6 +251,11 @@ export default function KeyBlockedModal({
               )}
               {rechecking ? 'Checking…' : 'I’ve fixed it — recheck'}
             </button>
+          )}
+          {recheckNote && (
+            <p className="order-first basis-full text-[12.5px] font-semibold leading-[1.5] text-red sm:order-last sm:text-right" role="status">
+              {recheckNote}
+            </p>
           )}
         </footer>
       </div>

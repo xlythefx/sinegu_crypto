@@ -23,6 +23,7 @@ import type {
   CommunityDetails,
   ReferralsData,
 } from '../../types/referrals'
+import { copyText } from '../../lib/clipboard'
 
 interface AffiliateHeroCardProps {
   data: ReferralsData
@@ -51,9 +52,12 @@ const ERROR_TEXT = 'text-[12px] text-red mt-2'
 function useCopy() {
   const [copied, setCopied] = useState(false)
   const copy = (text: string) => {
-    void navigator.clipboard.writeText(text)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+    // "Copied" only when it really was.
+    void copyText(text).then((ok) => {
+      if (!ok) return
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    })
   }
   return { copied, copy }
 }
@@ -249,12 +253,14 @@ function PayoutMethodsBlock({
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   const handleCopy = (key: string, text: string) => {
-    void navigator.clipboard.writeText(text)
-    setCopiedKey(key)
-    window.setTimeout(
-      () => setCopiedKey((current) => (current === key ? null : current)),
-      1500,
-    )
+    void copyText(text).then((ok) => {
+      if (!ok) return
+      setCopiedKey(key)
+      window.setTimeout(
+        () => setCopiedKey((current) => (current === key ? null : current)),
+        1500,
+      )
+    })
   }
 
   const handleSetMain = async (

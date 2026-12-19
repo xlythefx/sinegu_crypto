@@ -19,7 +19,7 @@ import { otherBasisTitle } from '../../lib/feeBasis'
 const VB_W = 1200
 const VB_H = 190
 
-type RangeKey = '1W' | '1M' | '3M' | 'YTD' | 'All'
+export type RangeKey = '1W' | '1M' | '3M' | 'YTD' | 'All'
 
 /** What money the card shows: real (gold), demo / testnet only (silver), or
  *  real pooled with a demo balance under "All" (gold, and flagged). */
@@ -152,6 +152,10 @@ interface EquityHeroCardProps {
    *  with those coins' P&L and its curve is their P&L to date from $0 (the
    *  API sends it so); the account's equity drops to a line under it. */
   coinsLabel?: string
+  /** The range tab, when the page keeps it (so a filter change, which
+   *  remounts this card to replay its reveal, does not reset it to All). */
+  range?: RangeKey
+  onRangeChange?: (range: RangeKey) => void
 }
 
 /** Equity hero: ACCOUNT EQUITY label + LIVE pill, big mono balance, the
@@ -179,6 +183,8 @@ export default function EquityHeroCard({
   emptyExchangeLabel,
   mode = 'live',
   coinsLabel,
+  range: rangeProp,
+  onRangeChange,
 }: EquityHeroCardProps) {
   const coinView = Boolean(coinsLabel)
   /** A curve level as printed: a balance, or the coins' signed P&L. */
@@ -194,7 +200,12 @@ export default function EquityHeroCard({
   // Open positions have no closed-trade %, so unrealized and total show $ only.
   const realizedPct = returnOnBasis(returns?.all, afterFees)
   const totalShown = afterFees ? totalPnl : totalPnlGross
-  const [range, setRange] = useState<RangeKey>('All')
+  const [ownRange, setOwnRange] = useState<RangeKey>('All')
+  const range = rangeProp ?? ownRange
+  const setRange = (next: RangeKey) => {
+    setOwnRange(next)
+    onRangeChange?.(next)
+  }
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const plotRef = useRef<HTMLDivElement>(null)
 

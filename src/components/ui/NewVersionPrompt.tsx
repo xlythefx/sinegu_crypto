@@ -18,6 +18,9 @@ export default function NewVersionPrompt() {
       message="Reload to see the latest figures and fixes. Anything you have typed on this page and not saved yet will be lost."
       confirmLabel="Reload now"
       cancelLabel="Later"
+      // It opens on a timer, possibly mid-typing: with the focus on "Reload
+      // now", the next Space or Enter reloaded the page and lost the form.
+      focusCancel
       onConfirm={() => window.location.reload()}
       onCancel={later}
     />

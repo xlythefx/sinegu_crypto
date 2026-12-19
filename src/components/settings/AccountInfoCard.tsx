@@ -334,8 +334,9 @@ export default function AccountInfoCard({
                 <span className="font-semibold text-text [overflow-wrap:anywhere]">
                   {pendingEmail}
                 </span>{' '}
-                is still waiting for its code. Cancel editing to enter it, or save
-                a different address to replace it.
+                is still waiting for its code. Cancel editing to enter it. Saving
+                this form cancels that change, or replaces it if you type a
+                different address.
               </p>
             ) : null}
           </div>

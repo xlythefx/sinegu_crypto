@@ -119,7 +119,11 @@ function App() {
               <Route path="/dashboard/invoices" element={<Invoices />} />
               <Route path="/dashboard/referrals" element={<Referrals />} />
               <Route path="/dashboard/settings" element={<Settings />} />
-              <Route path="/dashboard/*" element={<Dashboard />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              {/* An address under /dashboard that is no page (a typo, an old
+                  link) goes to the dashboard itself. It used to RENDER the
+                  dashboard under the wrong address, with no menu item lit. */}
+              <Route path="/dashboard/*" element={<Navigate to="/dashboard" replace />} />
               <Route path="/admin/users/:uniId" element={<AdminUserDetail />} />
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/api-keys" element={<AdminApiKeys />} />

@@ -59,3 +59,14 @@ export function tintBackground(pnl: number, tint: number): string | undefined {
     ? `rgba(47, 214, 122, ${tint.toFixed(3)})`
     : `rgba(255, 90, 90, ${tint.toFixed(3)})`
 }
+
+/**
+ * The first of the current UTC month, as a calendar date. The P&L days are
+ * UTC days, so "this month" is the UTC one: read from the browser's own
+ * clock, a viewer east of UTC opened NEXT month on its first morning, and one
+ * west of it could not open the new month on its first evening.
+ */
+export function currentUtcMonth(): Date {
+  const d = new Date()
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), 1)
+}

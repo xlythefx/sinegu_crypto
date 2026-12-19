@@ -17,6 +17,7 @@ import {
   cellFigures,
   cellTints,
   tintBackground,
+  currentUtcMonth,
 } from '../../lib/pnlCalendar'
 import type { PositionRow } from '../../lib/adminPositionRows'
 import { closedTradeSide } from '../../lib/tradeSide'
@@ -55,6 +56,14 @@ interface DailyPnlCalendarProps {
   /** The dashboard's coin filter: only these coins' trades, each day's %
    *  still on the balance the whole account started it with. [] = all. */
   coins?: string[]
+  /** The month on screen, when the page keeps it: a filter change remounts
+   *  this card (to replay its reveal) and used to throw the reader back to
+   *  the current month. */
+  month?: Date
+  onMonthChange?: (month: Date) => void
+  /** An admin edited or deleted a trade from the day popup: the page's other
+   *  figures are stale too. */
+  onTradesChanged?: () => void
 }
 
 interface Cell {
@@ -119,9 +128,12 @@ function toEditableRow(t: DayTrade): PositionRow {
 export default function DailyPnlCalendar({
   exchange = 'all',
   coins = NO_COINS,
+  month,
+  onMonthChange,
+  onTradesChanged,
 }: DailyPnlCalendarProps) {
   const coinsKey = coins.join(',')
-  const { data: days, reload } = useApiData(
+  const { data: days, loading, error, reload } = useApiData(
     () => getDashboardDailyPnl(exchange, coins),
     // coinsKey stands for the list: a new array with the same coins is no change.
     [exchange, coinsKey],
@@ -136,10 +148,14 @@ export default function DailyPnlCalendar({
   const [deleteTrade, setDeleteTrade] = useState<DayTrade | null>(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
-  const now = useMemo(() => new Date(), [])
-  const [view, setView] = useState(
-    () => new Date(now.getFullYear(), now.getMonth(), 1)
-  )
+  const now = useMemo(() => currentUtcMonth(), [])
+  const [ownView, setOwnView] = useState(() => now)
+  const view = month ?? ownView
+  const setView = (next: (v: Date) => Date) => {
+    const value = next(view)
+    setOwnView(value)
+    onMonthChange?.(value)
+  }
   const [selected, setSelected] = useState<string | null>(null)
   const { showPct, setShowPct, pctDp } = useCalendarUnit()
   // The "Profit shown" switch: a cell is what LANDED that day (after fees)
@@ -178,6 +194,7 @@ export default function DailyPnlCalendar({
       setPendingEdit(null)
       setEditTrade(null)
       reload()
+      onTradesChanged?.()
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to save the change.'))
       setPendingEdit(null)
@@ -194,6 +211,7 @@ export default function DailyPnlCalendar({
       await deleteAdminPastTrade(deleteTrade.id)
       setDeleteTrade(null)
       reload()
+      onTradesChanged?.()
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Failed to delete the trade.'))
       setDeleteTrade(null)
@@ -218,7 +236,12 @@ export default function DailyPnlCalendar({
               Daily P&L Calendar
             </div>
             <div className="text-[12px] text-muted mt-px">
-              {winDays} green / {lossDays} red days · click a day for its trades
+              {/* Nothing loaded yet is not "0 green / 0 red days". */}
+              {days === null
+                ? loading
+                  ? 'Loading the days…'
+                  : 'Could not load the days'
+                : `${winDays} green / ${lossDays} red days · click a day for its trades`}
             </div>
           </div>
         </div>
@@ -268,6 +291,26 @@ export default function DailyPnlCalendar({
         </p>
       )}
 
+      {/* The days failed to load: say so, with a way to try again — an empty
+          grid beside a Monthly P&L of +$420 read as "no trades this month". */}
+      {days === null && !loading && error !== null && (
+        <div
+          className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 px-3 border border-[color-mix(in_srgb,var(--red)_30%,transparent)] rounded-field bg-[color-mix(in_srgb,var(--red)_8%,transparent)]"
+          role="alert"
+        >
+          <span className="min-w-0 text-[12.5px] text-red">
+            {getApiErrorMessage(error, 'The calendar could not be loaded.')}
+          </span>
+          <button
+            type="button"
+            className="flex-none rounded-pill border border-border bg-surface py-1.5 px-3 text-[12px] font-bold text-text cursor-pointer hover:border-accent"
+            onClick={reload}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-7 gap-[7px] mb-[7px] max-[480px]:gap-1">
         {WEEKDAYS.map((d) => (
           <span
@@ -278,7 +321,12 @@ export default function DailyPnlCalendar({
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-[7px] max-[480px]:gap-1">
+      <div
+        className={`grid grid-cols-7 gap-[7px] max-[480px]:gap-1 transition-opacity ${
+          loading ? (days === null ? 'animate-pulse opacity-50' : 'opacity-60') : ''
+        }`}
+        aria-busy={loading}
+      >
         {cells.map((c, i) => {
           if (c.day === null)
             return (

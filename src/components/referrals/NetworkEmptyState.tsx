@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Users } from 'lucide-react'
 import CopyState from '../ui/CopyState'
+import { copyText } from '../../lib/clipboard'
 
 interface NetworkEmptyStateProps {
   /** Full invite link, or null when no referral code exists yet. */
@@ -16,9 +17,11 @@ export default function NetworkEmptyState({ inviteLink }: NetworkEmptyStateProps
 
   const copy = () => {
     if (!inviteLink) return
-    void navigator.clipboard.writeText(inviteLink)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+    void copyText(inviteLink).then((ok) => {
+      if (!ok) return
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    })
   }
 
   return (

@@ -30,10 +30,19 @@ export default function EditImageDialog({
   const [preview, setPreview] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
 
+  // Start clean each time the dialog OPENS, and only then. This used to share
+  // an effect that also depended on `onCancel`: the parent passes a new
+  // function on every render, so pressing Apply (which re-renders the parent)
+  // wiped the chosen file mid-upload, and a failed upload left an empty
+  // picker beside its error (2026-12-19).
   useEffect(() => {
     if (!open) return
     setPreview(null)
     setFile(null)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel()
     }
@@ -70,7 +79,7 @@ export default function EditImageDialog({
           Edit {type === 'banner' ? 'Banner' : 'Profile'} Image
         </h3>
         <p className="text-[13px] text-muted mt-1 mb-[18px]">
-          Upload a new {label} image. It is previewed locally for now.
+          Choose a new {label} image. You see a preview first; it is saved when you press Apply.
         </p>
 
         <div className="flex flex-col items-center gap-3 py-[26px] px-[18px] border-2 border-dashed border-border rounded-[14px] text-center">

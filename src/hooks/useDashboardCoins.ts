@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { parseCoins, serializeCoins, toggleCoin } from '../lib/dashboardCoins'
 
@@ -36,11 +36,12 @@ function save(value: string | null) {
 export function useDashboardCoins() {
   const [params, setParams] = useSearchParams()
   const raw = params.get('coins')
-  // Read once, on the first render, so the first request already carries the
-  // restored pick (no every-coin fetch thrown away a moment later).
-  const restored = useRef<string | null | undefined>(undefined)
-  if (restored.current === undefined) restored.current = raw === null ? readSaved() : null
-  const source = raw ?? restored.current
+  // No `?coins=` in the address: use the tab's saved pick — on EVERY render,
+  // not only the first. Read once, the sidebar's "Dashboard" link (which
+  // carries no query) left the page on every coin while the saved pick stayed
+  // behind, to come back on Positions and on the next visit (2026-12-19).
+  // Reading it during render also means the first request already carries it.
+  const source = raw ?? readSaved()
   const coins = useMemo(() => parseCoins(source), [source])
 
   const write = useCallback(
@@ -60,14 +61,17 @@ export function useDashboardCoins() {
 
   // A restored pick goes into the address; a pick from a link is remembered.
   useEffect(() => {
-    if (raw === null && restored.current) write(restored.current)
-    else if (raw !== null) save(serializeCoins(parseCoins(raw)))
+    if (raw !== null) {
+      save(serializeCoins(parseCoins(raw)))
+      return
+    }
+    const saved = readSaved()
+    if (saved) write(saved)
   }, [raw, write])
 
   const setCoins = useCallback(
     (next: string[]) => {
       const value = serializeCoins(next)
-      restored.current = null
       save(value)
       write(value)
     },

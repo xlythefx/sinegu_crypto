@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import DashboardLayout from '../components/dashboard/DashboardLayout'
 import DataState from '../components/dashboard/DataState'
-import EquityHeroCard, { type EquityMode } from '../components/dashboard/EquityHeroCard'
+import EquityHeroCard, { type EquityMode, type RangeKey } from '../components/dashboard/EquityHeroCard'
 import MetricsRail from '../components/dashboard/MetricsRail'
-import EquityByGroupCard from '../components/dashboard/EquityByGroupCard'
+import EquityByGroupCard, { type GroupKey } from '../components/dashboard/EquityByGroupCard'
 import HighWaterMarkCard from '../components/dashboard/HighWaterMarkCard'
 import CommissionsCard from '../components/dashboard/CommissionsCard'
 import DailyPnlCalendar from '../components/dashboard/DailyPnlCalendar'
@@ -19,6 +20,7 @@ import { useSessionUser } from '../hooks/useSessionUser'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { useDashboardCoins } from '../hooks/useDashboardCoins'
 import { coinsLabel } from '../lib/dashboardCoins'
+import { currentUtcMonth } from '../lib/pnlCalendar'
 import { EXCHANGE_META } from '../components/exchanges/meta'
 import { getDashboardSummary } from '../services/dashboard'
 import { ApiError } from '../services/api'
@@ -43,6 +45,12 @@ export default function Dashboard() {
     [exchange, coinsKey],
   )
   const sessionUser = useSessionUser()
+  // Kept here, above the re-keyed block: that block remounts on a filter
+  // change to replay its reveal, which used to reset the calendar to the
+  // current month and both charts to their first tab (2026-12-19).
+  const [calendarMonth, setCalendarMonth] = useState(() => currentUtcMonth())
+  const [heroRange, setHeroRange] = useState<RangeKey>('All')
+  const [groupTab, setGroupTab] = useState<GroupKey>('asset')
 
   if (error instanceof ApiError && error.status === 401) {
     return <Navigate to="/auth" replace />
@@ -95,8 +103,11 @@ export default function Dashboard() {
         )}
         {/* Re-keyed on the scope so a filter change replays the reveal rather
             than hard-cutting the numbers (AOS re-inits the remounted cards). */}
+        {/* Keyed on the scope the API ECHOES, not the one just asked for: the
+            reveal then replays when the new figures arrive, instead of
+            replaying over the old ones and cutting to the new ones after. */}
         <div
-          key={`${exchange}-${coinsKey}`}
+          key={`${data.exchange}-${(data.coins ?? []).join(',')}`}
           className={`animate-[fadeup_0.35s_ease-out] transition-opacity ${
             loading ? 'opacity-50 pointer-events-none' : ''
           }`}
@@ -114,7 +125,9 @@ export default function Dashboard() {
             connected={connected}
             emptyExchangeLabel={venueLabel}
             mode={equityMode}
-            coinsLabel={coins.length > 0 ? coinsLabel(coins) : undefined}
+            coinsLabel={connected && coins.length > 0 ? coinsLabel(coins) : undefined}
+            range={heroRange}
+            onRangeChange={setHeroRange}
           />
           <MetricsRail metrics={data.metrics} fees={data.fees} />
 
@@ -122,6 +135,8 @@ export default function Dashboard() {
             <EquityByGroupCard
               assets={data.by_asset}
               strategies={data.by_strategy}
+              group={groupTab}
+              onGroupChange={setGroupTab}
             />
             <div className="w-[344px] max-w-[344px] grow basis-[300px] flex flex-col gap-stack max-[900px]:max-w-none max-[900px]:w-full">
               <HighWaterMarkCard value={data.hwm} wholeAccount={coins.length > 0} />
@@ -134,7 +149,15 @@ export default function Dashboard() {
           </div>
 
           <div className="flex gap-stack mb-stack flex-wrap">
-            <DailyPnlCalendar exchange={exchange} coins={coins} />
+            {/* The scope the summary on screen was computed for, so the
+                calendar changes together with the cards above it. */}
+            <DailyPnlCalendar
+              exchange={data.exchange}
+              coins={data.coins ?? coins}
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              onTradesChanged={reload}
+            />
             <div className="w-[344px] max-w-[344px] grow basis-[300px] flex flex-col gap-stack max-[900px]:max-w-none max-[900px]:w-full">
               <PnlBreakdownCard
                 breakdown={data.pnl_breakdown}

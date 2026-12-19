@@ -12,6 +12,12 @@ interface ConfirmModalProps {
   /** Disables the confirm button (e.g. while the action runs). */
   confirmDisabled?: boolean
   /**
+   * Put the keyboard focus on the CANCEL button instead of confirm. For a
+   * dialog that opens by itself while someone may be typing: the next Enter
+   * or Space then picks the harmless answer.
+   */
+  focusCancel?: boolean
+  /**
    * Extra content between the message and the buttons — e.g. an optional
    * note field that travels with the confirmed action.
    */
@@ -48,6 +54,7 @@ export default function ConfirmModal({
   cancelLabel = 'No',
   danger = false,
   confirmDisabled = false,
+  focusCancel = false,
   children,
   onConfirm,
   onCancel,
@@ -88,6 +95,7 @@ export default function ConfirmModal({
           <button
             className="text-[14px] font-semibold bg-surface2 text-text border border-border py-[11px] px-[22px] rounded-pill cursor-pointer"
             onClick={onCancel}
+            autoFocus={focusCancel}
           >
             {cancelLabel}
           </button>
@@ -99,7 +107,7 @@ export default function ConfirmModal({
                 : 'bg-accent text-on-accent shadow-[0_10px_24px_var(--glow)]'
             }`}
             onClick={onConfirm}
-            autoFocus
+            autoFocus={!focusCancel}
           >
             {confirmLabel}
           </button>

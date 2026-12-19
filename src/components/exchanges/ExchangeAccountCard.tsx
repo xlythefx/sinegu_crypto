@@ -15,7 +15,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import ExchangeLogo from './ExchangeLogo'
-import KeyBlockedModal from './KeyBlockedModal'
+import KeyBlockedModal, { type RecheckResult } from './KeyBlockedModal'
 import type { ExchangeAccount, ExchangeKind } from '../../types/exchanges'
 import { EXCHANGE_COPY, keyFault } from './exchangeCopy'
 import { EXCHANGE_META } from './meta'
@@ -114,8 +114,16 @@ export default function ExchangeAccountCard({
     return () => window.clearTimeout(id)
   }, [cooldown])
 
-  const handleRefresh = async () => {
-    if (syncing || cooldown > 0) return
+  /**
+   * Refresh the balance — also the blocked-key modal's "recheck", which is
+   * why it answers what happened: the modal covers this card, so a note
+   * printed here was never seen (2026-12-19).
+   */
+  const handleRefresh = async (): Promise<RecheckResult> => {
+    if (syncing) return { fixed: false, message: 'Still checking. One moment.' }
+    if (cooldown > 0) {
+      return { fixed: false, message: `Please wait ${cooldown} seconds before checking again.` }
+    }
     setSyncing(true)
     setSyncNote(null)
     try {
@@ -124,14 +132,25 @@ export default function ExchangeAccountCard({
       setCooldown(retryAfter)
       setSyncNote('Updated just now')
       window.setTimeout(() => setSyncNote(null), 4000)
+      const fixed = fresh.key_status !== 'blocked'
+      // Fixed: get out of the way, as the dashboard's own prompt does.
+      if (fixed) setKeyModalOpen(false)
+      return { fixed }
     } catch (err) {
       // The server owns the cooldown, so a 429 tells us what the real remaining
       // time is — a reload must not hand out a fresh 60 seconds of clicking.
+      let wait = 0
       if (err instanceof ApiError && err.status === 429) {
         const payload = err.payload as { retry_after?: number } | undefined
-        setCooldown(Math.max(1, Number(payload?.retry_after) || 60))
+        wait = Math.max(1, Number(payload?.retry_after) || 60)
+        setCooldown(wait)
       }
-      setSyncNote(getApiErrorMessage(err, 'Could not refresh the balance.'))
+      const message = getApiErrorMessage(err, 'Could not refresh the balance.')
+      setSyncNote(message)
+      return {
+        fixed: false,
+        message: wait > 0 ? `Please wait ${wait} seconds before checking again.` : message,
+      }
     } finally {
       setSyncing(false)
     }
@@ -267,7 +286,7 @@ export default function ExchangeAccountCard({
             <button
               type="button"
               className="inline-flex h-8 items-center gap-1.5 rounded-pill border border-border bg-surface px-3 text-[11.5px] font-bold text-muted transition-colors duration-150 hover:border-accent hover:text-text disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-border disabled:hover:text-muted max-[640px]:h-10"
-              onClick={handleRefresh}
+              onClick={() => void handleRefresh()}
               disabled={syncing || cooldown > 0}
               aria-label={`Refresh balance for ${account.name}`}
               title={

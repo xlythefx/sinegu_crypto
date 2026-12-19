@@ -274,7 +274,11 @@ export default function ConnectExchange() {
       if (noContacts) contacts.reload()
       // A rejected key or a taken name is fixed on the credentials step, so
       // send them back to it rather than leaving the error on a read-only page.
-      if (err instanceof ApiError && err.status === 422 && !overdue && !noContacts) goTo('keys')
+      // Set the step directly: goTo() clears the error, and until 2026-12-19
+      // it wiped the very message this branch exists to show.
+      if (err instanceof ApiError && err.status === 422 && !overdue && !noContacts) {
+        setStepIndex(Math.max(0, steps.findIndex((s) => s.key === 'keys')))
+      }
     } finally {
       setSubmitting(false)
     }

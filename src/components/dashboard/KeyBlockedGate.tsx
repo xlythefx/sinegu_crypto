@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import ConfirmModal from '../ui/ConfirmModal'
-import KeyBlockedModal from '../exchanges/KeyBlockedModal'
+import KeyBlockedModal, { type RecheckResult } from '../exchanges/KeyBlockedModal'
 import { exchangeOf } from '../exchanges/meta'
 import {
   deleteExchangeAccount,
   getExchangeAccountsWithMeta,
   refreshAccountBalance,
 } from '../../services/exchanges'
+import { ApiError, getApiErrorMessage } from '../../services/api'
 import type { ExchangeAccount } from '../../types/exchanges'
 
 /**
@@ -45,16 +46,23 @@ export default function KeyBlockedGate() {
     }
   }, [])
 
-  const recheck = useCallback(async () => {
+  const recheck = useCallback(async (): Promise<RecheckResult | void> => {
     if (!account) return
     try {
       const { account: fresh } = await refreshAccountBalance(account)
       setAccount(fresh)
       // Fixed: the exchange answered, so the flag is gone — close and get out
       // of the way rather than making them dismiss a solved problem.
-      if (fresh.key_status !== 'blocked') setOpen(false)
-    } catch {
-      /* still broken, or rate-limited — the modal stays with its detail */
+      const fixed = fresh.key_status !== 'blocked'
+      if (fixed) setOpen(false)
+      return { fixed }
+    } catch (err) {
+      // Still broken, or on the one-minute cooldown: say which, in the modal.
+      if (err instanceof ApiError && err.status === 429) {
+        const wait = Math.max(1, Number((err.payload as { retry_after?: number } | undefined)?.retry_after) || 60)
+        return { fixed: false, message: `Please wait ${wait} seconds before checking again.` }
+      }
+      return { fixed: false, message: getApiErrorMessage(err, 'Could not check the key. Please try again.') }
     }
   }, [account])
 

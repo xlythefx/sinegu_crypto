@@ -7,11 +7,15 @@ import AutoCarousel from '../ui/AutoCarousel'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { onBasis, otherBasisTitle } from '../../lib/feeBasis'
 
-type GroupKey = 'asset' | 'strategy'
+export type GroupKey = 'asset' | 'strategy'
 
 interface EquityByGroupCardProps {
   assets: GroupSeries[]
   strategies: GroupSeries[]
+  /** The By Asset / By Strategy tab, when the page keeps it across a
+   *  filter change (which remounts this card). */
+  group?: GroupKey
+  onGroupChange?: (group: GroupKey) => void
 }
 
 const VB_W = 600
@@ -66,8 +70,15 @@ const dayTime = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00`).getT
 export default function EquityByGroupCard({
   assets,
   strategies,
+  group: groupProp,
+  onGroupChange,
 }: EquityByGroupCardProps) {
-  const [group, setGroup] = useState<GroupKey>('asset')
+  const [ownGroup, setOwnGroup] = useState<GroupKey>('asset')
+  const group = groupProp ?? ownGroup
+  const setGroup = (next: GroupKey) => {
+    setOwnGroup(next)
+    onGroupChange?.(next)
+  }
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [hoverDay, setHoverDay] = useState<number | null>(null)

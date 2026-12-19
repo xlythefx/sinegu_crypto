@@ -43,6 +43,7 @@ import {
   notice,
 } from './formClasses'
 import type { CryptoWallet } from '../../types/referrals'
+import { copyText } from '../../lib/clipboard'
 
 interface CryptoWalletCardProps {
   /** null while payout methods are loading (or failed — see loadError). */
@@ -123,11 +124,13 @@ export default function CryptoWalletCard({
   }
 
   const handleCopy = (wallet: CryptoWallet) => {
-    void navigator.clipboard.writeText(wallet.address)
-    setCopiedId(wallet.id)
-    window.setTimeout(() => {
-      setCopiedId((current) => (current === wallet.id ? null : current))
-    }, 1600)
+    void copyText(wallet.address).then((ok) => {
+      if (!ok) return
+      setCopiedId(wallet.id)
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === wallet.id ? null : current))
+      }, 1600)
+    })
   }
 
   const handleSetMain = async (wallet: CryptoWallet) => {

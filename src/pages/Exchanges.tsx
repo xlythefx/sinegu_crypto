@@ -97,7 +97,10 @@ export default function Exchanges() {
   }
 
   const handleDisconnect = async () => {
-    if (!disconnectTarget) return
+    // A second click while the first is in flight sent a second DELETE, which
+    // answered 404 and printed "Account not found" over a disconnect that
+    // had worked.
+    if (!disconnectTarget || disconnecting) return
     setDisconnecting(true)
     setActionError(null)
     try {
@@ -106,6 +109,7 @@ export default function Exchanges() {
       // the last venue is gone — sync the session flag accordingly.
       if (accounts.length <= 1) updateStoredUser({ has_exchange_account: false })
       setDisconnectTarget(null)
+      setRefreshed({})
       reload()
     } catch (err) {
       setActionError(getApiErrorMessage(err, 'Unable to disconnect account.'))
@@ -293,7 +297,13 @@ export default function Exchanges() {
       <RenameAccountModal
         account={renameTarget}
         onClose={() => setRenameTarget(null)}
-        onRenamed={() => reload()}
+        onRenamed={() => {
+          // A row patched by an earlier balance refresh would keep showing
+          // the OLD name over the reloaded list (2026-12-19): drop the
+          // patches, the reload brings every row back fresh.
+          setRefreshed({})
+          reload()
+        }}
       />
 
       <ConfirmModal
@@ -303,6 +313,7 @@ export default function Exchanges() {
         confirmLabel={disconnecting ? 'Disconnecting…' : 'Yes, disconnect'}
         cancelLabel="No"
         danger
+        confirmDisabled={disconnecting}
         onConfirm={handleDisconnect}
         onCancel={() => setDisconnectTarget(null)}
       />

@@ -34,15 +34,18 @@ export default function DiscordStart() {
       return
     }
 
-    void getDiscordConfig().then((config) => {
-      if (!config.configured || !config.authorize_url) {
-        setError('Discord sign-in is not available yet.')
-        return
-      }
-      window.location.assign(
-        beginDiscordFlow(config.authorize_url, intent, returnTo, discordRedirectUri()),
-      )
-    })
+    getDiscordConfig()
+      .then((config) => {
+        if (!config.configured || !config.authorize_url) {
+          setError('Discord sign-in is not available yet.')
+          return
+        }
+        window.location.assign(
+          beginDiscordFlow(config.authorize_url, intent, returnTo, discordRedirectUri()),
+        )
+      })
+      // A failed call used to leave "Taking you to Discord…" on screen for good.
+      .catch(() => setError('Could not reach the server. Check your connection and try again.'))
   }, [intent, returnTo])
 
   return (

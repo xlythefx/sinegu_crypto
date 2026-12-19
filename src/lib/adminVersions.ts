@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'audit-broken-buttons',
+    date: '2026-12-19',
+    kind: 'fixed',
+    area: 'Customer dashboard',
+    title: 'Buttons and steps that did not work properly',
+    summary:
+      'From the audit of the customer dashboard: a set of steps that failed without saying why, or lost what the customer had done. The connect-exchange page now shows its error. The payment window no longer says "Payments are not configured" while it is still loading. Picking a coin or an exchange no longer throws the calendar back to the current month. Copy buttons only say "Copied" when the text really was copied.',
+    howItWorks: [
+      'Connect an exchange: reuse an account name and press Connect. You are sent back to the keys step WITH the message ("An account with this name already exists"). Before, the message was erased on the way.',
+      '"I’ve fixed it — recheck" on a refused API key now answers inside the pop-up: it closes when the key works, says the exchange still refuses it, or says to wait a minute.',
+      'Payment window: it shows "Loading the ways you can pay…", and a "Try again" button if that fails. If a payment arrives after the timer runs out, the window (and the invoice page) now notice within 30 seconds and ask for the transaction ID. The countdown stays right after you come back from your exchange app.',
+      'Trading dashboard: the calendar shows that it is loading or failed, with "Try again", instead of an empty month. Changing the exchange or a coin keeps the calendar month and the chart’s range. The "Dashboard" menu link no longer shows every coin while a coin is still picked.',
+      'Smaller ones: the profile picture picker keeps your picture while it uploads; a mistyped address under /dashboard goes to the dashboard; the "new version" pop-up no longer reloads the page when you press Enter while typing; a double click on Disconnect no longer shows a false error.',
+    ],
+    technical: [
+      'ConnectExchange sets the step directly (goTo() cleared submitError). KeyBlockedModal.onRecheck returns RecheckResult; ExchangeAccountCard and KeyBlockedGate answer it. Exchanges drops its refreshed-row patches on rename / disconnect; confirmDisabled on disconnect. EditImageDialog resets on [open] only; uploadProfileImage goes through apiFetch. PaymentMethodModal methodsState loading|ready|failed + retry. TronPayPanel: deadline-based countdown, SLOW_POLL_MS after expiry; useTronClaimPrompt re-asks every 30 s and calls onPaid; TronQrModal Escape in the capture phase. Dashboard keys its block on the scope the API echoes and owns calendar month / hero range / group tab; DailyPnlCalendar loading + error + currentUtcMonth; useDashboardCoins reads the saved pick on every render. /dashboard exact + redirect for /dashboard/*. lib/clipboard copyText. ConfirmModal focusCancel (NewVersionPrompt). DiscordStart catches a failed config call.',
+    ],
+  },
+  {
     id: 'audit-referrals-privacy',
     date: '2026-12-19',
     kind: 'fixed',

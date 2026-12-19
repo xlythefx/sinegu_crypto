@@ -115,6 +115,16 @@ export default function InvoiceDetail() {
   const [cardBusy, setCardBusy] = useState<'test' | 'live' | 'default' | null>(null)
   const [cardError, setCardError] = useState<string | null>(null)
   const [confirmLiveCard, setConfirmLiveCard] = useState(false)
+  // Pressing the browser's Back button on Stripe's page can restore THIS page
+  // from the back/forward cache exactly as it was left: button disabled,
+  // "Opening Stripe…". Nothing is opening any more, so free it.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setCardBusy(null)
+    }
+    window.addEventListener('pageshow', onShow)
+    return () => window.removeEventListener('pageshow', onShow)
+  }, [])
   const startCard = useCallback(
     async (mode?: 'test' | 'live') => {
       if (!id) return
@@ -172,7 +182,9 @@ export default function InvoiceDetail() {
   // A held crypto payment this invoice could own — asked here too, so closing
   // the pay sheet never hides the question. The sheet asks it while open.
   const unpaidWithFee = invoice !== null && invoice.status !== 'paid' && hasFee(invoice)
-  const claim = useTronClaimPrompt(id, unpaidWithFee && !payOpen)
+  // It re-asks every 30 s; a check that finds the invoice paid meanwhile (the
+  // payment landed while this tab sat open) reloads it, so the page says so.
+  const claim = useTronClaimPrompt(id, unpaidWithFee && !payOpen, () => void load())
 
   // Stripe returns to `?payment=success&session_id=…`, Coinsbuy to
   // `…&transaction_id=…` (both to `?payment=cancelled` on a cancel).

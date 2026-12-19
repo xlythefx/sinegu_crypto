@@ -22,6 +22,13 @@ interface TronPayPanelProps {
 
 /** How often to ask whether the payment has landed. */
 const POLL_MS = 10000
+/**
+ * After the timer has run out with nothing seen, keep asking, slowly. A
+ * withdrawal that clears late is HELD by the server for exactly this
+ * customer's transaction ID; with polling stopped, the open sheet never
+ * showed the question and only said to write to support (2026-12-19).
+ */
+const SLOW_POLL_MS = 30000
 
 const FIELD_LABEL = 'text-[10.5px] uppercase tracking-[0.1em] text-faint mb-1.5'
 const FIELD_BOX =
@@ -57,7 +64,13 @@ export default function TronPayPanel({
   renewing,
 }: TronPayPanelProps) {
   const [status, setStatus] = useState<TronIntentStatus | null>(null)
-  const [remaining, setRemaining] = useState(intent.secondsRemaining)
+  /**
+   * When the reserved amount stops being valid. The countdown is measured
+   * against the clock, never decremented: the one-second tick pauses while
+   * the tab is hidden, and the customer spends that time in their exchange
+   * app — a decremented counter came back showing minutes that had passed.
+   */
+  const [deadline, setDeadline] = useState(() => Date.now() + intent.secondsRemaining * 1000)
   const [copied, setCopied] = useState<'address' | 'amount' | null>(null)
   const [showQr, setShowQr] = useState(false)
   /** "3.000000" → "3.00"; never drops a significant digit (see fmtCryptoAmount). */
@@ -69,6 +82,7 @@ export default function TronPayPanel({
   const [now, setNow] = useState(() => Date.now())
   const shownAt = useRef(Date.now())
   const [checkedAt, setCheckedAt] = useState<number | null>(null)
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000))
 
   const seen = status?.transfer != null
   const expired = remaining <= 0 && !seen
@@ -98,7 +112,11 @@ export default function TronPayPanel({
       const next = await getTronIntentStatus(intent.invoiceId)
       setStatus(next)
       setCheckedAt(Date.now())
-      if (next.intent) setRemaining(next.intent.secondsRemaining)
+      if (next.intent) {
+        const t = Date.now()
+        setNow(t)
+        setDeadline(t + next.intent.secondsRemaining * 1000)
+      }
       if (next.invoiceStatus === 'paid') {
         settle(next.transfer?.txHash ?? null, next.transfer?.explorerUrl ?? null, false)
       }
@@ -108,13 +126,10 @@ export default function TronPayPanel({
     }
   }, [intent.invoiceId, settle])
 
-  useInterval(() => void load(), watching ? POLL_MS : null)
+  useInterval(() => void load(), done ? null : watching ? POLL_MS : SLOW_POLL_MS)
 
   // A local tick so the countdown and the "waiting" timer move between polls.
-  useInterval(() => {
-    setNow(Date.now())
-    setRemaining((s) => Math.max(0, s - 1))
-  }, done ? null : 1000)
+  useInterval(() => setNow(Date.now()), done ? null : 1000)
 
   // Fresh state per reserved amount, and one check straight away so "last
   // check" is filled in without waiting for the first interval.
@@ -123,9 +138,9 @@ export default function TronPayPanel({
     setDone(false)
     setSimError(null)
     setCheckedAt(null)
-    setRemaining(intent.secondsRemaining)
     shownAt.current = Date.now()
     setNow(Date.now())
+    setDeadline(Date.now() + intent.secondsRemaining * 1000)
     void load()
   }, [intent.intentId, intent.secondsRemaining, load])
 

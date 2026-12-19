@@ -5,6 +5,7 @@ import { PayoutStatusPill } from './status'
 import { fmtMediumDate, fmtMoney } from '../../lib/format'
 import { formatMonth, tronscanTxUrl, truncateAddress } from '../../lib/referrals'
 import type { ReleasedPayout } from '../../types/referrals'
+import { copyText } from '../../lib/clipboard'
 
 interface ReleasedPaymentsTableProps {
   /** null until first fetch resolves (lazy tab — fetched on first activation). */
@@ -52,12 +53,14 @@ export default function ReleasedPaymentsTable({
   }
 
   const handleCopy = (id: number, text: string) => {
-    void navigator.clipboard.writeText(text)
-    setCopiedId(id)
-    window.setTimeout(
-      () => setCopiedId((current) => (current === id ? null : current)),
-      1500,
-    )
+    void copyText(text).then((ok) => {
+      if (!ok) return
+      setCopiedId(id)
+      window.setTimeout(
+        () => setCopiedId((current) => (current === id ? null : current)),
+        1500,
+      )
+    })
   }
 
   return (

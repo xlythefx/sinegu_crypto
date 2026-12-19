@@ -1,5 +1,4 @@
-import { apiFetch, API_URL, ApiError } from './api'
-import { getToken } from '../lib/session'
+import { apiFetch } from './api'
 import type { AuthUser } from '../types/auth'
 import type { ContactHandles, ContactStatus } from '../types/signupInfo'
 
@@ -70,10 +69,12 @@ export type ProfileImageType = 'profile' | 'banner'
 
 /**
  * Upload a profile or banner image (POST /user/image, multipart). Returns the
- * updated user with absolute image URLs. Uses fetch directly since apiFetch
- * only sends JSON.
+ * updated user with absolute image URLs. Goes through apiFetch like every
+ * other call (it sends a FormData as multipart), so an expired or suspended
+ * session ends here the same way it does everywhere else — the hand-rolled
+ * fetch this replaced skipped that.
  */
-export async function uploadProfileImage(
+export function uploadProfileImage(
   type: ProfileImageType,
   file: File,
 ): Promise<UpdateProfileResponse> {
@@ -81,31 +82,7 @@ export async function uploadProfileImage(
   form.append('type', type)
   form.append('image', file)
 
-  const token = getToken()
-  let res: Response
-  try {
-    res = await fetch(`${API_URL}/user/image`, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: form,
-    })
-  } catch {
-    throw new ApiError(0, 'Cannot reach the server. Is the API running?')
-  }
-
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) {
-    throw new ApiError(
-      res.status,
-      data.message ?? `Upload failed (${res.status})`,
-      data.error_code,
-      data.errors,
-    )
-  }
-  return data as UpdateProfileResponse
+  return apiFetch<UpdateProfileResponse>('/user/image', { method: 'POST', body: form, auth: true })
 }
 
 /**

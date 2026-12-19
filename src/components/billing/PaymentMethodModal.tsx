@@ -97,6 +97,15 @@ export default function PaymentMethodModal({
   onDepositCreated,
 }: PaymentMethodModalProps) {
   const [methods, setMethods] = useState<PaymentMethods | null>(null)
+  /**
+   * Where the "which ways can I pay" call stands. Until 2026-12-19 the sheet
+   * only knew `methods === null`, so while that call was still loading — and
+   * for good when it failed — it printed "Payments are not configured on this
+   * server yet" and hid the pay button.
+   */
+  const [methodsState, setMethodsState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  /** Bumped by "Try again" to re-run the load. */
+  const [methodsTry, setMethodsTry] = useState(0)
   const [crypto, setCrypto] = useState<string>('USDT')
   const [phase, setPhase] = useState<'idle' | 'creating' | 'redirecting'>('idle')
   /** The card rail's own progress — it leaves the page, the crypto rails do not. */
@@ -180,12 +189,14 @@ export default function PaymentMethodModal({
     setErrorDebug(null)
     setMethodsDebug(null)
     setDeveloper(isDeveloper(getUser()?.type))
+    setMethodsState('loading')
 
     let cancelled = false
     getPaymentMethods()
       .then((m) => {
         if (cancelled) return
         setMethods(m)
+        setMethodsState('ready')
         setCrypto(m.coinsbuy.defaultCryptocurrency || 'USDT')
         // The server decides which rail leads; the trader can still switch.
         if (m.defaultProvider === 'tron' && m.tron.visible && m.tron.enabled) {
@@ -196,12 +207,14 @@ export default function PaymentMethodModal({
         // Non-fatal for a trader: fall back to the known coin list and let the
         // deposit call surface any real configuration problem. A developer sees
         // it, because "the coin list is the fallback one" is itself a clue.
-        if (!cancelled) setMethodsDebug(getApiErrorDebug(err))
+        if (cancelled) return
+        setMethodsDebug(getApiErrorDebug(err))
+        setMethodsState('failed')
       })
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, methodsTry])
 
   const startPayment = useCallback(async () => {
     if (!invoice) return
@@ -748,7 +761,28 @@ export default function PaymentMethodModal({
               </>
             )}
 
-            {noRail && (
+            {noRail && methodsState === 'loading' && (
+              <p className="flex items-center gap-2 text-[12px] font-semibold text-muted mt-2.5" role="status">
+                <Loader2 size={13} className="flex-shrink-0 animate-[dstate-spin_0.8s_linear_infinite]" />
+                Loading the ways you can pay…
+              </p>
+            )}
+            {noRail && methodsState === 'failed' && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="flex min-w-0 flex-1 items-start gap-2 text-[12px] font-semibold text-red" role="alert">
+                  <AlertTriangle size={13} className="flex-shrink-0 mt-px" />
+                  We could not load the ways you can pay. Check your connection and try again.
+                </p>
+                <button
+                  type="button"
+                  className="inline-flex flex-none items-center gap-1.5 rounded-pill border border-border bg-surface2 py-2 px-3.5 text-[12px] font-bold text-text cursor-pointer transition-[border-color] duration-150 hover:border-accent"
+                  onClick={() => setMethodsTry((n) => n + 1)}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+            {noRail && methodsState === 'ready' && (
               <p className="flex items-start gap-2 text-[11.5px] font-semibold text-red mt-2.5">
                 <AlertTriangle size={13} className="flex-shrink-0 mt-px" />
                 Payments are not configured on this server yet.
