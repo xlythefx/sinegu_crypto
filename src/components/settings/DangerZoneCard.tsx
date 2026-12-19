@@ -31,13 +31,15 @@ export default function DangerZoneCard() {
 
   return (
     <section
-      className={`${CARD} flex flex-col mb-4 border-l-[3px] border-l-red`}
+      className={`${CARD} flex flex-col mb-4`}
       data-aos="fade-up"
     >
       <div>
         <div className={CARD_TITLES}>
-          <h3 className={`${CARD_TITLE} text-red`}>Danger Zone</h3>
-          <p className={CARD_SUB}>Irreversible actions</p>
+          {/* It was "Danger Zone · Irreversible actions" in red, over the one
+              thing here: signing out, which is neither. */}
+          <h3 className={CARD_TITLE}>Session</h3>
+          <p className={CARD_SUB}>This device</p>
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 flex-wrap mt-1">

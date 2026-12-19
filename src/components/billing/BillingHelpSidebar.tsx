@@ -14,12 +14,12 @@ const SECTIONS = [
   {
     icon: TrendingUp,
     title: 'High-Water Mark (HWM)',
-    body: 'After you pay, we set a new HWM. Next period we only charge on gains above that level — so you never pay twice on the same profit.',
+    body: 'Your high-water mark is your account’s best level so far. Each invoice sets it; the next one only charges on gains above it, so you never pay twice on the same profit.',
   },
   {
     icon: Clock,
     title: 'Due date & payment',
-    body: 'Your invoice is due on the 4th — we remind you on the 2nd and 3rd, and trading pauses on the 4th if it is still unpaid. Pay in crypto — USDT on the TRC20 network — or by card through Stripe. Payment updates your HWM automatically.',
+    body: 'Your invoice is due on the 4th. We remind you on the 2nd and 3rd, and trading pauses on the 4th if it is still unpaid. Pay from the invoice’s page: in crypto (USDT on the TRC20 network), or by card where the invoice shows a card button.',
   },
 ]
 
@@ -52,7 +52,7 @@ export default function BillingHelpSidebar() {
 
         <p className="flex items-start gap-[7px] text-[11.5px] font-semibold text-accent mt-4 pt-3.5 border-t border-hair">
           <AlertCircle size={14} className="shrink-0 mt-px" />
-          Overdue invoices may lead to account suspension until paid.
+          Trading is paused on an account with an overdue invoice until it is paid.
         </p>
       </div>
     </aside>

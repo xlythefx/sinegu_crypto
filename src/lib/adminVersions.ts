@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'audit-phone-and-wording',
+    date: '2026-12-19',
+    kind: 'improved',
+    area: 'Customer dashboard',
+    title: 'Phone layout and wording fixes on the customer pages',
+    summary:
+      'The last part of the customer dashboard audit: things that looked wrong on a phone, colours that disagreed, and sentences that were not true.',
+    howItWorks: [
+      'A coin is now one colour everywhere on the dashboard: the chart, the coin cards and the coin filter. Before, the same coin could be gold on the chart and blue on its card, and two coins could share a colour.',
+      'On a phone: the "no positions" message is no longer cut off; the floating "Coins" button no longer covers the last card; the Change Password card and the Referrals totals are readable; the exchange buttons at the top scroll instead of pushing the page sideways; "Edit Banner" is visible without a mouse.',
+      'The menu’s icons show their names when you move through it with the keyboard, and the phone menu closes with Escape or when you tap the page you are already on.',
+      'A paid invoice says how it was paid (card or crypto). A trade closed in an earlier year shows the year.',
+      'Wording corrected: the keys step said keys are "never shown back to you" although the API key can be viewed (only the secret is never shown again); the Settings card "Danger Zone · Irreversible actions" only held Sign out and is now "Session"; the billing help no longer says the high-water mark is set when you pay.',
+      'A new customer with no Telegram or WhatsApp yet used to get two pop-ups at once with opposite advice ("connect an exchange" and "add your contacts first"). The contacts one now comes first.',
+    ],
+    technical: [
+      'lib/chart coinColorMap (by coinKey, order-independent) used by Dashboard → EquityByGroupCard / AssetStrip / CoinFilterCloud; strategies use distinctSeriesColors. CoinFilterSpacer at the end of Dashboard and Positions. Empty-state cells are sticky-left and capped to the viewport. shellClasses FILTER scrolls; RAIL opens on focus-within; DashboardShell closes the drawer on Escape and on a link tap. PasswordChangeCard header wraps; AffiliateKpiStrip labels wrap; ProfileHeaderCard overlay shows under (hover: none). fmtDateTime / fmtDateTimeUtc add the year when it is not the current one. PaidViaBadge on the trader invoice (card / crypto only). OnboardingGate asks getContactStatus before its connect pop-up.',
+    ],
+  },
+  {
     id: 'audit-dashboard-numbers',
     date: '2026-12-19',
     kind: 'fixed',

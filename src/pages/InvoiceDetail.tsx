@@ -36,6 +36,8 @@ import type { PaymentMethods } from '../types/payments'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { capitalFlowNote, feeShareLabel, hasFee, type Invoice } from '../lib/billing'
 import { INVOICE_STATE_LABEL, INVOICE_STATE_PILL } from '../lib/invoiceStatus'
+import { paymentKind } from '../lib/paymentKind'
+import PaidViaBadge from '../components/admin/invoices/PaidViaBadge'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct, formatDate } from '../lib/format'
 
 /**
@@ -256,6 +258,7 @@ export default function InvoiceDetail() {
   const flowNote = capitalFlowNote(invoice)
   const fee = hasFee(invoice)
   const brand = EXCHANGE_META[invoice.exchange].color
+  const paidKind = paymentKind(invoice.paymentProvider)
 
   const statusClass = INVOICE_STATE_PILL[invoice.state]
 
@@ -401,6 +404,9 @@ export default function InvoiceDetail() {
                 {paid ? (
                   <>
                     <CheckCircle2 size={14} /> Paid on {formatDate(invoice.paidDate)}
+                    {/* By card or in crypto. A payment recorded by the team
+                        carries no badge here (the admin's page names it). */}
+                    {paidKind !== 'manual' && <PaidViaBadge kind={paidKind} size="md" />}
                   </>
                 ) : noFee ? (
                   <>Nothing to pay for {invoice.monthLabel}.</>

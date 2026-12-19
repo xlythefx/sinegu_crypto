@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Coins, Search, X } from 'lucide-react'
-import { distinctSeriesColors } from '../../lib/chart'
+import { coinColorMap } from '../../lib/chart'
 import { fmtSigned } from '../../lib/format'
 import { coinName } from '../../lib/dashboardCoins'
 import { useFeeBasis } from '../../context/FeeBasisContext'
@@ -200,10 +200,8 @@ function CoinFilterBody({
   const missing = coins.filter((k) => !list.some((c) => c.key === k))
   // One colour per coin over the WHOLE list, so a coin keeps its colour
   // while the search narrows the rows.
-  const colors = useMemo(() => {
-    const all = distinctSeriesColors(list.map((c) => c.key))
-    return new Map(list.map((c, i) => [c.key, all[i]]))
-  }, [list])
+  // …and the SAME colour the chart and the coin cards give it (coinColorMap).
+  const colors = useMemo(() => new Map(Object.entries(coinColorMap(list.map((c) => c.key)))), [list])
   const none = coins.length === 0
 
   return (

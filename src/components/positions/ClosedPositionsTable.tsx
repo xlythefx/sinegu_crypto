@@ -70,8 +70,12 @@ export default function ClosedPositionsTable({
           <tbody>
             {visible.length === 0 && (
               <tr>
-                <td colSpan={6} className="text-center text-muted text-[13px] py-7 px-3">
-                  No trades found matching the selected filters.
+                <td colSpan={6} className="py-7 px-3">
+                  {/* Pinned to the visible edge: centred in a table wider
+                      than a phone, the sentence was cut off. */}
+                  <div className="sticky left-0 max-w-[calc(100vw-7.5rem)] text-center text-muted text-[13px] sm:max-w-none">
+                    No trades found matching the selected filters.
+                  </div>
                 </td>
               </tr>
             )}

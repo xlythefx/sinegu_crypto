@@ -1,5 +1,5 @@
 import { Filter, X } from 'lucide-react'
-import { coinKey, displaySymbol, seriesColor } from '../../lib/chart'
+import { coinColorMap, coinKey, displaySymbol } from '../../lib/chart'
 import { fmtSigned } from '../../lib/format'
 import type { GroupSeries } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
@@ -12,6 +12,9 @@ interface AssetStripProps {
   picked?: string[]
   /** Click on a card: show only that coin, or take it back out. */
   onPick?: (key: string) => void
+  /** The page's colour per coin (by coinKey), shared with the chart and the
+   *  filter panel so a coin is one colour everywhere. */
+  colors?: Record<string, string>
 }
 
 /** Bottom strip of compact per-asset cards: dot+symbol, signed total on the
@@ -21,9 +24,12 @@ interface AssetStripProps {
  *  With `onPick`, each card is a button feeding the dashboard's coin filter
  *  (2026-12-15): a click on a coin narrows the whole page to it, a click on a
  *  picked coin takes it back out — the same toggle as the floating panel. */
-export default function AssetStrip({ assets, picked = [], onPick }: AssetStripProps) {
+export default function AssetStrip({ assets, picked = [], onPick, colors }: AssetStripProps) {
   const { basis } = useFeeBasis()
   if (assets.length === 0) return null
+  // The page's colour per coin when it gives one (so a coin matches the
+  // chart and the filter panel); else this card's own, still one per coin.
+  const colorOf = colors ?? coinColorMap(assets.map((a) => a.id))
   const shown = assets.map((a) => ({
     ...a,
     key: coinKey(a.id),
@@ -45,10 +51,10 @@ export default function AssetStrip({ assets, picked = [], onPick }: AssetStripPr
         </div>
       )}
       <div className="flex gap-3.5 flex-wrap">
-        {shown.map((a, i) => {
+        {shown.map((a) => {
           const negative = a.shownTotal < 0
           const isPicked = picked.includes(a.key)
-          const color = seriesColor(a.id, i)
+          const color = colorOf[a.key] ?? 'var(--accent)'
           const body = (
             <>
               <div className="flex items-center justify-between mb-[9px] gap-2">

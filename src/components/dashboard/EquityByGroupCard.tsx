@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Check, TrendingUp, X } from 'lucide-react'
-import { displaySymbol, linePath, linePoints, seriesColor } from '../../lib/chart'
+import { coinColorMap, coinKey, displaySymbol, distinctSeriesColors, linePath, linePoints } from '../../lib/chart'
 import { fmtMediumDate, fmtSigned } from '../../lib/format'
 import type { GroupSeries } from '../../types/dashboard'
 import AutoCarousel from '../ui/AutoCarousel'
@@ -16,6 +16,9 @@ interface EquityByGroupCardProps {
    *  filter change (which remounts this card). */
   group?: GroupKey
   onGroupChange?: (group: GroupKey) => void
+  /** The page's colour per coin (by coinKey), shared with the coin cards and
+   *  the filter panel. */
+  colors?: Record<string, string>
 }
 
 const VB_W = 600
@@ -72,6 +75,7 @@ export default function EquityByGroupCard({
   strategies,
   group: groupProp,
   onGroupChange,
+  colors: coinColorsProp,
 }: EquityByGroupCardProps) {
   const [ownGroup, setOwnGroup] = useState<GroupKey>('asset')
   const group = groupProp ?? ownGroup
@@ -108,6 +112,16 @@ export default function EquityByGroupCard({
           : 0,
     )
 
+    // Colours. A COIN takes the page's colour for it (so it matches the
+    // filter panel and the coin cards), else one from this chart's own map;
+    // a STRATEGY takes a colour no other strategy here has. Both used to be
+    // "palette[index]": two coins could share a colour, and the same coin
+    // differed from card to card.
+    const coinColors = coinColorsProp ?? coinColorMap(assets.map((a) => a.id))
+    const strategyColors = distinctSeriesColors(strategies.map((s) => s.id))
+    const colorFor = (id: string, i: number) =>
+      group === 'asset' ? (coinColors[coinKey(id)] ?? 'var(--accent)') : strategyColors[i]
+
     const series = source.map((s, i) => {
       // Several trades on one day collapse to the day's closing figure — the
       // list is in close order, so the last write for a date is its end.
@@ -131,7 +145,7 @@ export default function EquityByGroupCard({
       return {
         id: s.id,
         name: group === 'asset' ? displaySymbol(s.id) : s.id,
-        color: seriesColor(s.id, i),
+        color: colorFor(s.id, i),
         /** On the basis in view; `totalGross` / `totalNet` for the pinned card. */
         total: afterFees ? s.total_net : s.total,
         totalGross: s.total,
@@ -147,7 +161,7 @@ export default function EquityByGroupCard({
     })
 
     return { dates, xFracs, series }
-  }, [group, assets, strategies, basis, afterFees])
+  }, [group, assets, strategies, basis, afterFees, coinColorsProp])
 
   const shown = useMemo(
     () => series.filter((s) => !hidden.has(s.id)),
@@ -520,9 +534,11 @@ export default function EquityByGroupCard({
                 <TipRow
                   label="Profit factor"
                   value={
+                    // "—", like the metrics rail and the coin cards: the same
+                    // empty figure used to print "∞" here and "—" there.
                     selected.profitFactor !== null
                       ? selected.profitFactor.toFixed(2)
-                      : '∞'
+                      : '—'
                   }
                   tone={
                     selected.profitFactor === null ||

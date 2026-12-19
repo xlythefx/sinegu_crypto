@@ -168,6 +168,9 @@ export function fmtDateTime(dt: string): string {
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    // Only when it is not this year: "Dec 28, 04:15 PM" read in January said
+    // nothing about being last December's.
+    ...(date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' as const } : {}),
     hour: '2-digit',
     minute: '2-digit',
   })
@@ -185,6 +188,7 @@ export function fmtDateTimeUtc(dt: string): string {
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
+    ...(date.getUTCFullYear() !== new Date().getUTCFullYear() ? { year: 'numeric' as const } : {}),
     hour: '2-digit',
     minute: '2-digit',
     timeZone: 'UTC',

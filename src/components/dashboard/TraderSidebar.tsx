@@ -89,6 +89,9 @@ export default function TraderSidebar({ onLogout }: TraderSidebarProps) {
             key={item.url}
             to={item.url}
             end={item.url === '/dashboard'}
+            // The label is hidden until the rail opens; the browser's own
+            // tooltip names the icon meanwhile.
+            title={item.label}
             className={({ isActive }) =>
               `${ITEM_BASE} ${isActive ? ITEM_ON : ITEM_OFF}`
             }

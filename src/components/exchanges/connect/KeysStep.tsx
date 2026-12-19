@@ -124,7 +124,8 @@ export default function KeysStep({
         <p className="flex items-start gap-2 text-[12px] leading-[1.5] text-muted">
           <ShieldCheck size={14} className="mt-px flex-none text-green" />
           Keys are stored on our server and used only to place and close trades.
-          They are never shown back to you and never shared.
+          Your secret key is never shown again, to you or to anyone. The API key
+          can be viewed on your Exchange Accounts page. Neither is ever shared.
         </p>
 
         {!demo && copy.keyNote && (

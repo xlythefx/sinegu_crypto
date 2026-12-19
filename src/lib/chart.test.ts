@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distinctSeriesColors } from './chart'
+import { coinColorMap, distinctSeriesColors } from './chart'
 
 describe('distinctSeriesColors', () => {
   it('keeps a known coin its own colour, whatever the venue spells it', () => {
@@ -16,5 +16,27 @@ describe('distinctSeriesColors', () => {
   it('stays distinct past the palette', () => {
     const ids = Array.from({ length: 14 }, (_, i) => `COIN${i}USDT`)
     expect(new Set(distinctSeriesColors(ids)).size).toBe(14)
+  })
+})
+
+describe('coinColorMap: one colour per coin, the same on every card', () => {
+  it('gives a coin the same colour whatever order the card lists it in', () => {
+    // The chart sorts by profit, the panel by name: indexed colours made the
+    // same coin gold on one and blue on the other.
+    const byProfit = coinColorMap(['RENDERUSDT', 'SANTOSUSDT', 'LTCUSDT'])
+    const byName = coinColorMap(['LTCUSDT', 'RENDERUSDT', 'SANTOSUSDT'])
+    expect(byProfit).toEqual(byName)
+  })
+
+  it('treats a coin spelled two ways as one', () => {
+    const map = coinColorMap(['LTC_USDT', 'LTCUSDT', 'ETHUSDT'])
+    expect(Object.keys(map).sort()).toEqual(['ETHUSDT', 'LTCUSDT'])
+    expect(map.ETHUSDT).toBe('#627eea')
+  })
+
+  it('never repeats a colour, even past the palette', () => {
+    const ids = Array.from({ length: 9 }, (_, i) => `COIN${i}USDT`).concat(['ETHUSDT', 'XRPUSDT', 'BNBUSDT'])
+    const map = coinColorMap(ids)
+    expect(new Set(Object.values(map)).size).toBe(12)
   })
 })

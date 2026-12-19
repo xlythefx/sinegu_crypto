@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtDateTimeUtc, fmtPrice, formatDateInput } from './format'
+import { fmtDateTime, fmtDateTimeUtc, fmtPrice, formatDateInput } from './format'
 
 describe('fmtDateTimeUtc', () => {
   it('prints the UTC day and time, whatever zone the reader is in', () => {
@@ -53,5 +53,20 @@ describe('a bare date is a calendar date, in every timezone', () => {
   it('leaves a full timestamp alone', () => {
     expect(formatDateInput('2026-11-04T10:00:00Z')).toBe('2026-11-04T10:00:00Z')
     expect(formatDateInput('2026-11-04 10:00:00')).toBe('2026-11-04 10:00:00')
+  })
+})
+
+describe('fmtDateTime says the year when it is not this one', () => {
+  it('keeps this year short', () => {
+    const y = new Date().getFullYear()
+    expect(fmtDateTime(`${y}-06-15 12:00:00`)).not.toContain(String(y))
+  })
+
+  it('adds the year to a date from another year', () => {
+    // "Dec 28, 04:15 PM" for a trade closed the December before is misleading
+    // in January: nothing said it was last year's.
+    const last = new Date().getFullYear() - 1
+    expect(fmtDateTime(`${last}-06-15 12:00:00`)).toContain(String(last))
+    expect(fmtDateTimeUtc(`${last}-06-15 12:00:00`)).toContain(String(last))
   })
 })

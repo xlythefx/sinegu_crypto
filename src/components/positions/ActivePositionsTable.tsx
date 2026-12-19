@@ -29,8 +29,13 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={4} className="text-center text-muted text-[13px] py-7 px-3">
-                No positions found matching the selected filters.
+              <td colSpan={4} className="py-7 px-3">
+                {/* The table is wider than a phone; centred in it, this
+                    sentence was cut off ("…matching the s"). Pinned to the
+                    visible edge and limited to the screen's width instead. */}
+                <div className="sticky left-0 max-w-[calc(100vw-7.5rem)] text-center text-muted text-[13px] sm:max-w-none">
+                  No positions found matching the selected filters.
+                </div>
               </td>
             </tr>
           )}
@@ -71,9 +76,13 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
                     <span className={`text-[13px] font-bold font-mono ${tone}`}>
                       {positive ? '+' : '−'}${Math.abs(row.unrealizedPnl).toFixed(2)}
                     </span>
-                    <span className={`text-[11px] font-semibold font-mono ${tone}`}>
+                    <span
+                      className={`text-[11px] font-semibold font-mono ${tone}`}
+                      title="Unrealized P&L as a share of the position's value. Your exchange app shows the return on the margin used, which is larger at leverage."
+                    >
                       {positive ? '+' : '−'}
                       {Math.abs(row.pnlPct).toFixed(2)}%
+                      <span className="ml-1 font-sans font-medium text-faint">of value</span>
                     </span>
                   </div>
                 </td>

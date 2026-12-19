@@ -22,7 +22,7 @@ export const SHELL_BACKDROP = 'fixed inset-0 bg-black/50 z-[60]'
    physically untappable on every phone. `100dvh` tracks the visible viewport,
    so the footer is always the last thing above the browser chrome. */
 export const RAIL =
-  'group/rail w-[76px] flex-none self-stretch bg-surface border-r border-hair overflow-x-hidden overflow-y-auto flex flex-col sticky top-0 h-dvh z-20 transition-[width] duration-[220ms] ease-[cubic-bezier(0.4,0,0.2,1)] hover:w-[246px] ' +
+  'group/rail w-[76px] flex-none self-stretch bg-surface border-r border-hair overflow-x-hidden overflow-y-auto flex flex-col sticky top-0 h-dvh z-20 transition-[width] duration-[220ms] ease-[cubic-bezier(0.4,0,0.2,1)] hover:w-[246px] focus-within:w-[246px] ' +
   'max-[900px]:fixed max-[900px]:left-0 max-[900px]:top-0 max-[900px]:w-[246px] max-[900px]:h-dvh max-[900px]:-translate-x-full max-[900px]:transition-transform max-[900px]:duration-[280ms] max-[900px]:z-[70] max-[900px]:group-[.drawer-open]/shell:translate-x-0'
 
 export const BRAND =
@@ -30,7 +30,9 @@ export const BRAND =
 export const BRAND_LOGO = 'w-[30px] h-[30px] flex-none object-contain scale-[1.6]'
 // labels/brand text: hidden on the collapsed rail, revealed on hover / always on mobile
 export const REVEAL =
-  'opacity-0 transition-opacity duration-[180ms] whitespace-nowrap group-hover/rail:opacity-100 max-[900px]:opacity-100'
+  // Shown on hover AND when the keyboard is inside the rail: the labels were
+  // hover-only, so a keyboard or tablet user had icons with no names.
+  'opacity-0 transition-opacity duration-[180ms] whitespace-nowrap group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 max-[900px]:opacity-100'
 export const BRAND_TEXT = `flex flex-col ${REVEAL}`
 export const BRAND_TITLE = 'font-display text-accent text-[16px] font-extrabold'
 export const BRAND_SUB = 'text-faint text-[10.5px] font-semibold'
@@ -54,10 +56,13 @@ export const LOGOUT =
 export const TOPBAR = 'flex items-center justify-between mb-[18px] gap-3 flex-wrap'
 export const BURGER =
   'hidden w-[38px] h-[38px] rounded-nav border border-border bg-surface text-accent items-center justify-center cursor-pointer flex-none p-0 max-[900px]:flex'
-export const TOPBAR_RIGHT = 'flex items-center gap-3 flex-wrap ml-auto'
-export const FILTER = 'flex gap-1 bg-surface2 border border-hair rounded-pill p-1'
+export const TOPBAR_RIGHT = 'flex min-w-0 max-w-full items-center gap-3 flex-wrap ml-auto'
+// max-w-full + its own horizontal scroll: four pills are wider than a
+// 320–360px phone, and without this they pushed the whole page sideways.
+export const FILTER =
+  'flex max-w-full gap-1 overflow-x-auto bg-surface2 border border-hair rounded-pill p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 export const FILTER_PILL_BASE =
-  'flex items-center gap-[7px] border bg-transparent text-[12.5px] font-semibold py-1.5 px-3 rounded-pill cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
+  'flex flex-none items-center gap-[7px] border bg-transparent text-[12.5px] font-semibold py-1.5 px-3 rounded-pill cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
 export const FILTER_PILL_OFF = 'border-transparent text-muted'
 export const FILTER_PILL_ON = 'bg-surface border-border text-text font-bold'
 export const FILTER_DOT = 'w-[7px] h-[7px] rounded-full'

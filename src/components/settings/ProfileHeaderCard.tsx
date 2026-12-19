@@ -65,7 +65,7 @@ export default function ProfileHeaderCard({ user }: ProfileHeaderCardProps) {
             className="w-full h-full object-cover"
           />
         )}
-        <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-[background,opacity] duration-[250ms] group-hover/banner:bg-black/35 group-hover/banner:opacity-100 group-focus-within/banner:bg-black/35 group-focus-within/banner:opacity-100">
+        <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-[background,opacity] duration-[250ms] group-hover/banner:bg-black/35 group-hover/banner:opacity-100 group-focus-within/banner:bg-black/35 group-focus-within/banner:opacity-100 [@media(hover:none)]:bg-black/25 [@media(hover:none)]:opacity-100">
           <button
             type="button"
             className={BTN_GHOST}

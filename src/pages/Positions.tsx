@@ -10,6 +10,7 @@ import PortfolioMetrics from '../components/positions/PortfolioMetrics'
 import PositionFilters from '../components/positions/PositionFilters'
 import CoinFilterCloud from '../components/dashboard/CoinFilterCloud'
 import CoinChips from '../components/dashboard/CoinChips'
+import CoinFilterSpacer from '../components/dashboard/CoinFilterSpacer'
 import { useDashboardCoins } from '../hooks/useDashboardCoins'
 import { coinKey } from '../lib/dashboardCoins'
 import ActivePositionsTable from '../components/positions/ActivePositionsTable'
@@ -295,6 +296,7 @@ export default function Positions() {
           )}
         </div>
       </div>
+      <CoinFilterSpacer />
     </DashboardLayout>
   )
 }

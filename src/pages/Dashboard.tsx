@@ -12,6 +12,7 @@ import PnlBreakdownCard from '../components/dashboard/PnlBreakdownCard'
 import AssetStrip from '../components/dashboard/AssetStrip'
 import CoinFilterCloud from '../components/dashboard/CoinFilterCloud'
 import CoinChips from '../components/dashboard/CoinChips'
+import CoinFilterSpacer from '../components/dashboard/CoinFilterSpacer'
 import KeyBlockedGate from '../components/dashboard/KeyBlockedGate'
 import ContactsGate from '../components/dashboard/ContactsGate'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
@@ -21,6 +22,7 @@ import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { useDashboardCoins } from '../hooks/useDashboardCoins'
 import { coinsLabel } from '../lib/dashboardCoins'
 import { currentUtcMonth } from '../lib/pnlCalendar'
+import { coinColorMap } from '../lib/chart'
 import { EXCHANGE_META } from '../components/exchanges/meta'
 import { getDashboardSummary } from '../services/dashboard'
 import { ApiError } from '../services/api'
@@ -71,6 +73,12 @@ export default function Dashboard() {
   // funds. Since 2026-12-05 "All" leaves a demo account out when real money
   // exists, so 'mixed' only comes from an API older than that rule.
   const demoAccounts = data?.demo_accounts ?? 0
+  // One colour per coin for the whole page: the chart, the coin cards and
+  // the filter panel all read this map (or build the same one themselves).
+  const coinColors = coinColorMap([
+    ...(data?.coin_list ?? []).map((c) => c.key),
+    ...(data?.by_asset ?? []).map((a) => a.id),
+  ])
   const equityMode: EquityMode =
     !data || demoAccounts === 0 ? 'live' : demoAccounts >= data.accounts ? 'demo' : 'mixed'
 
@@ -138,6 +146,7 @@ export default function Dashboard() {
               strategies={data.by_strategy}
               group={groupTab}
               onGroupChange={setGroupTab}
+              colors={coinColors}
             />
             <div className="w-[344px] max-w-[344px] grow basis-[300px] flex flex-col gap-stack max-[900px]:max-w-none max-[900px]:w-full">
               <HighWaterMarkCard value={data.hwm} wholeAccount={coins.length > 0} />
@@ -170,7 +179,8 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <AssetStrip assets={data.by_asset} picked={coins} onPick={toggle} />
+          <AssetStrip assets={data.by_asset} picked={coins} onPick={toggle} colors={coinColors} />
+          {connected && <CoinFilterSpacer />}
         </div>
         </>
       ) : (

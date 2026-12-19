@@ -372,7 +372,7 @@ export default function InvoiceDocumentModal({
               <tbody>
                 {items.map((item, i) => (
                   <tr key={i} className="align-top">
-                    <td className="py-4 pr-4" style={{ borderBottom: `1px solid ${RULE}` }}>
+                    <td className="py-4 pr-4 [overflow-wrap:anywhere]" style={{ borderBottom: `1px solid ${RULE}` }}>
                       <p className="text-[13.5px] font-semibold leading-[1.4]">
                         {item.description}
                       </p>

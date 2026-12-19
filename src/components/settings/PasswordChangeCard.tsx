@@ -36,11 +36,13 @@ export default function PasswordChangeCard({
 
   return (
     <section className={`${CARD} flex flex-col mb-4`} data-aos="fade-up">
-      <div className={CARD_HEAD}>
+      {/* Wraps: beside a wide button the title was squeezed into a column a
+          few words wide on a phone. */}
+      <div className={`${CARD_HEAD} flex-wrap gap-y-3`}>
         <span className={CHIP}>
           <KeyRound size={15} />
         </span>
-        <div className={CARD_TITLES}>
+        <div className={`${CARD_TITLES} basis-[180px]`}>
           <h3 className={CARD_TITLE}>{isSet ? 'Set a Password' : 'Change Password'}</h3>
           <p className={CARD_SUB}>
             {isSet

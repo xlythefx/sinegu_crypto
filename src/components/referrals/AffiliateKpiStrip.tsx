@@ -74,7 +74,7 @@ export default function AffiliateKpiStrip({
       {tiles.map((t, i) => (
         <div
           key={t.key}
-          className="rounded-card border border-border bg-surface p-4 flex items-center gap-3"
+          className="rounded-card border border-border bg-surface p-4 flex items-center gap-3 max-[420px]:items-start max-[420px]:gap-2.5 max-[420px]:p-3.5"
           data-aos="fade-up"
           data-aos-delay={i * 60}
         >
@@ -82,13 +82,13 @@ export default function AffiliateKpiStrip({
             <t.icon size={18} />
           </span>
           <div className="min-w-0">
-            <p className="text-[10.5px] uppercase tracking-[0.08em] text-faint mb-1 overflow-hidden text-ellipsis whitespace-nowrap">
+            <p className="text-[10.5px] uppercase leading-[1.3] tracking-[0.08em] text-faint mb-1">
               {t.label}
             </p>
             <p className="text-[19px] font-bold text-text leading-[1.1] font-mono">
               {t.value}
             </p>
-            <p className="text-[11.5px] text-muted mt-[3px] overflow-hidden text-ellipsis whitespace-nowrap">
+            <p className="text-[11.5px] leading-[1.35] text-muted mt-[3px]">
               {t.hint}
             </p>
           </div>

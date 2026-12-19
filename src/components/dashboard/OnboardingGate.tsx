@@ -5,6 +5,7 @@ import InfoModal from '../ui/InfoModal'
 import NoticeStrip from '../ui/NoticeStrip'
 import { useMe } from '../../hooks/useMe'
 import { useSessionUser } from '../../hooks/useSessionUser'
+import { getContactStatus } from '../../services/user'
 import {
   ackPending,
   hasPendingAck,
@@ -52,11 +53,28 @@ export default function OnboardingGate() {
     // Statuses are mutually exclusive, so the two modals can never stack; a
     // pending→active flip mid-session closes one and may open the other.
     setPendingOpen(status === 'pending' && !hasPendingAck(uniId))
-    setConnectOpen(
-      status === 'active' &&
-        hasAccount === false &&
-        !hasSeenConnectPrompt(uniId),
-    )
+    const wantsConnect =
+      status === 'active' && hasAccount === false && !hasSeenConnectPrompt(uniId)
+    if (!wantsConnect) {
+      setConnectOpen(false)
+      return
+    }
+    // "Connect an exchange" only for someone who MAY: a new customer with no
+    // Telegram / WhatsApp yet is locked out of connecting, and used to get
+    // this pop-up and the "add your contacts first" one together, saying
+    // opposite things. The contacts one goes first; this one waits its turn.
+    let cancelled = false
+    getContactStatus()
+      .then((s) => {
+        if (!cancelled) setConnectOpen(!s.connect_locked)
+      })
+      .catch(() => {
+        // The answer is unknown: keep the old behaviour.
+        if (!cancelled) setConnectOpen(true)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [uniId, status, hasAccount, plainUser])
 
   if (!uniId || !plainUser) return null

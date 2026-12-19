@@ -136,6 +136,19 @@ export function distinctSeriesColors(ids: string[]): string[] {
 }
 
 /**
+ * One colour per COIN, the same on every card of a page (2026-12-19). Each
+ * card used to colour by its own list position, and the lists are in
+ * different orders (the chart by profit, the filter panel by name), so the
+ * same coin was gold on one card and blue on the next, and two coins could
+ * share a colour. Keyed by `coinKey`; the order of `ids` does not matter.
+ */
+export function coinColorMap(ids: string[]): Record<string, string> {
+  const keys = Array.from(new Set(ids.map(coinKey).filter(Boolean))).sort()
+  const colors = distinctSeriesColors(keys)
+  return Object.fromEntries(keys.map((k, i) => [k, colors[i]]))
+}
+
+/**
  * One coin whatever the venue spells it: Binance "LTCUSDT" and MEXC
  * "LTC_USDT" → "LTCUSDT" (letters and digits only).
  */
