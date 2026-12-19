@@ -107,7 +107,8 @@ function toEditableRow(t: DayTrade): PositionRow {
     symbol: t.symbol,
     price: t.exit_price ?? 0,
     entryPrice: null,
-    pnl: t.realized_pnl,
+    // The admin editor's form field; a close with no result yet opens on 0.
+    pnl: t.realized_pnl ?? 0,
     fee: t.exchange_fee,
     feeSource: t.fee_source,
     // The direction, not the closing order — the editor writes LONG / SHORT.
@@ -399,6 +400,11 @@ export default function DailyPnlCalendar({
         date={selected}
         day={selected ? daysMap[selected] ?? null : null}
         onClose={() => setSelected(null)}
+        // The cell follows the "Profit shown" switch; so does its popup.
+        basis={afterFees ? 'net' : 'gross'}
+        // The cell is a UTC day: a 23:00 UTC close printed in a zone east of
+        // UTC read as the NEXT day inside the cell it counts toward.
+        utcTimes
         canManage={canManage}
         onEditTrade={(t) => {
           setActionError(null)

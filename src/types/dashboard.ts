@@ -112,6 +112,8 @@ export interface DashboardSummary {
   fees: FeeSummary
   net_deposits: number
   equity_curve: EquityPoint[]
+  /** The level the curve started at, before its first day's trades. */
+  equity_open?: number
   metrics: DashboardMetrics
   /** Realized P&L per day, keyed by YYYY-MM-DD (after fees). */
   daily_pnl: Record<string, number>
@@ -119,7 +121,20 @@ export interface DashboardSummary {
   by_asset: GroupSeries[]
   by_strategy: GroupSeries[]
   hwm: number
-  commissions: { total: number; month: string; rows: CommissionRow[] }
+  /**
+   * The fee building up in the RUNNING month ("if the month ended now"), per
+   * venue we bill on. `estimate: false` = this account is not billed (staff,
+   * the master, a venue not invoiced yet) or the figure could not be worked
+   * out; `note` says which. Both are absent on an API from before 2026-12-19,
+   * whose `total` summed invoices for a month that had none yet — always $0.
+   */
+  commissions: {
+    total: number
+    month: string
+    rows: CommissionRow[]
+    estimate?: boolean
+    note?: string
+  }
   /** Today / 7d / month-to-date, before fees… */
   pnl_breakdown: PnlBreakdown
   /** …after fees, and the fees themselves, same keys. */
@@ -219,7 +234,13 @@ export interface DayTrade {
   symbol: string
   position_side: string
   position_amt: number
-  realized_pnl: number
+  /** After fees. Null = the exchange has not reported this close's P&L yet
+   *  (never a 0 that would print as a green "+$0.00" trade). */
+  realized_pnl: number | null
+  /** What this trade added to its day's %, after / before fees. The day's
+   *  trades add up to its cell. Absent on an older API. */
+  pct?: number | null
+  pct_gross?: number | null
   /** Already deducted from `realized_pnl`; null on a gross row. */
   exchange_fee: number | null
   fee_source: FeeSource
@@ -243,8 +264,13 @@ export interface DayPnl {
   /** `total_gross` over the same balance. */
   pct_gross: number | null
   fees: number
+  /** After fees. A close with no P&L yet is neither. */
   wins: number
   losses: number
+  /** The same count before fees (a trade can win on price and lose to its
+   *  fee). Absent on an API from before 2026-12-19. */
+  wins_gross?: number
+  losses_gross?: number
   trades: DayTrade[]
 }
 

@@ -63,8 +63,14 @@ export default function AdminInvoiceFacts({ invoice }: { invoice: Invoice }) {
 
       <section className={FACT_CARD}>
         <p className={FACT_LABEL}>Performance</p>
-        <FactRow k="Performance gain" tone={invoice.performanceGain >= 0 ? 'pos' : 'neg'}>
-          {fmtSignedPct(invoice.performanceGain, 2)}
+        {/* The month's days' % added, after fees, stored on the invoice: the
+            same figure the customer's Performance Analytics shows for the
+            month. It was profit ÷ the high-water mark, a second method. */}
+        <FactRow
+          k="Return this month"
+          tone={invoice.periodReturnPct === null ? undefined : invoice.periodReturnPct >= 0 ? 'pos' : 'neg'}
+        >
+          {invoice.periodReturnPct === null ? 'Not recorded' : fmtSignedPct(invoice.periodReturnPct, 2)}
         </FactRow>
         <FactRow k="Balance">{fmtMoney(invoice.currentBalance)}</FactRow>
         <FactRow k="Realized P&L" tone={invoice.realizedPnl >= 0 ? 'pos' : 'neg'}>

@@ -5,7 +5,8 @@
  */
 
 import type { ExchangeKind } from '../types/exchanges'
-import { fmtMoney } from './format'
+import { fmtMoney, fmtSignedMoney } from './format'
+import { invoiceState, type InvoiceState } from './invoiceStatus'
 
 export type InvoiceStatus = 'pending' | 'paid'
 
@@ -32,11 +33,29 @@ export interface Invoice {
   paidDate: string | null
   status: InvoiceStatus
   isOverdue: boolean
+  /**
+   * Where the invoice stands, the ONE answer every screen shows: `noFee` (a
+   * $0 month — stored `paid`, but nothing was paid and nothing is owed),
+   * `paid`, `overdue`, `outstanding`. The API's; worked out here only for an
+   * API older than 2026-12-19.
+   */
+  state: InvoiceState
+  /** A month that made money and was not charged: it is under the high-water mark. */
+  belowMark: boolean
   totalFee: number
   feeSource: InvoiceFeeSource
   currency: 'USD'
-  /** Percentage gain over the reference (HWM / deposit) for the period. */
+  /**
+   * DEPRECATED — the month's profit over the high-water mark, a second way
+   * of computing a return. Screens show {@link periodReturnPct} instead.
+   */
   performanceGain: number
+  /**
+   * The month's return as every other page computes it: its UTC days' %
+   * added, after fees, stored on the invoice when it was made. Null = not
+   * recorded (an invoice from before 2026-12-19 that was not backfilled).
+   */
+  periodReturnPct: number | null
   currentBalance: number
   hwmBefore: number | null
   hwmAfter: number | null
@@ -44,7 +63,15 @@ export interface Invoice {
   unrealizedPnl: number
   feeRealized: number
   feeUnrealized: number
-  /** Effective fee rate applied this period (derived from fee ÷ pnl). */
+  /**
+   * The rate each fee line was charged at, from the API's own unrounded
+   * figures; null when no rate applied (nothing charged, a loss, a fee typed
+   * by hand). Print it with {@link feeShareLabel}.
+   */
+  realizedRate: number | null
+  unrealizedRate: number | null
+  /** The rate as a plain number for screens that always print one (the
+   *  customer's default when none applied). Prefer {@link feeShareLabel}. */
   realizedPercent: number
   unrealizedPercent: number
   depositAmount?: number
@@ -87,6 +114,13 @@ export interface ApiInvoice {
   paid_date: string | null
   status: InvoiceStatus
   is_overdue: boolean
+  /** These six are absent from an API older than 2026-12-19. */
+  state?: 'no_fee' | 'paid' | 'overdue' | 'outstanding'
+  chargeable?: boolean
+  below_mark?: boolean
+  realized_rate?: number | null
+  unrealized_rate?: number | null
+  period_return_pct?: number | null
   total_fee: number
   /** Absent from an API older than 2026-09-30 — read as 'pnl'. */
   fee_source?: InvoiceFeeSource
@@ -112,8 +146,34 @@ export interface ApiInvoice {
   payment_provider?: string | null
 }
 
+const API_STATE: Record<NonNullable<ApiInvoice['state']>, InvoiceState> = {
+  no_fee: 'noFee',
+  paid: 'paid',
+  overdue: 'overdue',
+  outstanding: 'outstanding',
+}
+
+/**
+ * The rate for an API that does not send one (before 2026-12-19): the old
+ * fee ÷ profit, kept to two decimals rather than rounded to a whole percent
+ * (17.5% used to print as 18%).
+ */
+function legacyRate(fee: number, profit: number): number | null {
+  return fee > 0 && profit > 0 ? Math.round((fee / profit) * 10000) / 100 : null
+}
+
 /** Map an API invoice row into the UI `Invoice` shape. */
 export function mapApiInvoice(row: ApiInvoice): Invoice {
+  const manual = row.fee_source === 'manual'
+  const realizedRate =
+    row.realized_rate !== undefined ? row.realized_rate : manual ? null : legacyRate(row.fee_realized, row.realized_pnl)
+  const unrealizedRate =
+    row.unrealized_rate !== undefined
+      ? row.unrealized_rate
+      : manual
+        ? null
+        : legacyRate(row.fee_unrealized, row.unrealized_pnl)
+  const status: InvoiceStatus = row.status === 'paid' ? 'paid' : 'pending'
   return {
     id: row.id,
     exchange: row.exchange,
@@ -124,12 +184,18 @@ export function mapApiInvoice(row: ApiInvoice): Invoice {
     invoiceDate: row.invoice_date,
     dueDate: row.due_date,
     paidDate: row.paid_date,
-    status: row.status === 'paid' ? 'paid' : 'pending',
+    status,
     isOverdue: row.is_overdue,
+    state: row.state
+      ? API_STATE[row.state]
+      : invoiceState({ status, totalFee: row.total_fee, isOverdue: row.is_overdue }),
+    belowMark:
+      row.below_mark ?? (row.total_fee <= 0 && !manual && row.realized_pnl + row.unrealized_pnl > 0),
     totalFee: row.total_fee,
     feeSource: row.fee_source === 'manual' ? 'manual' : 'pnl',
     currency: 'USD',
     performanceGain: row.performance_gain,
+    periodReturnPct: row.period_return_pct ?? null,
     currentBalance: row.current_balance,
     hwmBefore: row.hwm_before,
     hwmAfter: row.hwm_after,
@@ -137,14 +203,10 @@ export function mapApiInvoice(row: ApiInvoice): Invoice {
     unrealizedPnl: row.unrealized_pnl,
     feeRealized: row.fee_realized,
     feeUnrealized: row.fee_unrealized,
-    realizedPercent:
-      row.realized_pnl > 0
-        ? Math.round((row.fee_realized / row.realized_pnl) * 100)
-        : REALIZED_FEE_PERCENT,
-    unrealizedPercent:
-      row.unrealized_pnl > 0
-        ? Math.round((row.fee_unrealized / row.unrealized_pnl) * 100)
-        : UNREALIZED_FEE_PERCENT,
+    realizedRate,
+    unrealizedRate,
+    realizedPercent: realizedRate ?? REALIZED_FEE_PERCENT,
+    unrealizedPercent: unrealizedRate ?? UNREALIZED_FEE_PERCENT,
     depositAmount: row.deposit_amount,
     capitalFlow: row.capital_flow ?? 0,
     performanceEquity: row.performance_equity ?? null,
@@ -168,6 +230,20 @@ export function capitalFlowNote(inv: Invoice): string | null {
   // fmtMoney prints the absolute value, so the verb carries the direction.
   const moved = flow > 0 ? `added ${fmtMoney(flow)}` : `took out ${fmtMoney(flow)}`
   return `This month you ${moved}. Money you add or take out is not profit or loss, so it was not billed — the high-water mark moved by the same amount.`
+}
+
+/**
+ * What a fee line says it was worked out from: "17.5% of +$500.00" when a
+ * rate applied; "+$500.00, below your high-water mark" for a month that made
+ * money and was not charged; the P&L alone otherwise (a loss has no rate).
+ * The page used to divide in the browser and print "0% of +$500.00".
+ */
+export function feeShareLabel(inv: Invoice, part: 'realized' | 'unrealized'): string {
+  const pnl = part === 'realized' ? inv.realizedPnl : inv.unrealizedPnl
+  const rate = part === 'realized' ? inv.realizedRate : inv.unrealizedRate
+  if (rate !== null) return `${rate}% of ${fmtSignedMoney(pnl)}`
+  if (inv.belowMark && pnl > 0) return `${fmtSignedMoney(pnl)}, below your high-water mark`
+  return fmtSignedMoney(pnl)
 }
 
 /** A period earns a fee only when its total fee is positive. */
@@ -196,8 +272,11 @@ export interface BillingStats {
 }
 
 export function calculateBillingStats(invoices: Invoice[]): BillingStats {
-  const paid = invoices.filter((i) => i.status === 'paid')
-  const unpaid = invoices.filter((i) => i.status !== 'paid')
+  // By STATE, not by the stored status: a $0 month is stored `paid` and is
+  // neither a payment made nor an amount owed. Counted by status, "Total
+  // payments made" included them and "Last fee paid" could read $0.00.
+  const paid = invoices.filter((i) => i.state === 'paid')
+  const unpaid = invoices.filter((i) => i.state === 'overdue' || i.state === 'outstanding')
 
   const last = paid.reduce<Invoice | null>((latest, inv) => {
     const d = inv.paidDate ?? inv.invoiceDate
@@ -215,7 +294,7 @@ export function calculateBillingStats(invoices: Invoice[]): BillingStats {
     lastFeePaid: last ? last.totalFee : 0,
     lastPaidMonth: last ? last.monthLabel : null,
     outstandingAmount: unpaid.reduce((sum, i) => sum + Math.max(0, i.totalFee), 0),
-    outstandingCount: unpaid.filter(hasFee).length,
+    outstandingCount: unpaid.length,
     currentHWM: latestHwm?.hwmAfter ?? latestHwm?.hwmBefore ?? null,
   }
 }

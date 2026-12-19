@@ -1909,6 +1909,63 @@ const ENGINE_STATUS = {
   },
 }
 
+// ---------------------------------------------------------------- the trader's own invoices
+// /invoices and /invoices/{id} as a CUSTOMER sees them (2026-12-19): one owed,
+// one paid, one month with no fee because the account was under its
+// high-water mark, one losing month. Invented figures.
+const dayFromNow = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+function traderInvoice(over) {
+  return {
+    id: '1', exchange: 'binance', formatted_id: 'INV-2026-0001', account_name: 'Main',
+    month_year: '2026-11', month_label: 'November 2026', invoice_date: '2026-12-01', due_date: dayFromNow(3),
+    paid_date: null, payment_provider: null, status: 'pending', is_overdue: false, state: 'outstanding',
+    chargeable: true, below_mark: false, realized_rate: 20, unrealized_rate: null,
+    total_fee: 41.6, fee_source: 'pnl', currency: 'USD', performance_gain: 10.4, period_return_pct: 9.76,
+    current_balance: 2208, hwm_before: 2000, hwm_after: 2208, realized_pnl: 208, unrealized_pnl: 0,
+    fee_realized: 41.6, fee_unrealized: 0, deposit_amount: 2000, capital_flow: 0, performance_equity: 2208,
+    realized_pnl_gross: 231.4, exchange_fees: 23.4, is_first_invoice: false,
+    reference_label: 'Previous HWM', reference_value: 2000,
+    ...over,
+  }
+}
+const TRADER_INVOICES = [
+  traderInvoice({}),
+  traderInvoice({
+    id: '2', formatted_id: 'INV-2026-0002', month_year: '2026-10', month_label: 'October 2026',
+    invoice_date: '2026-11-01', due_date: '2026-11-04', paid_date: '2026-11-03', payment_provider: 'tron',
+    status: 'paid', state: 'paid', total_fee: 26, fee_realized: 26, realized_pnl: 130, period_return_pct: 6.5,
+    current_balance: 2130, hwm_before: 2000, hwm_after: 2130, performance_equity: 2130,
+    realized_pnl_gross: 146, exchange_fees: 16,
+  }),
+  traderInvoice({
+    id: '3', formatted_id: 'INV-2026-0003', month_year: '2026-09', month_label: 'September 2026',
+    invoice_date: '2026-10-01', due_date: '2026-10-04', paid_date: '2026-10-01', status: 'paid', state: 'no_fee',
+    chargeable: false, below_mark: true, realized_rate: null, total_fee: 0, fee_realized: 0, realized_pnl: 64,
+    period_return_pct: 3.31, current_balance: 1964, hwm_before: 2000, hwm_after: 2000, performance_equity: 1964,
+    realized_pnl_gross: 71, exchange_fees: 7,
+  }),
+  traderInvoice({
+    id: '4', formatted_id: 'INV-2026-0004', month_year: '2026-08', month_label: 'August 2026',
+    invoice_date: '2026-09-01', due_date: '2026-09-04', paid_date: '2026-09-01', status: 'paid', state: 'no_fee',
+    chargeable: false, below_mark: false, realized_rate: null, total_fee: 0, fee_realized: 0, realized_pnl: -100,
+    period_return_pct: -5, current_balance: 1900, hwm_before: 2000, hwm_after: 2000, performance_equity: 1900,
+    realized_pnl_gross: -91, exchange_fees: 9, is_first_invoice: true, reference_label: 'Initial Deposit',
+  }),
+]
+function traderInvoices(_user, path) {
+  if (path === '/invoices') return { success: true, invoices: TRADER_INVOICES }
+  const one = TRADER_INVOICES.find((i) => i.id === path.split('/')[2])
+  return one ? { success: true, invoice: one } : undefined
+}
+const PAYMENT_METHODS = {
+  success: true,
+  default_provider: 'tron',
+  test_account: false,
+  coinsbuy: { enabled: false, sandbox: false, default_cryptocurrency: 'USDT', cryptocurrencies: [] },
+  stripe: { enabled: true, mode: 'live' },
+  tron: { enabled: true, visible: true, network: 'mainnet', asset: 'USDT', chain_label: 'TRON (TRC-20)' },
+}
+
 const GET = {
   '/admin/open-positions': OPEN_POSITIONS_BODY,
   '/public/track-record': () => SAMPLE_TRACK_RECORD,
@@ -2024,6 +2081,9 @@ const GET = {
     ],
   },
   '/referrals/payouts': { success: true, payouts: [] },
+  '/invoices': traderInvoices,
+  '/payments/methods': PAYMENT_METHODS,
+  '/payments/tron/intent/': { success: true, intent: null, invoice_status: 'pending', transfer: null, claim: null },
   '/payout-methods': { success: true, wallets: [], bank_accounts: [] },
   '/assets': { success: true, assets: [] },
   '/auth/discord/config': { success: true, configured: false, enabled: false, authorize_url: null },

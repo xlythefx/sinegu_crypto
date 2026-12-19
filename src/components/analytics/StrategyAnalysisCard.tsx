@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight, Layers } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
 import { getPastPositions } from '../../services/dashboard'
@@ -77,6 +77,14 @@ export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: T
   const venue = (scope.exchange || 'all') as ExchangeFilter
   const { data, loading, error } = useApiData(() => getPastPositions(venue), [venue])
   const [filter, setFilter] = useState<string>('all')
+  const location = useLocation()
+  const detailQuery = useMemo(() => {
+    const q = new URLSearchParams()
+    if (scope.from) q.set('since', scope.from)
+    if (scope.to) q.set('until', scope.to)
+    const text = q.toString()
+    return text ? `?${text}` : ''
+  }, [scope.from, scope.to])
   const { basis, afterFees, label } = useFeeBasis()
 
   const strategies = useMemo(() => {
@@ -145,7 +153,11 @@ export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: T
             {visible.map((s) => (
               <Link
                 key={s.key}
-                to={`/dashboard/strategies/${encodeURIComponent(s.key)}`}
+                // The page's date range goes with the link, and where to come
+                // back to: the card showed "12 trades" for November and the
+                // detail page then opened on every trade ever.
+                to={`/dashboard/strategies/${encodeURIComponent(s.key)}${detailQuery}`}
+                state={{ back: `${location.pathname}${location.search}` }}
                 className="flex items-center gap-stack py-[13px] px-[15px] border border-hair rounded-strip bg-surface2 no-underline text-inherit transition-[border-color,transform] duration-150 hover:border-accent-line hover:-translate-y-px max-[560px]:gap-2.5"
               >
                 <div className="flex flex-col gap-[3px] min-w-0 flex-1">

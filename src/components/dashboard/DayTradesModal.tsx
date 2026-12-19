@@ -67,6 +67,12 @@ interface DayTradesModalProps<T extends DayTradesModalTrade> {
    *  days: in the reader's zone a 23:00 UTC close would read as the next day
    *  inside the cell it counts toward. */
   utcTimes?: boolean
+  /** Which profit leads: after exchange fees (default) or before them — the
+   *  page's "Profit shown" switch. The header's total, %, wins and losses and
+   *  every trade's figure follow it; the other basis stays as a second line.
+   *  Until 2026-12-19 the popup was always after fees, so on "Before fees" a
+   *  green cell opened onto "0W / 1L · −$2.07". */
+  basis?: 'net' | 'gross'
   /** Admin-only: where "See this day's signals" goes (the Signal Log on the
    *  same UTC day) — why an account is missing from a close is there. Only
    *  pass it to someone who may open the Signal Log. */
@@ -83,6 +89,7 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
   onEditTrade,
   onDeleteTrade,
   utcTimes = false,
+  basis = 'net',
   signalsHref,
 }: DayTradesModalProps<T>) {
   const [page, setPage] = useState(0)
@@ -110,6 +117,17 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
   const start = current * PAGE_SIZE
   const visible = day.trades.slice(start, start + PAGE_SIZE)
 
+  // The day on the basis that leads, and on the other one for the line under it.
+  const gross = basis === 'gross'
+  const lead = gross
+    ? { total: day.total_gross, pct: day.pct_gross, wins: day.wins_gross ?? day.wins, losses: day.losses_gross ?? day.losses }
+    : { total: day.total, pct: day.pct, wins: day.wins, losses: day.losses }
+  const other = gross ? day.total : day.total_gross
+  /** A trade's figure on the leading basis; null = no result reported yet. */
+  const tradePnl = (t: T): number | null =>
+    t.realized_pnl === null ? null : gross ? t.realized_pnl + (t.exchange_fee ?? 0) : t.realized_pnl
+  const tradePct = (t: T): number | null | undefined => (gross ? t.pct_gross : t.pct)
+
   return createPortal(
     <div
       className="fixed inset-0 bg-[rgba(0,0,0,0.55)] flex items-center justify-center z-[100] p-5"
@@ -129,12 +147,13 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
             </div>
             <div className="text-[12.5px] text-muted mt-[3px]">
               {day.trades.length} trade{day.trades.length === 1 ? '' : 's'} ·{' '}
-              {day.wins}W / {day.losses}L · {day.fees !== 0 ? 'after fees' : 'net'}{' '}
+              {lead.wins}W / {lead.losses}L ·{' '}
+              {day.fees !== 0 ? (gross ? 'before fees' : 'after fees') : 'net'}{' '}
               <span
-                className={`font-mono ${day.total < 0 ? 'text-red' : 'text-green'}`}
+                className={`font-mono ${lead.total < 0 ? 'text-red' : lead.total > 0 ? 'text-green' : 'text-muted'}`}
               >
-                {fmtSignedMoney(day.total)}
-                {day.pct !== null && ` (${fmtSignedPct(day.pct, 2)})`}
+                {fmtSignedMoney(lead.total)}
+                {lead.pct !== null && ` (${fmtSignedPct(lead.pct, 2)})`}
               </span>
             </div>
             {day.start_balance !== null && day.start_balance > 0 && (
@@ -147,9 +166,9 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
                 for the tap that opened this on a phone. */}
             {day.fees !== 0 && (
               <div className="text-[11.5px] text-faint mt-[3px] font-mono">
-                before fees{' '}
-                <span className={day.total_gross < 0 ? 'text-red' : 'text-green'}>
-                  {fmtSignedMoney(day.total_gross)}
+                {gross ? 'after fees' : 'before fees'}{' '}
+                <span className={other < 0 ? 'text-red' : 'text-green'}>
+                  {fmtSignedMoney(other)}
                 </span>
                 {' · '}exchange fees {fmtSignedMoney(-day.fees)}
               </div>
@@ -176,6 +195,8 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
         >
           {visible.map((t, i) => {
             const short = t.position_side === 'SHORT'
+            const pnl = tradePnl(t)
+            const pct = tradePct(t)
             return (
               <div
                 className="flex items-center justify-between gap-3 py-3 px-[14px] border border-hair rounded-row bg-surface2"
@@ -241,11 +262,22 @@ export default function DayTradesModal<T extends DayTradesModalTrade>({
                         {utcTimes ? fmtDateTimeUtc(t.closed_at) : fmtDateTime(t.closed_at)}
                       </span>
                     </span>
-                    <span
-                      className={`text-[14px] font-extrabold font-mono ${t.realized_pnl < 0 ? 'text-red' : 'text-green'}`}
-                    >
-                      {fmtSignedMoney(t.realized_pnl)}
-                    </span>
+                    {pnl === null ? (
+                      // Closed, but the exchange has not reported its P&L yet.
+                      <span className="text-[12.5px] font-semibold text-faint" title="The exchange has not reported this trade's result yet. It fills in within a few minutes.">
+                        Result pending
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-[14px] font-extrabold font-mono ${pnl < 0 ? 'text-red' : pnl > 0 ? 'text-green' : 'text-muted'}`}
+                      >
+                        {fmtSignedMoney(pnl)}
+                        {/* What this trade added to the day's %: the trades add up to the cell. */}
+                        {pct !== null && pct !== undefined && (
+                          <span className="ml-1.5 text-[11px] font-bold opacity-80">{fmtSignedPct(pct, 2)}</span>
+                        )}
+                      </span>
+                    )}
                     <FeeLine fee={t.exchange_fee} source={t.fee_source} align="end" />
                   </div>
                   {/* The admin editor writes binance_pastpositions by bare

@@ -1945,6 +1945,40 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
   reduces `symbols` / `exclude_symbols` to coins the master traded before the
   cache key (the echo still says what was asked); `Invoice::account()` reads
   the invoice's own venue.
+- **"Fee this month so far" is `App\Services\Billing\MonthFeeEstimate`**
+  (computeForAccount over the running month), on the trader's dashboard card
+  (`commissions {total, rows, estimate, note}`) AND the admin profile. Never
+  sum invoices for the running month: none exists until it ends, so it is
+  always $0 (the trader card had this until 2026-12-19).
+- **The dashboard's high-water mark is each account's own**: Σ per account
+  `max(latest hwm_after, balance + unrealized)`, `SBXINV-` invoices left out.
+  "Weekly" is 7 UTC days (today and six before), in dollars and in %.
+- **A win is P&L > 0, a loss < 0, exactly 0 is neither**, everywhere a ratio
+  is worked out: `UserStatsService::tradeRatios`, `lib/strategyStats`,
+  `lib/strategyDetail`, `lib/positionFilterStats`. `>= 0` made a strategy
+  card's win rate sit above the Analytics tile beside it. A close with no
+  P&L yet (`realized_pnl` NULL) is sent as null and shown "Result pending".
+- **The Positions page's tiles are after fees** (`afterFeeMetrics`, the
+  `*_net` twins), like its rows. It has no fee switch, by decision.
+- **Coins are grouped and compared by `coinKey`** (LTCUSDT = LTC_USDT) on the
+  dashboard's `by_asset`, Asset Performance and the Analytics chips.
+- **An invoice says where it stands ONCE, from the API**: `state`
+  (`no_fee | paid | overdue | outstanding`), `chargeable`, `below_mark`,
+  `realized_rate` / `unrealized_rate` (unrounded, null when no rate applied).
+  A $0 month is stored `paid` and is `no_fee` on every screen. `is_overdue`
+  is `scopeUnpaidPastDue`'s rule (due date BEHIND today), never
+  `due_date->isPast()`. The browser derives none of these
+  (`lib/billing.feeShareLabel`, stats by `state`).
+- **An invoice's % is `invoices.period_return_pct`** ("Return this month"):
+  the account's UTC days of that month added, after fees
+  (`App\Services\Billing\InvoiceMonthReturn`), STORED at generation so the
+  printed document restates it. `performance_gain` (profit ÷ the mark) is
+  deprecated and no longer shown. Older rows: `invoices:backfill-month-return`
+  (fills empty values only; to-do `invoices-backfill-month-return`).
+- **Prices print with `fmtPrice`**, amounts of money with `fmtMoney`; a bare
+  date goes through `formatDateInput` (local midnight, not UTC).
+- **The trader's strategy page follows the top-bar exchange pill** and keeps
+  its dates in `?since=&until=` (the Analytics card's link carries them).
 
 ## Owner to-do list — Admin → To be Done (`/admin/todo`, 2026-09-21)
 

@@ -14,6 +14,48 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'audit-dashboard-numbers',
+    date: '2026-12-19',
+    kind: 'fixed',
+    area: 'Customer dashboard',
+    title: 'Dashboard, Positions and strategy figures that disagreed now match',
+    summary:
+      'From the audit of the customer dashboard: figures that did not agree with each other, or with what really happened. The biggest one: "Est. Commissions · This month" read $0.00 for every customer, always, because it added up invoices for a month that has no invoice until it ends. It is now "Fee this month so far": what the invoice would be if the month ended today.',
+    howItWorks: [
+      'Fee this month so far. Example: a customer is up $208 in December, above their previous best. The card reads $41.60 (20%), with a line "An estimate: the invoice is made on the 1st". The same figure the admin profile shows. Staff and the master read "Not billed".',
+      'High-water mark. It compared one account’s mark with the balance of ALL accounts added together, and it also picked up test invoices. Each account now stands at its own mark or balance, whichever is higher, and they are added.',
+      'Weekly P&L was eight days (today and seven before). It is seven. This moves the Weekly figure for a customer who had a trade exactly seven days back.',
+      'The equity chart’s date labels were one day late in Manila ("Dec 15" over a point whose pop-up said "Dec 14"), and "since start" left out the first trading day. Both fixed.',
+      'A calendar day’s pop-up now follows the "Profit shown" switch, shows each trade’s share of the day’s %, and prints close times in UTC like the day itself. A trade the exchange has not reported a result for yet reads "Result pending", not a green "+$0.00".',
+      'Positions: win rate, profit factor and expectancy are now after fees, like the trades listed under them (it read "Winrate 60%" above "4W / 6L"). The "Increments" column, which printed 1 for every position, is gone. Coin prices keep their decimals (0.1712 and 0.1698 no longer both read "$0.17").',
+      'Strategy pages: a trade that closed at exactly $0 no longer counts as a win, so a strategy’s win rate matches Performance Analytics. This applies to the admin Strategies pages too, where win rates can read slightly lower than before. The customer’s strategy page now follows the exchange selected at the top and the dates picked on Analytics, and its filters stay on screen when a filter leaves no trades.',
+      'One coin traded on two exchanges (LTCUSDT on Binance, LTC_USDT on MEXC) is one coin everywhere: one line on the dashboard chart, one card on Asset Performance, one filter chip on Analytics.',
+    ],
+    technical: [
+      'App\\Services\\Billing\\MonthFeeEstimate (InvoiceService::computeForAccount for the running month), used by DashboardController::summary (`commissions {total, month, rows, estimate, note}`) and AdminUserController::billingNow. UserStatsService: HWM = Σ per account max(latest hwm_after, balance + unrealized), SBXINV- rows excluded; weekly window subDays(6) in summary and periodReturns; `equity_open`; calendarDays `wins_gross` / `losses_gross`, null realized_pnl stays null; by_asset grouped by coinKey; DashboardController::assetPerformance and AnalyticsController chips by coinKey. FE: CommissionsCard; EquityHeroCard utcDate labels + equityOpen base; DayTradesModal `basis`; lib/positionFilterStats afterFeeMetrics; lib/strategyStats + strategyDetail win = pnl > 0; StrategyDetail (useExchangeFilter, ?since/?until, filters outside the has-trades branch); lib/format fmtPrice + formatDateInput. Tests: DashboardAuditFixesTest, and vitest positionFilterStats / strategyStats / format / pnlCalendar.',
+    ],
+  },
+  {
+    id: 'audit-invoice-wording',
+    date: '2026-12-19',
+    kind: 'fixed',
+    area: 'Billing',
+    title: 'Invoices: a $0 month is "No fee", and the percent matches Analytics',
+    summary:
+      'From the audit. A customer’s invoice used to work several things out in the browser, each its own way. A month with no fee read "Paid". An invoice read "Overdue" from midnight on its due date, hours before anything was paused. A profitable month under the high-water mark read "0% of +$500.00" and then "No profit was made". And "Performance Gain" was profit divided by the high-water mark, which never matched the same month on Performance Analytics. The server now says each of these once, and every screen shows that.',
+    howItWorks: [
+      'Example: September made +$64 but the account was still under its previous best of $2,000. The invoice reads "No fee · $0.00 · Nothing to pay for September 2026", and under the breakdown: "This month made a profit, but the account is still below its high-water mark, so no fee is charged."',
+      'The list’s cards count payments only: "Total payments made" no longer includes $0 months, and "Last fee paid" can no longer read $0.00. $0 months stay in History, marked "No fee".',
+      '"Return this month" replaces "Performance Gain", on the invoice page, the printable invoice, the payment window and the admin’s invoice page. It is the month’s daily % added up, after fees, saved on the invoice when it is made, so a printed invoice never changes. Invoices made before today show a dash until the one-off fill is run.',
+      'A customer on a special rate sees that rate exactly (17.5%, not 18%). An invoice is "Overdue" only from the day after its due date, the same rule the pause uses.',
+      'The printable invoice’s total is the amount charged (it could be one cent off when two fee lines were each rounded). Dates no longer show one day early for a customer in the Americas.',
+    ],
+    technical: [
+      'Invoice::toApiArray adds `state` (no_fee|paid|overdue|outstanding), `chargeable`, `below_mark`, `realized_rate`, `unrealized_rate`, `period_return_pct`; `is_overdue` = status overdue/failed or due_date < today (was due_date->isPast()). Migration 2026_12_19_000001 adds invoices.period_return_pct; App\\Services\\Billing\\InvoiceMonthReturn (ReturnCalculator::days → period for the one account and UTC month) is written by InvoiceService::generateForAccount / generateManual; `php artisan invoices:backfill-month-return [--dry-run]` fills older rows (never rewrites a filled one, keeps updated_at). `performance_gain` is still sent, deprecated. FE: lib/billing (state, belowMark, realizedRate, feeShareLabel, stats by state), InvoiceDetail, InvoiceCard, Invoices, InvoiceDocumentModal (total = invoice.totalFee), PaymentMethodModal, AdminInvoiceFacts. Tests: InvoiceAuditFixesTest, src/lib/billing.test.ts.',
+    ],
+    links: [{ label: 'Invoice History', href: '/admin/invoices' }],
+  },
+  {
     id: 'audit-broken-buttons',
     date: '2026-12-19',
     kind: 'fixed',

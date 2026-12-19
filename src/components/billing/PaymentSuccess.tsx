@@ -55,7 +55,8 @@ export default function PaymentSuccess({ invoice, settlement, onDone }: PaymentS
 
           <h2 className="text-[20px] font-bold text-text display">Payment received</h2>
           <p className="text-[12.5px] text-muted leading-[1.5] mt-1.5">
-            Invoice {invoice.formattedId} is settled and your bot is active again.
+            Invoice {invoice.formattedId} is settled. If trading was paused for it,
+            it is switched back on now, unless another invoice is still unpaid.
           </p>
 
           <p className="font-mono text-[34px] font-bold text-accent mt-4 mb-1">

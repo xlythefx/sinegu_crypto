@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtDateTimeUtc } from './format'
+import { fmtDateTimeUtc, fmtPrice, formatDateInput } from './format'
 
 describe('fmtDateTimeUtc', () => {
   it('prints the UTC day and time, whatever zone the reader is in', () => {
@@ -15,5 +15,43 @@ describe('fmtDateTimeUtc', () => {
 
   it('returns an unreadable value as it came', () => {
     expect(fmtDateTimeUtc('not a date')).toBe('not a date')
+  })
+})
+
+describe('fmtPrice: a coin price keeps the digits that tell two prices apart', () => {
+  it('prints big prices to the cent', () => {
+    expect(fmtPrice(64210.5)).toBe('$64,210.50')
+    expect(fmtPrice(186.4)).toBe('$186.40')
+  })
+
+  it('keeps up to four decimals between $1 and $100', () => {
+    expect(fmtPrice(86.42)).toBe('$86.42')
+    expect(fmtPrice(2.4718)).toBe('$2.4718')
+  })
+
+  it('never rounds a sub-dollar entry and exit to the same figure', () => {
+    // These both printed "$0.17".
+    expect(fmtPrice(0.1712)).toBe('$0.1712')
+    expect(fmtPrice(0.1698)).toBe('$0.1698')
+    expect(fmtPrice(0.00001234)).toBe('$0.00001234')
+    expect(fmtPrice(0.5)).toBe('$0.50')
+    expect(fmtPrice(0)).toBe('$0.00')
+  })
+})
+
+describe('a bare date is a calendar date, in every timezone', () => {
+  it('prints the day it names, not the day before', () => {
+    // "2026-11-04" parsed as UTC midnight is 3 Nov evening anywhere west of
+    // UTC: the invoice page said "Due by November 3" beside a document
+    // saying "Nov 4". A bare date is read as LOCAL midnight instead.
+    const d = new Date(formatDateInput('2026-11-04'))
+    expect(d.getFullYear()).toBe(2026)
+    expect(d.getMonth()).toBe(10)
+    expect(d.getDate()).toBe(4)
+  })
+
+  it('leaves a full timestamp alone', () => {
+    expect(formatDateInput('2026-11-04T10:00:00Z')).toBe('2026-11-04T10:00:00Z')
+    expect(formatDateInput('2026-11-04 10:00:00')).toBe('2026-11-04 10:00:00')
   })
 })

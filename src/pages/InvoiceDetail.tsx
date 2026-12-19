@@ -34,7 +34,8 @@ import { createStripeCheckout, getPaymentMethods } from '../services/payments'
 import { ApiError, getApiErrorMessage } from '../services/api'
 import type { PaymentMethods } from '../types/payments'
 import ConfirmModal from '../components/ui/ConfirmModal'
-import { capitalFlowNote, hasFee, type Invoice } from '../lib/billing'
+import { capitalFlowNote, feeShareLabel, hasFee, type Invoice } from '../lib/billing'
+import { INVOICE_STATE_LABEL, INVOICE_STATE_PILL } from '../lib/invoiceStatus'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct, formatDate } from '../lib/format'
 
 /**
@@ -181,7 +182,7 @@ export default function InvoiceDetail() {
 
   // A held crypto payment this invoice could own — asked here too, so closing
   // the pay sheet never hides the question. The sheet asks it while open.
-  const unpaidWithFee = invoice !== null && invoice.status !== 'paid' && hasFee(invoice)
+  const unpaidWithFee = invoice !== null && (invoice.state === 'outstanding' || invoice.state === 'overdue')
   // It re-asks every 30 s; a check that finds the invoice paid meanwhile (the
   // payment landed while this tab sat open) reloads it, so the page says so.
   const claim = useTronClaimPrompt(id, unpaidWithFee && !payOpen, () => void load())
@@ -246,16 +247,17 @@ export default function InvoiceDetail() {
     )
   }
 
-  const paid = invoice.status === 'paid'
+  // The invoice's ONE state, from the API. A $0 month is stored `paid`, but
+  // nothing was paid: read off the status it showed a green "Paid", "Amount
+  // Paid $0.00" and "Paid on <the day it was generated>".
+  const paid = invoice.state === 'paid'
+  const noFee = invoice.state === 'noFee'
+  const overdue = invoice.state === 'overdue'
   const flowNote = capitalFlowNote(invoice)
   const fee = hasFee(invoice)
   const brand = EXCHANGE_META[invoice.exchange].color
 
-  const statusClass = paid
-    ? 'bg-[color-mix(in_srgb,var(--green)_16%,transparent)] text-green'
-    : invoice.isOverdue && fee
-      ? 'bg-[color-mix(in_srgb,var(--red)_16%,transparent)] text-red'
-      : 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] text-accent'
+  const statusClass = INVOICE_STATE_PILL[invoice.state]
 
   return (
     <DashboardLayout title={`Invoice ${invoice.formattedId}`}>
@@ -386,18 +388,11 @@ export default function InvoiceDetail() {
               <span
                 className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.06em] py-[3px] px-2.5 rounded-pill mb-3 ${statusClass}`}
               >
-                {paid ? (
-                  <>
-                    <CheckCircle2 size={13} /> Paid
-                  </>
-                ) : invoice.isOverdue && fee ? (
-                  'Overdue'
-                ) : (
-                  'Outstanding'
-                )}
+                {paid && <CheckCircle2 size={13} />}
+                {INVOICE_STATE_LABEL[invoice.state]}
               </span>
               <p className="text-[11px] uppercase tracking-[0.08em] text-faint mb-1">
-                {paid ? 'Amount Paid' : 'Amount Due'}
+                {paid ? 'Amount Paid' : noFee ? 'Fee This Month' : 'Amount Due'}
               </p>
               <p className="font-mono text-[42px] font-extrabold leading-none text-text animate-[idtCount_0.5s_cubic-bezier(0.22,1,0.36,1)_both] [animation-delay:120ms] motion-reduce:animate-none">
                 {fmtMoney(fee ? invoice.totalFee : 0)}
@@ -407,9 +402,11 @@ export default function InvoiceDetail() {
                   <>
                     <CheckCircle2 size={14} /> Paid on {formatDate(invoice.paidDate)}
                   </>
+                ) : noFee ? (
+                  <>Nothing to pay for {invoice.monthLabel}.</>
                 ) : (
                   <>
-                    <Clock size={14} /> Due by {formatDate(invoice.dueDate)}
+                    <Clock size={14} /> {overdue ? 'Was due' : 'Due by'} {formatDate(invoice.dueDate)}
                   </>
                 )}
               </p>
@@ -500,7 +497,7 @@ export default function InvoiceDetail() {
                     </span>
                   )}
                 </div>
-              ) : !paid && !fee ? (
+              ) : noFee ? (
                 <div className="text-center py-3.5 px-5 rounded-[12px] border border-dashed border-border bg-surface2">
                   <p className="text-[13px] font-semibold text-muted">
                     No profit fees this month
@@ -579,9 +576,13 @@ export default function InvoiceDetail() {
           <div className="grid grid-cols-4 gap-3.5 max-[720px]:grid-cols-2">
             <Tile
               icon={<TrendingUp size={13} />}
-              label="Performance Gain"
-              value={fmtSignedPct(invoice.performanceGain, 2)}
-              tone={invoice.performanceGain >= 0 ? 'pos' : 'neg'}
+              label="Return This Month"
+              // The month's return as every other page computes it (its days'
+              // % added, after fees), stored on the invoice. It was profit ÷
+              // the high-water mark: a second method, which never matched the
+              // same month on Performance Analytics.
+              value={invoice.periodReturnPct === null ? '—' : fmtSignedPct(invoice.periodReturnPct, 2)}
+              tone={invoice.periodReturnPct === null ? undefined : invoice.periodReturnPct >= 0 ? 'pos' : 'neg'}
               delay={0}
             />
             <Tile
@@ -674,7 +675,7 @@ export default function InvoiceDetail() {
                       Realized profit share
                     </span>
                     <span className="text-[11.5px] text-faint font-mono">
-                      {invoice.realizedPercent}% of {fmtSignedMoney(invoice.realizedPnl)}
+                      {feeShareLabel(invoice, 'realized')}
                     </span>
                   </div>
                   <span className="text-[15px] font-bold text-text font-mono">
@@ -682,14 +683,15 @@ export default function InvoiceDetail() {
                   </span>
                 </div>
               )}
-              {invoice.feeSource !== 'manual' && invoice.unrealizedPnl !== 0 && (
+              {/* Only when it was charged: "0% of −$35.00 · $0.00" is not a line. */}
+              {invoice.feeSource !== 'manual' && invoice.feeUnrealized > 0 && (
                 <div className="flex items-center justify-between gap-4 py-3.5 border-b border-hair first:pt-0">
                   <div className="flex flex-col gap-[3px]">
                     <span className="text-[13.5px] font-semibold text-text">
                       Unrealized profit share
                     </span>
                     <span className="text-[11.5px] text-faint font-mono">
-                      {invoice.unrealizedPercent}% of {fmtSignedMoney(invoice.unrealizedPnl)}
+                      {feeShareLabel(invoice, 'unrealized')}
                     </span>
                   </div>
                   <span className="text-[15px] font-bold text-text font-mono">
@@ -699,7 +701,7 @@ export default function InvoiceDetail() {
               )}
               <div className="flex items-center justify-between gap-4 pt-3.5 mt-1">
                 <span className="text-[14px] font-bold text-text">
-                  {paid ? 'Total paid' : 'Total due'}
+                  {paid ? 'Total paid' : noFee ? 'Total' : 'Total due'}
                 </span>
                 <span className="text-[22px] font-extrabold text-accent font-mono">
                   {fmtMoney(invoice.totalFee)}
@@ -708,7 +710,9 @@ export default function InvoiceDetail() {
             </div>
             {!fee && (
               <p className="text-[12px] text-muted mt-3.5 pt-3.5 border-t border-hair">
-                No profit was made this period, so no performance fee is charged.
+                {invoice.belowMark
+                  ? 'This month made a profit, but the account is still below its high-water mark (its previous best), so no fee is charged. A fee applies only to profit above that mark.'
+                  : 'No profit was made this period, so no performance fee is charged.'}
               </p>
             )}
           </section>

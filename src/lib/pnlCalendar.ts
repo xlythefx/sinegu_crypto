@@ -10,10 +10,14 @@ import { fmtSignedPct } from './format'
  *  readable on the cell, so the figures switch to the theme's text colour. */
 export const STRONG_TINT = 0.5
 
-/** "+$42" / "−$9" — whole dollars; a cell has no room for cents. */
+/** "+$42" / "−$9" — whole dollars; a cell has no room for cents. Under $10
+ *  one decimal ("+$0.4"), because a +$0.40 day printed "+$0" and a −$0.35
+ *  day "−$0": a green or red cell saying nothing. */
 export function cellAmount(pnl: number): string {
   if (pnl === 0) return '—'
-  return `${pnl > 0 ? '+' : '−'}$${Math.abs(pnl).toFixed(0)}`
+  const abs = Math.abs(pnl)
+  const shown = abs < 10 ? abs.toFixed(abs < 0.05 ? 2 : 1) : abs.toFixed(0)
+  return `${pnl > 0 ? '+' : '−'}$${shown}`
 }
 
 /** The figure the switch asked for leads; the other sits under it. A day with

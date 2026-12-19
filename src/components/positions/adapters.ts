@@ -36,7 +36,6 @@ export function toActivePosition(p: OpenPosition): ActivePosition {
     exchange: exchangeLabel(p.exchange),
     unrealizedPnl: upnl,
     pnlPct: notional > 0 ? (upnl / notional) * 100 : 0,
-    increments: 1,
   }
 }
 
@@ -58,6 +57,7 @@ export function toClosedTrade(p: PastPosition): ClosedTrade {
     strategy: strategyKey(p.strategy),
     exchange: exchangeLabel(p.exchange),
     pnl,
+    pending: p.realized_pnl === null,
     // What the trade added to its day's % (the API's; null = no balance on record).
     pnlPct: p.pct ?? null,
     pnlPctGross: p.pct_gross ?? null,

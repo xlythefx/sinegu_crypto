@@ -83,7 +83,9 @@ function compact(n: number): string {
  *  accounts that closed the same coin right under it (`masterFirst`). */
 function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrade> {
   const total = trades.reduce((s, t) => s + t.pnl, 0)
-  const wins = trades.filter((t) => t.pnl >= 0).length
+  // Above zero wins, below it loses, exactly zero is neither (the API's rule).
+  const wins = trades.filter((t) => t.pnl > 0).length
+  const losses = trades.filter((t) => t.pnl < 0).length
   return {
     total,
     total_gross: trades.reduce((s, t) => s + t.pnlGross, 0),
@@ -92,7 +94,7 @@ function toModalDay(trades: DetailTrade[]): DayTradesModalDay<DayTradesModalTrad
     pct: null,
     pct_gross: null,
     wins,
-    losses: trades.length - wins,
+    losses,
     trades: masterFirst(trades).map((t, i) => ({
       id: i,
       exchange: (t.exchange in EXCHANGE_META ? t.exchange : 'binance') as ExchangeKind,

@@ -9,7 +9,10 @@ const TAG =
 
 /** A single invoice row — navigates to its in-depth detail page on click. */
 export default function InvoiceCard({ invoice }: { invoice: Invoice }) {
-  const paid = invoice.status === 'paid'
+  // By the API's one state: a $0 month is stored `paid` and is not a payment.
+  const paid = invoice.state === 'paid'
+  const noFee = invoice.state === 'noFee'
+  const overdue = invoice.state === 'overdue'
   const fee = hasFee(invoice)
 
   return (
@@ -40,15 +43,18 @@ export default function InvoiceCard({ invoice }: { invoice: Invoice }) {
               <CheckCircle2 size={11} /> Paid
             </span>
           )}
-          {!paid && fee && (
+          {noFee && (
+            <span className={`${TAG} bg-surface2 text-muted border border-border`}>No fee</span>
+          )}
+          {!paid && !noFee && (
             <span
               className={`${TAG} ${
-                invoice.isOverdue
+                overdue
                   ? 'bg-[color-mix(in_srgb,var(--red)_16%,transparent)] text-red'
                   : 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] text-accent'
               }`}
             >
-              {invoice.isOverdue ? 'Overdue' : 'Due Soon'}
+              {overdue ? 'Overdue' : 'Due Soon'}
             </span>
           )}
         </div>
@@ -59,7 +65,7 @@ export default function InvoiceCard({ invoice }: { invoice: Invoice }) {
 
       <div className="text-right flex-shrink-0">
         <p className="text-[10px] uppercase tracking-[0.08em] text-faint mb-0.5">
-          {paid ? 'Amount Paid' : 'Amount Due'}
+          {paid ? 'Amount Paid' : noFee ? 'Fee' : 'Amount Due'}
         </p>
         <p className="text-[22px] font-extrabold text-text leading-none font-mono">
           {fmtMoney(fee ? invoice.totalFee : 0)}

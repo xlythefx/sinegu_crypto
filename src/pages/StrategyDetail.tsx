@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   BarChart3,
@@ -14,6 +14,7 @@ import {
 import DashboardLayout from '../components/dashboard/DashboardLayout'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
 import { useFeeBasis } from '../context/FeeBasisContext'
+import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { basisLabel } from '../lib/feeBasis'
 import { venueLabel } from '../components/exchanges/meta'
 import DataState from '../components/dashboard/DataState'
@@ -117,13 +118,44 @@ function WinLossDonut({ wins, losses }: { wins: number; losses: number }) {
 }
 
 export default function StrategyDetail() {
+  // react-router has already decoded the parameter. Decoding it a second time
+  // threw on a strategy whose name contains a "%".
   const { strategyKey } = useParams()
-  const decodedKey = decodeURIComponent(strategyKey ?? '')
-  const { data, loading, error, reload } = useApiData(getPastPositions)
+  const decodedKey = strategyKey ?? ''
+  // The top-bar exchange pill, like every other trader page. This page used
+  // to load "All" whatever the pill said, so the pill did nothing here, and a
+  // strategy traded only on a demo venue read "No trades" (the API leaves a
+  // demo account out of "All" when real money exists).
+  const { exchange } = useExchangeFilter()
+  const { data, loading, error, reload } = useApiData(() => getPastPositions(exchange), [exchange])
+
+  // The date range lives in the address (`?since=&until=`), so it arrives with
+  // the link from Performance Analytics — that card showed "12 trades" for
+  // November and this page then opened on all 289 — and survives a reload.
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const isDay = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
+  const dateFrom = isDay(params.get('since'))
+  const dateTo = isDay(params.get('until'))
+  const setDates = (from: string, to: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (from) next.set('since', from)
+        else next.delete('since')
+        if (to) next.set('until', to)
+        else next.delete('until')
+        return next
+      },
+      { replace: true, state: location.state },
+    )
+  const setDateFrom = (v: string) => setDates(v, dateTo)
+  const setDateTo = (v: string) => setDates(dateFrom, v)
+  // Back to the Analytics view this page was opened from, filters included.
+  const cameFrom = (location.state as { back?: string } | null)?.back
+  const backTo = cameFrom && cameFrom.startsWith('/dashboard/analytics') ? cameFrom : '/dashboard/analytics'
 
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('closed_at')
   const [sortDesc, setSortDesc] = useState(true)
@@ -162,6 +194,11 @@ export default function StrategyDetail() {
   const totalLead = afterFees ? detail.totalPnl : detail.totalPnlGross
   const totalOther = afterFees ? detail.totalPnlGross : detail.totalPnl
 
+  // A row's P&L on the page's basis — the table sat under a "Total P&L ·
+  // before fees" header while always listing after-fee figures.
+  const rowPnl = (r: PastPosition) =>
+    afterFees ? num(r.realized_pnl) : num(r.realized_pnl) + num(r.exchange_fee)
+
   // Table rows: date-scoped, ticker-excluded, searched, sorted.
   const tableRows = useMemo(() => {
     const q = search.trim().toUpperCase()
@@ -172,13 +209,15 @@ export default function StrategyDetail() {
     )
     rows.sort((a, b) => {
       let cmp = 0
-      if (sortKey === 'realized_pnl') cmp = num(a.realized_pnl) - num(b.realized_pnl)
+      if (sortKey === 'realized_pnl') cmp = rowPnl(a) - rowPnl(b)
       else if (sortKey === 'symbol') cmp = a.symbol.localeCompare(b.symbol)
       else cmp = a.closed_at.localeCompare(b.closed_at)
       return sortDesc ? -cmp : cmp
     })
     return rows
-  }, [scopedRows, excluded, search, sortKey, sortDesc])
+    // rowPnl reads `afterFees`, which is in the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopedRows, excluded, search, sortKey, sortDesc, afterFees])
 
   if (error instanceof ApiError && error.status === 401) {
     return <Navigate to="/auth" replace />
@@ -233,7 +272,7 @@ export default function StrategyDetail() {
         <div className="flex items-center justify-between gap-stack flex-wrap" data-aos="fade-up">
           <div className="flex items-center gap-[13px] min-w-0">
             <Link
-              to="/dashboard/analytics"
+              to={backTo}
               className="w-10 h-10 flex-none rounded-nav border border-border bg-surface text-text flex items-center justify-center transition-[border-color] duration-150 hover:border-accent hover:text-accent"
               aria-label="Back to analytics"
             >
@@ -277,7 +316,7 @@ export default function StrategyDetail() {
             </span>
             <span className="flex flex-col gap-0.5 py-[9px] px-[15px] rounded-row border border-border bg-surface">
               <span className="text-[9.5px] font-extrabold tracking-[0.5px] text-faint uppercase">
-                Sharpe
+                Per-trade Sharpe
               </span>
               <span className="text-[16px] font-extrabold font-mono">
                 {detail.sharpe.toFixed(2)}
@@ -286,90 +325,97 @@ export default function StrategyDetail() {
           </div>
         </div>
 
+        {strategyRows.length > 0 && (
+          <>
+        {/* Filters. Above the "no trades" message, never inside the branch that
+            only renders when there ARE trades: a From date past the last
+            trade, or excluding the only coin, emptied the view and took
+            "Clear dates" / "Include all" away with it. */}
+        <div className={`${CARD} flex flex-col gap-3.5`} data-aos="fade-up">
+          <div className="flex items-end gap-3 flex-wrap">
+            <label className="flex flex-col gap-[5px]">
+              <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
+                From
+              </span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="h-10 border border-border rounded-field bg-surface2 text-text px-3 font-mono text-[12.5px] [color-scheme:light] dark:[color-scheme:dark]"
+              />
+            </label>
+            <label className="flex flex-col gap-[5px]">
+              <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
+                To
+              </span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="h-10 border border-border rounded-field bg-surface2 text-text px-3 font-mono text-[12.5px] [color-scheme:light] dark:[color-scheme:dark]"
+              />
+            </label>
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                className={CLEAR}
+                // One write: two in a row would each read the other's old value.
+                onClick={() => setDates('', '')}
+              >
+                Clear dates
+              </button>
+            )}
+          </div>
+          {detail.tickers.length > 0 && (
+            <div className="flex items-center flex-wrap gap-[7px]">
+              <span className="font-mono text-[10px] tracking-[0.12em] text-faint font-semibold mr-0.5">
+                TICKERS
+              </span>
+              {detail.tickers.map((t) => {
+                const off = excluded.has(t)
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    className={
+                      off
+                        ? `${TICKER_BASE} border-[rgba(255,90,90,0.4)] bg-[rgba(255,90,90,0.08)] text-red line-through`
+                        : `${TICKER_BASE} border-border bg-surface text-text hover:border-accent-line hover:bg-accent-soft`
+                    }
+                    aria-pressed={off}
+                    title={off ? 'Click to include' : 'Click to exclude'}
+                    onClick={() => toggleTicker(t)}
+                  >
+                    {displaySymbol(t)}
+                  </button>
+                )
+              })}
+              {excluded.size > 0 && (
+                <button
+                  type="button"
+                  className={CLEAR}
+                  onClick={() => setExcluded(new Set())}
+                >
+                  Include all
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+          </>
+        )}
+
         {!hasTrades ? (
           <div
             className={`${CARD} py-8 px-5 text-center ${MUTED}`}
             data-aos="fade-up"
           >
-            No trades for this strategy{dateFrom || dateTo ? ' in this date range' : ''}.
+            {strategyRows.length === 0
+              ? 'No trades for this strategy on the exchange selected at the top.'
+              : 'No trades for this strategy with these filters. Clear the dates or include a coin again above.'}
           </div>
         ) : (
           <>
-            {/* filters */}
-            <div className={`${CARD} flex flex-col gap-3.5`} data-aos="fade-up">
-              <div className="flex items-end gap-3 flex-wrap">
-                <label className="flex flex-col gap-[5px]">
-                  <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
-                    From
-                  </span>
-                  <input
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="h-10 border border-border rounded-field bg-surface2 text-text px-3 font-mono text-[12.5px] [color-scheme:light] dark:[color-scheme:dark]"
-                  />
-                </label>
-                <label className="flex flex-col gap-[5px]">
-                  <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
-                    To
-                  </span>
-                  <input
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="h-10 border border-border rounded-field bg-surface2 text-text px-3 font-mono text-[12.5px] [color-scheme:light] dark:[color-scheme:dark]"
-                  />
-                </label>
-                {(dateFrom || dateTo) && (
-                  <button
-                    type="button"
-                    className={CLEAR}
-                    onClick={() => {
-                      setDateFrom('')
-                      setDateTo('')
-                    }}
-                  >
-                    Clear dates
-                  </button>
-                )}
-              </div>
-              {detail.tickers.length > 0 && (
-                <div className="flex items-center flex-wrap gap-[7px]">
-                  <span className="font-mono text-[10px] tracking-[0.12em] text-faint font-semibold mr-0.5">
-                    TICKERS
-                  </span>
-                  {detail.tickers.map((t) => {
-                    const off = excluded.has(t)
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        className={
-                          off
-                            ? `${TICKER_BASE} border-[rgba(255,90,90,0.4)] bg-[rgba(255,90,90,0.08)] text-red line-through`
-                            : `${TICKER_BASE} border-border bg-surface text-text hover:border-accent-line hover:bg-accent-soft`
-                        }
-                        aria-pressed={off}
-                        title={off ? 'Click to include' : 'Click to exclude'}
-                        onClick={() => toggleTicker(t)}
-                      >
-                        {displaySymbol(t)}
-                      </button>
-                    )
-                  })}
-                  {excluded.size > 0 && (
-                    <button
-                      type="button"
-                      className={CLEAR}
-                      onClick={() => setExcluded(new Set())}
-                    >
-                      Include all
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
             {/* metrics grid */}
             <div
               className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-[10px]"
@@ -383,7 +429,7 @@ export default function StrategyDetail() {
                 sub={
                   detail.fees !== 0
                     ? `${fmtSignedMoney(totalOther)} ${basisLabel(afterFees ? 'gross' : 'net')}`
-                    : `Gross win +${fmtMoney(detail.grossWin).slice(1)}`
+                    : `Gross win +${fmtMoney(detail.grossWin)}`
                 }
               />
               <MetricTile
@@ -394,7 +440,10 @@ export default function StrategyDetail() {
               />
               <MetricTile
                 icon={<Zap size={13} />}
-                label="Sharpe"
+                // Mean ÷ spread of the trades' dollars, not annualised: a
+                // different figure from the Sharpe on Performance Analytics
+                // (annualised, on daily %), so it is named apart.
+                label="Per-trade Sharpe"
                 value={detail.sharpe.toFixed(2)}
                 tone={detail.sharpe >= 1 ? 'pos' : detail.sharpe < 0 ? 'neg' : undefined}
                 sub={sharpeLabel(detail.sharpe)}
@@ -404,27 +453,27 @@ export default function StrategyDetail() {
                 label="Profit Factor"
                 value={pf}
                 tone={detail.profitFactor === null || detail.profitFactor >= 1 ? 'pos' : 'neg'}
-                sub={`Gross loss -${fmtMoney(detail.grossLoss).slice(1)}`}
+                sub={`Gross loss −${fmtMoney(detail.grossLoss)}`}
               />
               <MetricTile
                 icon={<TrendingDown size={13} />}
                 label="Max Drawdown"
-                value={`-${fmtMoney(detail.maxDrawdown).slice(1)}`}
-                tone="neg"
-                sub={`Worst trade -${fmtMoney(Math.abs(detail.worstTrade)).slice(1)}`}
+                value={detail.maxDrawdown > 0 ? `−${fmtMoney(detail.maxDrawdown)}` : fmtMoney(0)}
+                tone={detail.maxDrawdown > 0 ? 'neg' : undefined}
+                sub={`Worst trade ${fmtSignedMoney(detail.worstTrade)}`}
               />
               <MetricTile
                 icon={<BarChart3 size={13} />}
                 label="Avg Win / Loss"
-                value={`+${fmtMoney(detail.avgWin).slice(1)}`}
+                value={`+${fmtMoney(detail.avgWin)}`}
                 tone="pos"
-                sub={`Avg loss -${fmtMoney(detail.avgLoss).slice(1)}`}
+                sub={`Avg loss −${fmtMoney(detail.avgLoss)}`}
               />
               <MetricTile
                 icon={<Trophy size={13} />}
                 label="Best Trade"
-                value={`+${fmtMoney(detail.bestTrade).slice(1)}`}
-                tone="pos"
+                value={fmtSignedMoney(detail.bestTrade)}
+                tone={detail.bestTrade > 0 ? 'pos' : detail.bestTrade < 0 ? 'neg' : undefined}
                 sub={`Max win streak ${detail.maxWinStreak}`}
               />
               <MetricTile
@@ -654,7 +703,7 @@ export default function StrategyDetail() {
                   </thead>
                   <tbody>
                     {pageRows.map((r, i) => {
-                      const pnl = num(r.realized_pnl)
+                      const pnl = rowPnl(r)
                       const short = r.position_side === 'SHORT'
                       return (
                         <tr

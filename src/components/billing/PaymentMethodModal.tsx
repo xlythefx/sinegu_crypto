@@ -17,8 +17,8 @@ import {
   X,
 } from 'lucide-react'
 import CopyState from '../ui/CopyState'
-import { fmtCryptoAmount, fmtMoney, fmtSignedMoney, fmtSignedPct, formatDate } from '../../lib/format'
-import { daysUntilDue, type Invoice } from '../../lib/billing'
+import { fmtCryptoAmount, fmtMoney, fmtSignedPct, formatDate } from '../../lib/format'
+import { daysUntilDue, feeShareLabel, type Invoice } from '../../lib/billing'
 import {
   FALLBACK_CRYPTOCURRENCIES,
   createCoinsbuyDeposit,
@@ -319,13 +319,18 @@ export default function PaymentMethodModal({
   if (!open || !invoice) return null
 
   const days = daysUntilDue(invoice)
-  const overdue = invoice.isOverdue || (days != null && days < 0)
+  // Overdue is the API's word (the same test the pause uses), never this
+  // browser's clock: counted locally, a viewer ahead of UTC read "Overdue by
+  // 1 day" on the due date, hours before anything was paused.
+  const overdue = invoice.state === 'overdue'
   const dueText =
     days == null
       ? null
-      : days < 0
-        ? `Overdue by ${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}`
-        : days === 0
+      : overdue
+        ? days < 0
+          ? `Overdue by ${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}`
+          : 'Overdue'
+        : days <= 0
           ? 'Due today'
           : `Due in ${days} ${days === 1 ? 'day' : 'days'}`
 
@@ -525,8 +530,7 @@ export default function PaymentMethodModal({
                       Realized profit share
                     </span>
                     <span className="text-[11px] text-faint font-mono">
-                      {invoice.realizedPercent}% of{' '}
-                      {fmtSignedMoney(invoice.realizedPnl)} closed P&amp;L
+                      {feeShareLabel(invoice, 'realized')} closed P&amp;L
                     </span>
                   </div>
                   <span className="text-[14px] font-bold text-text font-mono flex-shrink-0">
@@ -544,8 +548,7 @@ export default function PaymentMethodModal({
                       Unrealized profit share
                     </span>
                     <span className="text-[11px] text-faint font-mono">
-                      {invoice.unrealizedPercent}% of{' '}
-                      {fmtSignedMoney(invoice.unrealizedPnl)} open P&amp;L
+                      {feeShareLabel(invoice, 'unrealized')} open P&amp;L
                     </span>
                   </div>
                   <span className="text-[14px] font-bold text-text font-mono flex-shrink-0">
@@ -580,14 +583,19 @@ export default function PaymentMethodModal({
               <div className={META_ROW}>
                 <span className={META_KEY}>
                   <TrendingUp size={13} className="text-faint flex-shrink-0" />
-                  Performance
+                  Return this month
                 </span>
                 <span
                   className={`${META_VAL} ${
-                    invoice.performanceGain >= 0 ? 'text-green' : 'text-red'
+                    invoice.periodReturnPct === null
+                      ? 'text-faint'
+                      : invoice.periodReturnPct >= 0
+                        ? 'text-green'
+                        : 'text-red'
                   }`}
                 >
-                  {fmtSignedPct(invoice.performanceGain, 2)}
+                  {/* The month's days' % added, after fees, as stored on the invoice. */}
+                  {invoice.periodReturnPct === null ? '—' : fmtSignedPct(invoice.periodReturnPct, 2)}
                 </span>
               </div>
               <div className={META_ROW}>
@@ -608,9 +616,9 @@ export default function PaymentMethodModal({
               </div>
             </div>
             <p className="text-[11.5px] text-muted leading-[1.5] mt-2.5">
-              Paying sets your high-water mark to{' '}
-              {invoice.hwmAfter != null ? fmtMoney(invoice.hwmAfter) : 'the new level'} —
-              future fees are only charged on gains above it, so you never pay
+              Your high-water mark is now{' '}
+              {invoice.hwmAfter != null ? fmtMoney(invoice.hwmAfter) : 'at its new level'}.
+              Future fees are only charged on gains above it, so you never pay
               twice on the same profit.
             </p>
           </section>

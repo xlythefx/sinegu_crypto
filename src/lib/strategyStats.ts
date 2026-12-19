@@ -210,8 +210,12 @@ export function computeStrategyStats(
     equitySeries.push({ index: idx + 1, date: t.closed_at, cumulative, cumulativeGross })
     peak = Math.max(peak, running)
     maxDrawdown = Math.max(maxDrawdown, peak - running)
-    if (pnl >= 0) winPnls.push(pnl)
-    else lossPnls.push(Math.abs(pnl))
+    // A win is above zero and a loss below it; a close at exactly $0 (or one
+    // whose P&L is not in yet) is neither — the API's own rule
+    // (UserStatsService::tradeRatios). `>= 0` counted those as wins, so a
+    // strategy card's win rate sat above the Analytics tile beside it.
+    if (pnl > 0) winPnls.push(pnl)
+    else if (pnl < 0) lossPnls.push(Math.abs(pnl))
   })
 
   const totalTrades = trades.length
@@ -471,16 +475,20 @@ export function computeStrategyDetail(
     bestTrade = Math.max(bestTrade, pnl)
     worstTrade = Math.min(worstTrade, pnl)
 
-    if (pnl >= 0) {
+    if (pnl > 0) {
       winPnls.push(pnl)
       curWin += 1
       curLoss = 0
       maxWinStreak = Math.max(maxWinStreak, curWin)
-    } else {
+    } else if (pnl < 0) {
       lossPnls.push(Math.abs(pnl))
       curLoss += 1
       curWin = 0
       maxLossStreak = Math.max(maxLossStreak, curLoss)
+    } else {
+      // Flat: neither a win nor a loss, and it ends a run of either.
+      curWin = 0
+      curLoss = 0
     }
 
     const day = utcDay(t.closed_at)
@@ -509,8 +517,8 @@ export function computeStrategyDetail(
     if (d) {
       dow[d.getDay()].pnl += pnl
       dow[d.getDay()].trades += 1
-      if (pnl >= 0) dow[d.getDay()].wins += 1
-      else dow[d.getDay()].losses += 1
+      if (pnl > 0) dow[d.getDay()].wins += 1
+      else if (pnl < 0) dow[d.getDay()].losses += 1
       months[d.getMonth()].pnl += pnl
       months[d.getMonth()].trades += 1
     }
@@ -527,7 +535,7 @@ export function computeStrategyDetail(
   // Per-asset breakdown, ranked by P&L
   const byAsset: AssetStat[] = Array.from(assetMap.entries())
     .map(([ticker, list], i) => {
-      const wins = list.filter((t) => t.pnl >= 0)
+      const wins = list.filter((t) => t.pnl > 0)
       const losses = list.filter((t) => t.pnl < 0)
       const gWin = wins.reduce((s, t) => s + t.pnl, 0)
       const gLoss = losses.reduce((s, t) => s + Math.abs(t.pnl), 0)

@@ -1,9 +1,20 @@
 /** Pure formatting helpers — no React. */
 
+/**
+ * What to hand `new Date()` for a date string. A BARE date ("2026-11-04") is
+ * a calendar date, so it is read as local midnight; left as it is, JavaScript
+ * reads it as UTC midnight, which is the evening of the 3rd anywhere west of
+ * UTC — the invoice page said "Due by November 3" beside a document saying
+ * "Nov 4". Anything carrying a time is returned untouched.
+ */
+export function formatDateInput(dateString: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateString) ? `${dateString}T00:00:00` : dateString
+}
+
 /** "2025-03-14T09:21:00Z" → "March 14, 2025" (falls back to the raw string). */
 export function formatDate(dateString?: string | null): string {
   if (!dateString) return '—'
-  const date = new Date(dateString)
+  const date = new Date(formatDateInput(dateString))
   if (Number.isNaN(date.getTime())) return dateString
   return date.toLocaleDateString(undefined, {
     year: 'numeric',
@@ -48,6 +59,22 @@ export function fmtCryptoAmount(amount: string): string {
 /** "$12,822.73" (absolute value). */
 export function fmtMoney(n: number, dp = 2): string {
   return `$${fmtNum(Math.abs(n), dp)}`
+}
+
+/**
+ * A coin PRICE: to the cent from $100 up, up to four decimals from $1, and
+ * four significant digits under $1. `fmtMoney` is for amounts of money; used
+ * on a price it printed an entry of 0.1712 and an exit of 0.1698 both as
+ * "$0.17".
+ */
+export function fmtPrice(n: number): string {
+  const abs = Math.abs(n)
+  if (abs === 0) return '$0.00'
+  if (abs >= 100) return `$${fmtNum(abs, 2)}`
+  if (abs >= 1) {
+    return `$${abs.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`
+  }
+  return `$${abs.toLocaleString('en-US', { minimumSignificantDigits: 2, maximumSignificantDigits: 4 })}`
 }
 
 /** "+1,842.10" / "−112.40" (typographic minus, matching the design). */

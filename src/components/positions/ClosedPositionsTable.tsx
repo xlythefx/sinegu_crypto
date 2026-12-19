@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fmtQty } from '../../lib/format'
 import EntryExitCell from './EntryExitCell'
@@ -42,7 +43,14 @@ export default function ClosedPositionsTable({
   closedAtLabel = 'Closed At',
 }: Props) {
   const totalPages = Math.max(1, Math.ceil(trades.length / ITEMS_PER_PAGE))
-  const start = (page - 1) * ITEMS_PER_PAGE
+  // The list can shrink under the page being shown (the top-bar exchange
+  // changes, a refetch drops rows). Page 3 of a list that now has one page
+  // read "No trades found… Showing 21–5 of 5" with no pager to go back.
+  const current = Math.min(Math.max(1, page), totalPages)
+  useEffect(() => {
+    if (current !== page) onPageChange(current)
+  }, [current, page, onPageChange])
+  const start = (current - 1) * ITEMS_PER_PAGE
   const visible = trades.slice(start, start + ITEMS_PER_PAGE)
 
   return (
@@ -69,7 +77,8 @@ export default function ClosedPositionsTable({
             )}
             {visible.map((t, i) => {
               const positive = t.pnl >= 0
-              const tone = positive ? 'text-green' : 'text-red'
+              // Exactly zero is neither a gain nor a loss.
+              const tone = t.pnl > 0 ? 'text-green' : t.pnl < 0 ? 'text-red' : 'text-muted'
               return (
                 <tr
                   key={`${t.ticker}-${t.closedAt}-${i}`}
@@ -99,9 +108,18 @@ export default function ClosedPositionsTable({
                   <td className={`${TD} text-muted text-[12.5px]`}>{t.strategy}</td>
                   <td className={TD}>
                     <div className="flex flex-col gap-0.5">
-                      <span className={`text-[13px] font-bold font-mono ${tone}`}>
-                        {positive ? '+' : '−'}${Math.abs(t.pnl).toFixed(2)}
-                      </span>
+                      {t.pending ? (
+                        <span
+                          className="text-[12px] font-semibold text-faint"
+                          title="The exchange has not reported this trade's result yet. It fills in within a few minutes."
+                        >
+                          Result pending
+                        </span>
+                      ) : (
+                        <span className={`text-[13px] font-bold font-mono ${tone}`}>
+                          {positive ? '+' : '−'}${Math.abs(t.pnl).toFixed(2)}
+                        </span>
+                      )}
                       {t.pnlPct !== null && (
                         <span className={`text-[11px] font-semibold font-mono ${tone}`}>
                           {t.pnlPct < 0 ? '−' : '+'}
@@ -148,20 +166,20 @@ export default function ClosedPositionsTable({
               <button
                 type="button"
                 className={PAG_BTN}
-                disabled={page === 1}
-                onClick={() => onPageChange(Math.max(1, page - 1))}
+                disabled={current === 1}
+                onClick={() => onPageChange(Math.max(1, current - 1))}
               >
                 <ChevronLeft size={14} />
                 Previous
               </button>
               <span className="text-[12px] text-muted">
-                Page {page} of {totalPages}
+                Page {current} of {totalPages}
               </span>
               <button
                 type="button"
                 className={PAG_BTN}
-                disabled={page === totalPages}
-                onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+                disabled={current === totalPages}
+                onClick={() => onPageChange(Math.min(totalPages, current + 1))}
               >
                 Next
                 <ChevronRight size={14} />

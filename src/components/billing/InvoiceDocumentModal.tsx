@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { COMPANY, OFFICE, VAT_RATE } from '../../lib/company'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct, fmtMediumDate } from '../../lib/format'
-import { capitalFlowNote, hasFee, type Invoice } from '../../lib/billing'
+import { capitalFlowNote, feeShareLabel, hasFee, type Invoice } from '../../lib/billing'
 import { EXCHANGE_META } from '../exchanges/meta'
 
 /**
@@ -85,9 +85,12 @@ export default function InvoiceDocumentModal({
 
   if (!open || !invoice) return null
 
-  const paid = invoice.status === 'paid'
+  // The invoice's one state, from the API. A $0 month is stored `paid` but
+  // nothing was paid: it prints "No fee", never "Paid … settled. Thank you."
+  const paid = invoice.state === 'paid'
+  const noFee = invoice.state === 'noFee'
   const fee = hasFee(invoice)
-  const overdue = !paid && invoice.isOverdue && fee
+  const overdue = invoice.state === 'overdue'
   const exchange = EXCHANGE_META[invoice.exchange].label
   const flowNote = capitalFlowNote(invoice)
 
@@ -107,7 +110,7 @@ export default function InvoiceDocumentModal({
   if (invoice.feeRealized > 0) {
     items.push({
       description: `Performance fee — realized profit (${invoice.monthLabel})`,
-      detail: `${invoice.realizedPercent}% of ${fmtSignedMoney(invoice.realizedPnl)} realized · ${exchange} · ${invoice.accountName}`,
+      detail: `${feeShareLabel(invoice, 'realized')} realized · ${exchange} · ${invoice.accountName}`,
       qty: 1,
       amount: invoice.feeRealized,
     })
@@ -115,7 +118,7 @@ export default function InvoiceDocumentModal({
   if (invoice.feeUnrealized > 0) {
     items.push({
       description: `Performance fee — unrealized profit (${invoice.monthLabel})`,
-      detail: `${invoice.unrealizedPercent}% of ${fmtSignedMoney(invoice.unrealizedPnl)} open P&L · ${exchange} · ${invoice.accountName}`,
+      detail: `${feeShareLabel(invoice, 'unrealized')} open P&L · ${exchange} · ${invoice.accountName}`,
       qty: 1,
       amount: invoice.feeUnrealized,
     })
@@ -123,13 +126,19 @@ export default function InvoiceDocumentModal({
   if (items.length === 0) {
     items.push({
       description: `Performance fee (${invoice.monthLabel})`,
-      detail: `No profit above the high-water mark · ${exchange} · ${invoice.accountName}`,
+      detail: `${invoice.belowMark ? 'Profit this month, still below the high-water mark' : 'No profit this month'} · ${exchange} · ${invoice.accountName}`,
       qty: 1,
       amount: 0,
     })
   }
 
-  const subtotal = items.reduce((sum, i) => sum + i.amount, 0)
+  // The amount CHARGED is the invoice's own total (the cents the payment
+  // endpoints bill). Two lines each rounded to the cent can add up to a cent
+  // more or less than it, and a document that prints its own sum is a second
+  // statement of what is owed — so the lines are restated and the total is
+  // the invoice's. (With VAT on, the sum is the only base there is.)
+  const itemsSum = items.reduce((sum, i) => sum + i.amount, 0)
+  const subtotal = VAT_RATE === 0 ? invoice.totalFee : itemsSum
   const vat = subtotal * (VAT_RATE / 100)
   const total = subtotal + vat
 
@@ -147,7 +156,9 @@ export default function InvoiceDocumentModal({
 
   const statusStyle = paid
     ? { color: '#0f7b46', background: '#e8f7ef', border: '#b7e6cd' }
-    : overdue
+    : noFee
+      ? { color: INK_SOFT, background: '#f3f4f6', border: '#e5e7eb' }
+      : overdue
       ? { color: '#b3261e', background: '#fdecea', border: '#f5c6c2' }
       : { color: GOLD, background: '#fdf6e6', border: '#eddcb4' }
 
@@ -225,7 +236,7 @@ export default function InvoiceDocumentModal({
               }}
             >
               {paid && <CheckCircle2 size={13} />}
-              {paid ? 'Paid' : overdue ? 'Overdue' : 'Outstanding'}
+              {paid ? 'Paid' : noFee ? 'No fee' : overdue ? 'Overdue' : 'Outstanding'}
             </span>
           </header>
 
@@ -414,7 +425,7 @@ export default function InvoiceDocumentModal({
                 </div>
                 <div className="flex items-center justify-between pt-3.5">
                   <span className="text-[15px] font-extrabold">
-                    {paid ? 'Total Paid' : 'Total Due'}
+                    {paid ? 'Total Paid' : noFee ? 'Total' : 'Total Due'}
                   </span>
                   <span className="font-mono text-[24px] font-extrabold leading-none">
                     {fmtMoney(total)}
@@ -444,13 +455,23 @@ export default function InvoiceDocumentModal({
               <div className="grid grid-cols-4 gap-4 max-[640px]:grid-cols-2">
                 <div>
                   <p className="text-[10.5px] mb-1" style={{ color: INK_FAINT }}>
-                    Period gain
+                    Return this month
                   </p>
+                  {/* The month's days' % added, after fees, as stored on the
+                      invoice (the same figure Performance Analytics shows).
+                      A dash when it was not recorded. */}
                   <p
                     className="text-[14px] font-mono font-bold"
-                    style={{ color: invoice.performanceGain >= 0 ? '#0f7b46' : '#b3261e' }}
+                    style={{
+                      color:
+                        invoice.periodReturnPct === null
+                          ? INK_FAINT
+                          : invoice.periodReturnPct >= 0
+                            ? '#0f7b46'
+                            : '#b3261e',
+                    }}
                   >
-                    {fmtSignedPct(invoice.performanceGain, 2)}
+                    {invoice.periodReturnPct === null ? '—' : fmtSignedPct(invoice.periodReturnPct, 2)}
                   </p>
                 </div>
                 <div>
@@ -504,7 +525,9 @@ export default function InvoiceDocumentModal({
                 {flowNote && `${flowNote} `}
                 {paid
                   ? 'This billing period is settled. Thank you.'
-                  : `Settle in USDT (TRC-20) or by card from your ${COMPANY.name} billing page.`}
+                  : noFee
+                    ? 'No fee is due for this billing period.'
+                    : `Settle from your ${COMPANY.name} billing page.`}
               </p>
             </div>
           </div>

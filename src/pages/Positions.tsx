@@ -30,7 +30,7 @@ import {
   getPastPositions,
 } from '../services/dashboard'
 import { ApiError } from '../services/api'
-import { filteredPositionStats } from '../lib/positionFilterStats'
+import { afterFeeMetrics, filteredPositionStats } from '../lib/positionFilterStats'
 
 type Tab = 'active' | 'closed'
 
@@ -116,7 +116,8 @@ export default function Positions() {
     if (!data) return null
     const s = data.summary
     if (!filtered) {
-      return { realized: s.realized_pnl, unrealized: s.unrealized_pnl, total: s.total_pnl, metrics: s.metrics }
+      // After fees, like every row and total on this page.
+      return { realized: s.realized_pnl, unrealized: s.unrealized_pnl, total: s.total_pnl, metrics: afterFeeMetrics(s.metrics) }
     }
     return filteredPositionStats(closedFiltered, activeFiltered)
   }, [data, filtered, closedFiltered, activeFiltered])

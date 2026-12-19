@@ -93,3 +93,46 @@ describe('admin strategy heatmap: UTC days', () => {
     expect([empty.getFullYear(), empty.getMonth(), empty.getDate()]).toEqual([2026, 11, 1])
   })
 })
+
+describe('a flat or unsettled close is not a win (2026-12-19 audit)', () => {
+  // Three closes: one up, one down, one at exactly $0. The API's own rule
+  // (UserStatsService::tradeRatios) counts a win only above zero, so the
+  // strategy card must not read 66.7% beside an Analytics tile of 33.3%.
+  const trades = [
+    trade({ realized_pnl: 10, closed_at: '2026-11-10 12:00:00' }),
+    trade({ realized_pnl: 0, closed_at: '2026-11-11 12:00:00' }),
+    trade({ realized_pnl: -4, closed_at: '2026-11-12 12:00:00' }),
+  ]
+
+  it('counts wins above zero and losses below it', () => {
+    const stats = computeStrategyStats('VWMA-Reversion', trades, new Set())
+    expect(stats.wins).toBe(1)
+    expect(stats.losses).toBe(1)
+    expect(stats.totalTrades).toBe(3)
+    expect(stats.winrate).toBeCloseTo(33.33, 1)
+    expect(stats.profitFactor).toBe(2.5)
+  })
+
+  it('reads the same on the trader strategy page', () => {
+    const detail = computeStrategyDetail('VWMA-Reversion', trades, new Set())
+    expect(detail.wins).toBe(1)
+    expect(detail.losses).toBe(1)
+    expect(detail.winrate).toBeCloseTo(33.33, 1)
+  })
+
+  it('reads the same on the admin strategy page', () => {
+    const detail = computeAdminDetail('VWMA-Reversion', trades)
+    expect(detail.wins).toBe(1)
+    expect(detail.losses).toBe(1)
+  })
+
+  it('does not call an all-loss strategy\'s best trade $0', () => {
+    const losers = [
+      trade({ realized_pnl: -3, closed_at: '2026-11-10 12:00:00' }),
+      trade({ realized_pnl: -8, closed_at: '2026-11-11 12:00:00' }),
+    ]
+    const detail = computeStrategyDetail('VWMA-Reversion', losers, new Set())
+    expect(detail.bestTrade).toBe(-3)
+    expect(detail.worstTrade).toBe(-8)
+  })
+})

@@ -26,8 +26,9 @@ export default function MetricsRail({ metrics, fees }: MetricsRailProps) {
   const cells = [
     {
       label: `P&L ${label}`,
-      value: fmtSignedMoney(pnl, 0),
-      tone: pnl >= 0 ? 'pos' : 'neg',
+      // Whole dollars, but cents under $10: "+$0" for +$0.40 read as nothing.
+      value: fmtSignedMoney(pnl, Math.abs(pnl) < 10 ? 2 : 0),
+      tone: pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : '',
       breakdown: { gross: metrics.gross_pnl, net: metrics.net_pnl },
     },
     {
@@ -43,12 +44,14 @@ export default function MetricsRail({ metrics, fees }: MetricsRailProps) {
     {
       label: 'Expectancy',
       value: expectancy !== null ? fmtSignedMoney(expectancy) : '—',
-      tone: expectancy !== null && expectancy >= 0 ? 'pos' : 'neg',
+      // Nothing to measure is not a loss: "—" was printed in red.
+      tone: expectancy === null || expectancy === 0 ? '' : expectancy > 0 ? 'pos' : 'neg',
     },
     {
       label: 'Max Drawdown',
-      value: `−${Math.abs(maxDrawdown).toFixed(2)}%`,
-      tone: 'neg',
+      // No drawdown is "0.00%", neutral, not a red "−0.00%".
+      value: Math.abs(maxDrawdown) < 0.005 ? '0.00%' : `−${Math.abs(maxDrawdown).toFixed(2)}%`,
+      tone: Math.abs(maxDrawdown) < 0.005 ? '' : 'neg',
     },
     {
       label: 'Sharpe',

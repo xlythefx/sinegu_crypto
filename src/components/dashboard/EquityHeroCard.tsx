@@ -79,13 +79,13 @@ function pointTime(point: EquityPoint): number {
   return Number.isNaN(parsed) ? new Date(fallback).getTime() : parsed
 }
 
-/** ms -> "YYYY-MM-DD" in the viewer's own timezone (fmtShortDate slices this,
- *  so building it from UTC would shift the label a day either side of midnight). */
-function localDate(ms: number): string {
-  const d = new Date(ms)
-  const month = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${month}-${day}`
+/** ms -> "YYYY-MM-DD", the UTC day. The curve's points are UTC days stamped
+ *  at their last second (23:59:59 UTC), and the hover reads each point's own
+ *  `date`. Built in the viewer's timezone instead, every label east of UTC
+ *  came out a day late (14 Dec 23:59 UTC is 15 Dec in Manila): the axis said
+ *  "Dec 15" over a point whose tooltip said "Dec 14". */
+function utcDate(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
 }
 
 function PnlStat({
@@ -156,6 +156,9 @@ interface EquityHeroCardProps {
    *  remounts this card to replay its reveal, does not reset it to All). */
   range?: RangeKey
   onRangeChange?: (range: RangeKey) => void
+  /** The level the curve started at, before its first day's trades — the
+   *  base of "since start". Absent on an older API (the first point is used). */
+  equityOpen?: number
 }
 
 /** Equity hero: ACCOUNT EQUITY label + LIVE pill, big mono balance, the
@@ -185,6 +188,7 @@ export default function EquityHeroCard({
   coinsLabel,
   range: rangeProp,
   onRangeChange,
+  equityOpen,
 }: EquityHeroCardProps) {
   const coinView = Boolean(coinsLabel)
   /** A curve level as printed: a balance, or the coins' signed P&L. */
@@ -227,6 +231,14 @@ export default function EquityHeroCard({
     const values = points.map((p) => levelOf(p, afterFees))
     if (values.length === 0)
       return { path: '', axisLabels: [] as string[], marks: [] as Mark[] }
+    // What "since the start" is measured from. A range tab keeps the last
+    // point BEFORE its window as the baseline (above). With no earlier point
+    // — "All", or a window reaching back to the first trade — the first
+    // point is already that day's CLOSE, so measuring from it left the first
+    // trading day out (+50 then +20 read "+20 since start"). The API sends
+    // the level the curve opened at for exactly that.
+    const startsAtFirstPoint = points[0] === curve[0]
+    const base = startsAtFirstPoint && equityOpen !== undefined ? equityOpen : values[0]
 
     // X by TIME, not by array index. The points are events — a deposit, a closed
     // trade — so index spacing gave a day with four trades four times the width
@@ -255,7 +267,7 @@ export default function EquityHeroCard({
     const labels: string[] = []
     for (let i = 0; i < labelCount; i++) {
       const t = first + (elapsed * i) / Math.max(1, labelCount - 1)
-      labels.push(fmtShortDate(localDate(t)))
+      labels.push(fmtShortDate(utcDate(t)))
     }
     // Same geometry the path is drawn from, expressed as fractions of the box,
     // so the crosshair lands ON the line at any container width.
@@ -275,7 +287,7 @@ export default function EquityHeroCard({
       equityAlt: levelOf(points[p.index], !afterFees),
       /** Change since the start of the visible range — what the range tabs are
        *  for; the absolute equity alone answers a different question. */
-      delta: values[p.index] - values[0],
+      delta: values[p.index] - base,
     }))
 
     return {
@@ -283,7 +295,7 @@ export default function EquityHeroCard({
       axisLabels: labels,
       marks,
     }
-  }, [curve, range, afterFees])
+  }, [curve, range, afterFees, equityOpen])
 
   const hovered = hoverIdx !== null ? (marks[hoverIdx] ?? null) : null
 

@@ -23,7 +23,6 @@ export interface ActivePosition {
   exchange: Exchange
   unrealizedPnl: number
   pnlPct: number
-  increments: number
 }
 
 export interface ClosedTrade {
@@ -39,6 +38,9 @@ export interface ClosedTrade {
   exchange: Exchange
   /** Net of `fee` — matches what the exchange's own app shows for the trade. */
   pnl: number
+  /** The exchange has not reported this close's P&L yet: `pnl` is a 0 that
+   *  stands for "unknown", and the row says "Result pending", never "+$0.00". */
+  pending?: boolean
   /** What the trade added to its day's % (the API's); null = no balance on record. */
   pnlPct: number | null
   /** The same before fees. Optional: only the drawdown reads it. */

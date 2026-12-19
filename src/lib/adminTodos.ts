@@ -18,6 +18,21 @@ import type { AdminTodo } from '../types/adminTodos'
  *    the note and the date it was settled stay readable.
  */
 export const ADMIN_TODOS: AdminTodo[] = [
+  // ── Billing: the month's return on older invoices (2026-12-19) ──────────
+  {
+    id: 'invoices-backfill-month-return',
+    feature: 'Billing',
+    kind: 'action',
+    title: 'Fill in "Return this month" on invoices made before 19 Dec 2026',
+    added: '2026-12-19',
+    why: 'Invoices now show "Return this month": the month’s daily % added up, the same figure Performance Analytics shows. New invoices save it when they are made. Invoices made before this was added show a dash until a one-off fill is run on the server. The fee, the dates and the paid status are not touched; an invoice that already has the figure is never changed.',
+    steps: [
+      'After the deploy, on the server, in the API folder, run the fill in preview mode first: `php artisan invoices:backfill-month-return --dry-run`. It lists each invoice and the figure it would write.',
+      'Compare two or three of them with the same month on that customer’s Performance Analytics (Admin → User Management → the customer → Performance Analytics).',
+      'If they match, run it for real: `php artisan invoices:backfill-month-return`. Then tick this item.',
+    ],
+    links: [{ label: 'Invoice History', href: '/admin/invoices' }],
+  },
   // ── Crypto payments: claim held for a check (2026-12-19) ────────────────
   {
     id: 'payment-claim-held-email-wording',

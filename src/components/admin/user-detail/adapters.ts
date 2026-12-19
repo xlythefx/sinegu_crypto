@@ -29,7 +29,6 @@ export function toActiveRow(p: AdminOpenPosition): ActivePosition {
     exchange: brokerToExchange(p.broker),
     unrealizedPnl: p.unrealized_pnl,
     pnlPct: notional > 0 ? (p.unrealized_pnl / notional) * 100 : 0,
-    increments: 1,
   }
 }
 

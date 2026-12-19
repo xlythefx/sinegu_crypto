@@ -1,4 +1,4 @@
-import { fmtMoney } from '../../lib/format'
+import { fmtPrice } from '../../lib/format'
 
 const LABEL = 'text-faint text-[10px] uppercase tracking-[0.05em] mr-1.5'
 
@@ -25,11 +25,11 @@ export default function EntryExitCell({
     >
       <span className="text-[12.5px]">
         <span className={LABEL}>In</span>
-        {entry === null ? <span className="text-faint">—</span> : fmtMoney(entry)}
+        {entry === null ? <span className="text-faint">—</span> : fmtPrice(entry)}
       </span>
       <span className="text-[12.5px]">
         <span className={LABEL}>{exitLabel}</span>
-        {exit === null ? <span className="text-faint">—</span> : fmtMoney(exit)}
+        {exit === null ? <span className="text-faint">—</span> : fmtPrice(exit)}
       </span>
     </div>
   )

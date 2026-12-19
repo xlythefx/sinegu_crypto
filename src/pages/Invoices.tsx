@@ -30,9 +30,12 @@ export default function Invoices() {
     [invoices, filter]
   )
 
-  const outstanding = filtered.filter((i) => i.status !== 'paid')
-  const paid = filtered.filter((i) => i.status === 'paid')
-  const rows = tab === 'outstanding' ? outstanding : paid
+  // Outstanding = something is owed. History = everything else: payments
+  // made and the $0 months (kept, because a customer looks for "November"
+  // there; each row says "No fee", never "Paid").
+  const outstanding = filtered.filter((i) => i.state === 'outstanding' || i.state === 'overdue')
+  const history = filtered.filter((i) => i.state === 'paid' || i.state === 'noFee')
+  const rows = tab === 'outstanding' ? outstanding : history
 
   const countFor = (f: Filter) =>
     f === 'all' ? invoices.length : invoices.filter((i) => i.exchange === f).length
@@ -91,7 +94,8 @@ export default function Invoices() {
                 onClick={() => setTab('outstanding')}
               >
                 Outstanding
-                {stats.outstandingCount > 0 && ` (${stats.outstandingCount})`}
+                {/* The tab's own list: it follows the exchange chip, as the rows do. */}
+                {outstanding.length > 0 && ` (${outstanding.length})`}
               </button>
               <button
                 type="button"
@@ -104,7 +108,7 @@ export default function Invoices() {
                 }`}
                 onClick={() => setTab('history')}
               >
-                History ({stats.totalPaymentsMade})
+                History ({history.length})
               </button>
             </div>
           </div>

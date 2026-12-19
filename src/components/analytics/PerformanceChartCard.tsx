@@ -615,11 +615,12 @@ export default function PerformanceChartCard({
         ) : tab === 'cumulative' ? (
           <>
             <div className="font-mono text-[15px] font-extrabold whitespace-nowrap">
-              ${fmtNum(hovered.cum)}
+              {/* A profit to date is signed: "$" + the number printed "$-12.50". */}
+              {fmtSignedMoney(hovered.cum)}
               <span className="ml-1.5 text-[10.5px] font-semibold text-faint">{label}</span>
             </div>
             <div className="font-mono text-[11px] text-muted whitespace-nowrap">
-              ${fmtNum(hovered.cumNet)} {otherLabel}
+              {fmtSignedMoney(hovered.cumNet)} {otherLabel}
             </div>
           </>
         ) : (
@@ -639,7 +640,8 @@ export default function PerformanceChartCard({
         )}
         {hovered.pnl !== null && hovered.pnlNet !== null && tab === 'cumulative' && (
           <div className="mt-1 border-t border-hair pt-1 font-mono text-[10.5px] text-faint whitespace-nowrap">
-            {period === 'Daily' ? 'Day' : period === 'Weekly' ? 'Week' : 'Month'}:{' '}
+            {/* "All Time" draws one point per DAY, like Daily. */}
+            {period === 'Weekly' ? 'Week' : period === 'Monthly' ? 'Month' : 'Day'}:{' '}
             {fmtSignedMoney(hovered.pnl)} {afterFees ? 'after' : 'before'} ·{' '}
             {fmtSignedMoney(hovered.pnlNet)} {afterFees ? 'before' : 'after'}
           </div>

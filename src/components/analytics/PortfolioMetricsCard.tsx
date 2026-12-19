@@ -76,7 +76,8 @@ export default function PortfolioMetricsCard({
           label={`Total P&L · ${afterFees ? 'after fees' : 'before fees'}`}
           value={fmtSignedMoney(pnlShown)}
           tone={pnlShown < 0 ? 'neg' : 'pos'}
-          sub={pctShown === null ? undefined : fmtSignedPct(pctShown)}
+          // Two decimals, like the Total Return above it ("+4.7%" beside "+4.68%").
+          sub={pctShown === null ? undefined : fmtSignedPct(pctShown, 2)}
           subTone={pctShown !== null && pctShown < 0 ? 'neg' : 'pos'}
           breakdown={{ gross: totalReturnAbs, net: totalReturnAbsNet, feesSince }}
         />

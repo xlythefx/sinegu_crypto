@@ -128,6 +128,7 @@ export default function Dashboard() {
             coinsLabel={connected && coins.length > 0 ? coinsLabel(coins) : undefined}
             range={heroRange}
             onRangeChange={setHeroRange}
+            equityOpen={data.equity_open}
           />
           <MetricsRail metrics={data.metrics} fees={data.fees} />
 
@@ -143,6 +144,8 @@ export default function Dashboard() {
               <CommissionsCard
                 total={data.commissions.total}
                 rows={data.commissions.rows}
+                estimate={data.commissions.estimate}
+                note={data.commissions.note}
                 wholeAccount={coins.length > 0}
               />
             </div>

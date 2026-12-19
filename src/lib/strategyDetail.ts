@@ -104,8 +104,9 @@ export function computeStrategyDetail(
     ? allTrades.filter((t) => !excluded.has(coinKey(t.symbol)))
     : allTrades
 
-  let bestTrade = 0
-  let worstTrade = 0
+  // Not 0: an all-loss strategy's best trade is its smallest loss, not "+0.00".
+  let bestTrade = -Infinity
+  let worstTrade = Infinity
   let curWin = 0
   let curLoss = 0
   let maxWinStreak = 0
@@ -131,7 +132,10 @@ export function computeStrategyDetail(
 
   for (const t of trades) {
     const pnl = tradePnlOn(t, basis)
-    const win = pnl >= 0
+    // Above zero is a win, below it a loss, exactly zero neither — the same
+    // rule as computeStrategyStats and the API.
+    const win = pnl > 0
+    const loss = pnl < 0
     bestTrade = Math.max(bestTrade, pnl)
     worstTrade = Math.min(worstTrade, pnl)
 
@@ -139,10 +143,13 @@ export function computeStrategyDetail(
       curWin += 1
       curLoss = 0
       maxWinStreak = Math.max(maxWinStreak, curWin)
-    } else {
+    } else if (loss) {
       curLoss += 1
       curWin = 0
       maxLossStreak = Math.max(maxLossStreak, curLoss)
+    } else {
+      curWin = 0
+      curLoss = 0
     }
 
     // per-asset
@@ -155,7 +162,7 @@ export function computeStrategyDetail(
     if (win) {
       acc.wins += 1
       acc.grossWin += pnl
-    } else {
+    } else if (loss) {
       acc.losses += 1
       acc.grossLoss += Math.abs(pnl)
     }
@@ -168,7 +175,7 @@ export function computeStrategyDetail(
       b.pnl += pnl
       b.trades += 1
       if (win) b.wins += 1
-      else b.losses += 1
+      else if (loss) b.losses += 1
     }
     const ym = t.closed_at.slice(0, 7)
     const m = monthMap.get(ym) ?? { ym, pnl: 0, trades: 0 }
@@ -195,8 +202,8 @@ export function computeStrategyDetail(
 
   return {
     ...base,
-    bestTrade,
-    worstTrade,
+    bestTrade: bestTrade === -Infinity ? 0 : bestTrade,
+    worstTrade: worstTrade === Infinity ? 0 : worstTrade,
     maxWinStreak,
     maxLossStreak,
     expectancy: base.totalTrades > 0 ? basisTotal / base.totalTrades : 0,

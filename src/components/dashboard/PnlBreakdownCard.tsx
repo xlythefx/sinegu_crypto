@@ -25,9 +25,13 @@ export default function PnlBreakdownCard({
   returns,
 }: PnlBreakdownCardProps) {
   const { afterFees, label } = useFeeBasis()
+  // The UTC month: "Monthly" is the UTC month to date, and named from the
+  // browser's own clock the card said "January" over December's total for
+  // the first hours of the month east of UTC.
   const monthLabel = new Date().toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
+    timeZone: 'UTC',
   })
   const rows = [
     { label: 'Daily', gross: breakdown.daily, net: net.daily, pct: returns?.daily },

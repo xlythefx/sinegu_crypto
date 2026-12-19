@@ -10,7 +10,10 @@ function tickerInitials(ticker: string) {
 }
 
 /** Active positions table:
- *  Ticker (+ LONG/SHORT and size) · Entry / Now · Exchange · Unrealized P&L · Increments. */
+ *  Ticker (+ LONG/SHORT and size) · Entry / Now · Exchange · Unrealized P&L.
+ *  There was an "Increments" column that printed 1 for every position, a 3/3
+ *  stack included: the count was never sent (it needs the staff-only sizing),
+ *  so the column is gone rather than wrong. */
 export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] }) {
   return (
     <div className="overflow-x-auto">
@@ -21,13 +24,12 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
             <th className={TH}>Entry / Now</th>
             <th className={TH}>Exchange</th>
             <th className={TH}>Unrealized P&L</th>
-            <th className={TH}>Increments</th>
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={5} className="text-center text-muted text-[13px] py-7 px-3">
+              <td colSpan={4} className="text-center text-muted text-[13px] py-7 px-3">
                 No positions found matching the selected filters.
               </td>
             </tr>
@@ -75,7 +77,6 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
                     </span>
                   </div>
                 </td>
-                <td className={`${TD} font-mono`}>{row.increments}</td>
               </tr>
             )
           })}
