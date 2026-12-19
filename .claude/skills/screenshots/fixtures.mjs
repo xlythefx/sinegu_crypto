@@ -1679,7 +1679,16 @@ function dashboardSummary(query) {
     daily_pnl: Object.fromEntries(days.map(([k, d]) => [k, d.total])),
     daily_pnl_gross: Object.fromEntries(days.map(([k, d]) => [k, d.total_gross])),
     by_asset: byAsset, by_strategy: [series('ABCD-v1')],
-    hwm: balance, commissions: { total: 0, month: ISO(new Date()).slice(0, 7), rows: [] },
+    // "Fee this month so far" (2026-12-19): the running estimate, 20% of the
+    // month's after-fee profit (the sample account is above its mark).
+    hwm: balance,
+    commissions: {
+      total: r2(Math.max(0, pnlNet.monthly) * 0.2),
+      month: ISO(new Date()).slice(0, 7),
+      rows: [{ exchange: 'Binance', amount: r2(Math.max(0, pnlNet.monthly) * 0.2) }],
+      estimate: true,
+      note: 'If the month ended now: 20% of the profit after fees, only above the high-water mark.',
+    },
     pnl_breakdown: pnl, pnl_breakdown_net: pnlNet,
     pnl_breakdown_fees: { daily: r2(pnl.daily - pnlNet.daily), weekly: r2(pnl.weekly - pnlNet.weekly), monthly: fees },
   }
