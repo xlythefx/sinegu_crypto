@@ -2088,6 +2088,24 @@ everyone else was full, which read as "the bot reopened it").
   (`attention.outside_closes`, last 7 days, informational). Left out of
   streak runs; the kill switch is unchanged.
 
+## "Not trading" on a coin (2026-12-21)
+
+The user: "something to know if it is not trading, like it is turned off".
+`App\Services\Assets\CoinTradingStatus` (`GET /admin/assets/trading-status
+?uni_id=&exchange=`, STAFF group: on/off only, never a size) is the ONE
+answer to "can this coin open a trade". Per coin key and venue, the first gate
+that stops an entry: no asset row (`not_added`) → the engine does not trade
+the venue (`venue_off`, from its /health; unknown = not judged) → `killed` /
+`off` → the named user's feed not in "Who trades it" (`feed_only`). A coin
+trades when ANY venue in view does; venues = the user's connected exchanges
+(or `exchange`). Shown by `components/ui/NotTradingTag` (wording in
+`lib/coinTrading`) on Trading Assets cards (`assetRowTrading`, the same gates
+from the page's own data), a user's Performance Analytics (chips, coin list,
+`CoinsNotTradingStrip`, plus a `CustomerStatus` banner when the bot is not
+trading for them at all) and the Strategies filter bar. **A new entry gate
+in the engine gets a state here too.** "Not trading" = no NEW trades; exits
+still run except on a `venue_off` exchange, and the wording says so.
+
 ## Binance offer — 15% for accounts opened through our link (2026-10-13)
 
 A customer whose Binance account was CREATED through our referral link

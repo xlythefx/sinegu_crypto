@@ -813,6 +813,22 @@ const SAMPLE_ASSET = {
   kill_switch_losses: 4, killed_at: null, killed_reason: null, kill_switch_armed_at: ago(3),
   created_at: ago(16), updated_at: ago(0, 0.5), pending_sizing: null,
 }
+/** GET /admin/assets/trading-status — which sample coins take no new trade (lib/coinTrading). */
+const venueStates = (state) => [{ exchange: 'binance', state }]
+const COIN_TRADING_STATUS = {
+  success: true, feed: 'main', venues: ['binance'], engine_venues: ['binance'],
+  coins: {
+    LTCUSDT: { trading: true, state: 'trading', only_feeds: null, killed_reason: null, venues: venueStates('trading') },
+    RENDERUSDT: { trading: false, state: 'off', only_feeds: null, killed_reason: null, venues: venueStates('off') },
+    SANTOSUSDT: { trading: true, state: 'trading', only_feeds: ['submaster'], killed_reason: null, venues: venueStates('trading') },
+    ATOMUSDT: {
+      trading: false, state: 'killed', only_feeds: null,
+      killed_reason: 'The master lost 4 trades in a row on ATOMUSDT.', venues: venueStates('killed'),
+    },
+    // SOLUSDT is absent: not on Trading Assets, so "Not set up".
+  },
+  rows: [],
+}
 const BINANCE_CHECK = {
   success: true, ticker: 'SANTOSUSDT', symbol: 'SANTOSUSDT',
   binance: { listed: true, status: 'TRADING', price: 0.38, step_size: '1', min_qty: 1, min_notional: 5 },
@@ -845,7 +861,19 @@ const POSITION_LIMIT = {
 const ASSET_GET = {
   '/admin/assets/binance-check': BINANCE_CHECK,
   '/admin/assets/history': { success: true, changes: [], has_more: false },
-  '/admin/assets': { success: true, assets: [SAMPLE_ASSET] },
+  '/admin/assets/trading-status': COIN_TRADING_STATUS,
+  '/admin/assets': {
+    success: true,
+    assets: [
+      SAMPLE_ASSET,
+      // One switched off by hand, one stopped by the kill switch: both show "Not trading".
+      { ...SAMPLE_ASSET, asset_id: 12, ticker: 'RENDERUSDT', enabled: false, kill_switch_losses: null },
+      {
+        ...SAMPLE_ASSET, asset_id: 13, ticker: 'ATOMUSDT', enabled: false, killed_at: ago(1),
+        killed_reason: 'The master lost 4 trades in a row on ATOMUSDT.',
+      },
+    ],
+  },
 }
 
 // Every attempt at the sample video's scenes (Creatives history, 2026-11-17).

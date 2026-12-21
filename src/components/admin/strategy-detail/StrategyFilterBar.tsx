@@ -3,6 +3,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarDays,
+  CircleSlash,
   Coins,
   Crown,
   FlaskConical,
@@ -22,6 +23,10 @@ import {
   type SegmentedOption,
 } from '../../ui/filters'
 import AutoCarousel from '../../ui/AutoCarousel'
+import NotTradingTag from '../../ui/NotTradingTag'
+import { useApiData } from '../../../hooks/useApiData'
+import { getCoinTradingStatus } from '../../../services/admin'
+import { notTradingInfo, onlyFeedsNote, type CoinTrading } from '../../../lib/coinTrading'
 import { EXCHANGE_META } from '../../exchanges/meta'
 import {
   MONTH_DATE_PRESETS,
@@ -94,6 +99,15 @@ export default function StrategyFilterBar({
   const baseId = useId()
 
   const coins = coinOptions(trades, f)
+  // Which coins take no new trade now, for anyone (2026-12-21), on the
+  // exchange the bar is narrowed to. Marks the chips and lists them below.
+  const status = useApiData(() => getCoinTradingStatus({ exchange: f.exchange }), [f.exchange]).data
+  const verdictOf = (key: string): CoinTrading | null =>
+    status ? (status.coins[key] ?? { trading: false, state: 'not_added', only_feeds: null, killed_reason: null, venues: [] }) : null
+  const flagged = coins.filter((c) => {
+    const v = verdictOf(c.key)
+    return notTradingInfo(v) !== null || onlyFeedsNote(v) !== null
+  })
   const venues = exchangeCounts(trades, f)
   const owners = ownerCounts(trades, f)
   const sides = sideCounts(trades, f)
@@ -283,6 +297,7 @@ export default function StrategyFilterBar({
                       </button>
                       {coins.map((c) => {
                         const on = f.coins.includes(c.key)
+                        const stop = notTradingInfo(verdictOf(c.key))
                         return (
                           <button
                             type="button"
@@ -290,8 +305,9 @@ export default function StrategyFilterBar({
                             aria-pressed={on}
                             className={`${on ? COIN_ON : COIN_OFF}${!on && c.count === 0 ? ' opacity-50' : ''}`}
                             onClick={() => f.toggleCoin(c.key)}
-                            title={on ? `Remove ${c.label}` : `Add ${c.label}`}
+                            title={`${stop ? `Not trading: ${stop.sentence}\n` : ''}${on ? `Remove ${c.label}` : `Add ${c.label}`}`}
                           >
+                            {stop && <CircleSlash size={12} className="-mr-0.5 flex-none text-red" aria-label="Not trading" />}
                             <span
                               className="h-[9px] w-[9px] flex-none rounded-[3px] transition-transform duration-200"
                               style={{ background: on ? 'currentColor' : c.color }}
@@ -308,6 +324,18 @@ export default function StrategyFilterBar({
                   Pick one coin or several; click a coin again to remove it. The number is how many
                   trades it has with your other filters.
                 </p>
+                {/* Coins that take no new trade now (or only for some accounts). */}
+                {flagged.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-hair pt-3">
+                    <span className="text-[11.5px] font-semibold text-muted">Right now:</span>
+                    {flagged.map((c) => (
+                      <span key={c.key} className="inline-flex items-center gap-1.5">
+                        <span className="font-mono text-[11.5px] font-extrabold text-text">{c.label}</span>
+                        <NotTradingTag verdict={verdictOf(c.key)} showOnly />
+                      </span>
+                    ))}
+                  </div>
+                )}
               </>
             )}
 

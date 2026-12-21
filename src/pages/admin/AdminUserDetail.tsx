@@ -320,6 +320,7 @@ export default function AdminUserDetail() {
               fetchAnalytics={fetchAnalytics}
               withInvoices={!readOnly}
               accounts={readOnly ? undefined : (user.accounts ?? [])}
+              trading={user.standing?.trading ?? null}
             />
           ) : tab === 'invoices' ? (
             <UserInvoicesTab

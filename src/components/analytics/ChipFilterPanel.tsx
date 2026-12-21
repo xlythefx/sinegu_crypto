@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, X } from 'lucide-react'
+import { CircleSlash, Search, X } from 'lucide-react'
 import type { ChipMode } from '../../types/analytics'
 
 export interface ChipOption {
@@ -7,6 +7,8 @@ export interface ChipOption {
   value: string
   /** What the chip reads as (e.g. 'BTC/USDT' for 'BTCUSDT'). */
   label: string
+  /** Marks the chip with a red "not trading" sign; the sentence is its hover. */
+  flag?: string
 }
 
 interface ChipFilterPanelProps {
@@ -158,7 +160,7 @@ export default function ChipFilterPanel({
                 type="button"
                 onClick={() => onToggle(option.value)}
                 aria-pressed={active}
-                title={
+                title={`${option.flag ? `Not trading: ${option.flag}\n` : ''}${
                   isInclude
                     ? active
                       ? 'Click to drop from the view'
@@ -166,9 +168,12 @@ export default function ChipFilterPanel({
                     : active
                       ? 'Click to include again'
                       : 'Click to exclude'
-                }
+                }`}
                 className={`${CHIP_BASE} ${tone}`}
               >
+                {option.flag && (
+                  <CircleSlash size={11} className="-ml-0.5 mr-1 inline-block align-[-1px] text-red" aria-label="Not trading" />
+                )}
                 {option.label}
               </button>
             )

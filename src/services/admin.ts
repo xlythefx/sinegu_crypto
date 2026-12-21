@@ -3,6 +3,7 @@ import { getToken } from '../lib/session'
 import { mapApiInvoice, type ApiInvoice, type Invoice } from '../lib/billing'
 import { sortSteps } from '../lib/streakSizing'
 import { feedsOf } from '../lib/assetFeeds'
+import { normalizeCoinTrading, type CoinTradingStatus } from '../lib/coinTrading'
 import type {
   AdminApiKey,
   AdminApiKeyCounts,
@@ -234,6 +235,25 @@ export async function checkPositionLimit(input: {
       leverage: input.leverage,
     },
   })
+}
+
+/**
+ * GET /admin/assets/trading-status — which coins are NOT trading and why
+ * (lib/coinTrading). Every staff role. `uniId` judges for that person (their
+ * feed and exchanges); `exchange` narrows to one ('all' / absent = every one).
+ */
+export async function getCoinTradingStatus(
+  opts: { uniId?: string; exchange?: string } = {},
+): Promise<CoinTradingStatus> {
+  const q = new URLSearchParams()
+  if (opts.uniId) q.set('uni_id', opts.uniId)
+  if (opts.exchange && opts.exchange !== 'all') q.set('exchange', opts.exchange)
+  const qs = q.toString()
+  const res = await apiFetch<{ success: boolean } & CoinTradingStatus>(
+    `/admin/assets/trading-status${qs ? `?${qs}` : ''}`,
+    { auth: true },
+  )
+  return normalizeCoinTrading(res)
 }
 
 export async function getAdminAssets(): Promise<AdminAsset[]> {

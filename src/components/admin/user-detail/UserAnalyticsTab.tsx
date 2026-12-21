@@ -1,12 +1,14 @@
 import { useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CircleSlash } from 'lucide-react'
 import AnalyticsView from '../../analytics/AnalyticsView'
+import TradingBadge from '../users/TradingBadge'
 import UserAnalyticsTrades from './UserAnalyticsTrades'
 import { useApiData } from '../../../hooks/useApiData'
-import { getAdminUserInvoices, getAdminUserPositions } from '../../../services/admin'
+import { getAdminUserInvoices, getAdminUserPositions, getCoinTradingStatus } from '../../../services/admin'
 import type { AnalyticsFilters } from '../../../services/analytics'
 import type { Analytics } from '../../../types/analytics'
-import type { AdminPositionsData, AdminUserAccount } from '../../../types/admin'
+import type { AdminPositionsData, AdminUserAccount, TradingVerdict } from '../../../types/admin'
 import type { Invoice } from '../../../lib/billing'
 
 interface UserAnalyticsTabProps {
@@ -24,7 +26,21 @@ interface UserAnalyticsTabProps {
    * positions (403), so there is no list.
    */
   accounts?: AdminUserAccount[]
+  /**
+   * Is the bot trading for this person at all (`Admin\CustomerStatus`, the
+   * badge in the profile header). Absent for a collaborator (it carries
+   * billing). Anything but "trading" puts a banner on top of the tab.
+   */
+  trading?: TradingVerdict | null
 }
+
+/**
+ * Where the engine still runs EXITS for an account that takes no entries:
+ * paused for an unpaid invoice (exits_only), a refused key (exits still try),
+ * and the deposit gate (entries only). Switched off by hand or suspended =
+ * left out completely, so nothing is promised there.
+ */
+const EXITS_STILL_RUN = new Set<string>(['paused_unpaid', 'key_blocked', 'below_min', 'deposit_unknown'])
 
 /**
  * A user's Performance Analytics as the admin reads it (2026-11-10): after
@@ -39,8 +55,14 @@ export default function UserAnalyticsTab({
   fetchAnalytics,
   withInvoices,
   accounts,
+  trading,
 }: UserAnalyticsTabProps) {
   const navigate = useNavigate()
+  // Which coins take no new trade for THIS person (their signals, their
+  // exchanges), narrowed to the exchange the tab shows (`?venue=`).
+  const [params] = useSearchParams()
+  const venue = params.get('venue') ?? 'all'
+  const coins = useApiData(() => getCoinTradingStatus({ uniId, exchange: venue }), [uniId, venue])
   // Every exchange and every row once; the list narrows them to the view.
   const withTrades = accounts !== undefined
   const fetchTrades = useCallback(
@@ -57,39 +79,58 @@ export default function UserAnalyticsTab({
   )
   const { data: invoices } = useApiData(fetchInvoices, [fetchInvoices])
 
+  // Demo accounts still trade (play money), so only a real stop is a banner.
+  const stopped = trading && !['trading', 'demo', 'demo_only'].includes(trading.state)
+
   return (
-    <AnalyticsView
-      fetchAnalytics={fetchAnalytics}
-      sourceKey={uniId}
-      showStrategyCard={false}
-      capture={{ name: user.name || uniId }}
-      adminView
-      subpages
-      // Undefined until loaded, so the column never flashes "No invoice".
-      invoices={invoices ?? undefined}
-      onOpenInvoice={
-        withInvoices
-          ? (inv) =>
-              navigate(`/admin/invoices/${inv.id}`, {
-                state: { backLabel: `Back to ${user.name || 'the profile'}` },
-              })
-          : undefined
-      }
-      renderTrades={
-        accounts
-          ? (scope, measuredTrades) => (
-              <UserAnalyticsTrades
-                data={trades.data}
-                loading={trades.loading}
-                error={trades.error}
-                onRetry={trades.reload}
-                accounts={accounts}
-                scope={scope}
-                measuredTrades={measuredTrades}
-              />
-            )
-          : undefined
-      }
-    />
+    <div className="flex flex-col gap-stack">
+      {/* The whole account first: when the bot is not trading for them at
+          all, no coin below will move, whatever its own state. */}
+      {stopped && (
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-card border border-[color-mix(in_srgb,var(--red)_35%,transparent)] bg-[color-mix(in_srgb,var(--red)_6%,transparent)] px-4 py-3 text-[13px] leading-[1.5] text-text">
+          <CircleSlash size={14} className="flex-none text-red" aria-hidden="true" />
+          <span className="font-bold">The bot is not trading for this account right now.</span>
+          <TradingBadge verdict={trading} full />
+          <span className="basis-full text-[12px] text-muted">
+            No new trades on any coin until this is fixed.
+            {trading && EXITS_STILL_RUN.has(trading.state) && ' Open positions still close.'}
+          </span>
+        </p>
+      )}
+      <AnalyticsView
+        coinStatus={coins.data}
+        fetchAnalytics={fetchAnalytics}
+        sourceKey={uniId}
+        showStrategyCard={false}
+        capture={{ name: user.name || uniId }}
+        adminView
+        subpages
+        // Undefined until loaded, so the column never flashes "No invoice".
+        invoices={invoices ?? undefined}
+        onOpenInvoice={
+          withInvoices
+            ? (inv) =>
+                navigate(`/admin/invoices/${inv.id}`, {
+                  state: { backLabel: `Back to ${user.name || 'the profile'}` },
+                })
+            : undefined
+        }
+        renderTrades={
+          accounts
+            ? (scope, measuredTrades) => (
+                <UserAnalyticsTrades
+                  data={trades.data}
+                  loading={trades.loading}
+                  error={trades.error}
+                  onRetry={trades.reload}
+                  accounts={accounts}
+                  scope={scope}
+                  measuredTrades={measuredTrades}
+                />
+              )
+            : undefined
+        }
+      />
+    </div>
   )
 }

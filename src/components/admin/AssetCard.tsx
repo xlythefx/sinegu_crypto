@@ -3,12 +3,14 @@ import { Gauge, History, Pencil, ShieldAlert, Trash2, TrendingUpDown, UsersRound
 import AssetLogo from './assets/AssetLogo'
 import EntryPips from './assets/EntryPips'
 import KilledAssetStrip from './assets/KilledAssetStrip'
+import NotTradingTag from '../ui/NotTradingTag'
 import PendingSizingStrip from './assets/PendingSizingStrip'
 import { EXCHANGE_META, exchangeFromBroker } from '../exchanges/meta'
 import { feedsLabel } from '../../lib/assetFeeds'
 import { displaySymbol } from '../../lib/chart'
 import { fmtMediumDate, fmtQty } from '../../lib/format'
 import { isKilled, killSwitchArmedText } from '../../lib/killSwitch'
+import { assetRowTrading } from '../../lib/coinTrading'
 import { ladderShortText } from '../../lib/streakSizing'
 import type { AdminAsset } from '../../types/admin'
 
@@ -23,6 +25,8 @@ interface AssetCardProps {
   onHistory: (asset: AdminAsset) => void
   /** A waiting size change was applied or dropped from the card. */
   onAssetChanged: (asset: AdminAsset) => void
+  /** Venues the bot trades right now; null = unknown (the venue is not judged). */
+  traded?: ReadonlySet<string> | null
 }
 
 const SIDE_TONE: Record<AdminAsset['side'], string> = {
@@ -85,6 +89,7 @@ export default function AssetCard({
   onDelete,
   onHistory,
   onAssetChanged,
+  traded = null,
 }: AssetCardProps) {
   // The exchange leads the subtitle and sits on the logo's corner: the same
   // coin is one card per venue, and they are otherwise identical.
@@ -92,6 +97,9 @@ export default function AssetCard({
   const venue = exchange ? EXCHANGE_META[exchange].label : asset.broker?.trim() || 'No exchange'
   const killed = isKilled(asset)
   const feedsText = feedsLabel(asset.feeds)
+  // "Not trading · why", at the top (the user, 2026-12-21): the faded card
+  // and the small "Off" by the switch were easy to miss.
+  const trading = assetRowTrading(asset, exchange, traded)
 
   return (
     <article
@@ -134,6 +142,8 @@ export default function AssetCard({
           {asset.side}
         </span>
       </header>
+
+      {!trading.trading && <NotTradingTag verdict={trading} className="-mt-1 self-start" />}
 
       {/* Stopped by the kill switch — the first thing on the card, because
           nobody trades this coin until someone turns it back on. */}

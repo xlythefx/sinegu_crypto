@@ -191,6 +191,7 @@ export default function AssetsTab({ assets, exchange, traded, onChanged }: Asset
                           onDelete={setDeleting}
                           onHistory={setHistoryFor}
                           onAssetChanged={onChanged}
+                          traded={traded}
                         />
                       ))}
                     </div>

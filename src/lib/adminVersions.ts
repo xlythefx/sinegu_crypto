@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'coin-not-trading-tag',
+    date: '2026-12-21',
+    kind: 'new',
+    area: 'Trading assets',
+    title: 'A "Not trading" label on coins that take no new trades',
+    summary:
+      'A switched-off coin used to look much like a live one: a faded card and a small "Off" by its switch. Now a red "Not trading" label says so, with the reason, on Trading Assets, on a customer’s Performance Analytics and on the Strategies pages.',
+    howItWorks: [
+      'Trading Assets: every coin card that cannot open a trade carries "Not trading · Switched off", "Not trading · Kill switch" or "Not trading · Exchange paused" at the top. Example: RENDER switched off on Binance reads "Not trading · Switched off".',
+      'User Management → a customer → Performance Analytics: a red box at the top lists their coins that will take no new trade, and why. Example: "RENDER/USDT · Switched off" and "SANTOS/USDT · Not for this account" (SANTOS is set to the sub-master only, so this customer’s signals on it are refused). The coin filter chips and the coin list on the Coins page carry the same mark. It is worked out for that person: their exchanges and the signals they follow.',
+      'When the bot is not trading for the customer at all (account switched off, unpaid invoice, key refused, deposit below the minimum), a banner says so above everything else, with the same reason User Management shows.',
+      'Strategies (the list and each strategy’s page): coins that cannot trade carry a red mark in the coin picker, and a "Right now" line under it names them. A coin traded by some accounts only reads "Sub-master only" in amber.',
+      '"Not trading" means no NEW trades. Past trades still count in every figure, and an open position still closes, except on an exchange the bot is switched off for entirely.',
+    ],
+    technical: [
+      'API GET /admin/assets/trading-status?uni_id=&exchange= (staff group) → App\\Services\\Assets\\CoinTradingStatus: per coin key and venue, first gate that stops an entry: not_added → venue_off (EngineCache::tradedExchanges, unknown = not judged) → killed / off → feed_only (WebhookPaths::feedForRole of the named user). A coin trades when any venue in view does. Venues = the user’s connected exchanges (or `exchange`). Test CoinTradingStatusTest. FE: lib/coinTrading (wording; assetRowTrading mirrors rowState for the Trading Assets cards from the page’s own engine venues), components/ui/NotTradingTag, analytics/CoinsNotTradingStrip, ChipOption.flag, PositionDistributionCard coinStatus, UserAnalyticsTab (status by ?venue= + CustomerStatus banner), StrategyFilterBar.',
+    ],
+  },
+  {
     id: 'audit-phone-and-wording',
     date: '2026-12-19',
     kind: 'improved',

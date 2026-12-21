@@ -20,6 +20,8 @@ import Capturable from '../ui/Capturable'
 import FeeBasisSwitch from '../ui/FeeBasisSwitch'
 import Tabs from '../ui/Tabs'
 import AnalyticsFiguresStrip from './AnalyticsFiguresStrip'
+import CoinsNotTradingStrip from './CoinsNotTradingStrip'
+import { coinVerdict, notTradingInfo, type CoinTradingStatus } from '../../lib/coinTrading'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { periodReturnOfDays } from '../../lib/periodReturn'
 import { netExtremes } from '../../lib/analyticsFigures'
@@ -136,6 +138,12 @@ interface AnalyticsViewProps {
    * user only — the trader's own page keeps its one long layout.
    */
   subpages?: boolean
+  /**
+   * Which coins take no new trade for this person, and why (the admin's read
+   * of one user, 2026-12-21). Marks the coin chips and the coin list, and
+   * lists them in a strip above the figures. Absent = nothing marked.
+   */
+  coinStatus?: CoinTradingStatus | null
 }
 
 /**
@@ -155,6 +163,7 @@ export default function AnalyticsView({
   onOpenInvoice,
   renderTrades,
   subpages = false,
+  coinStatus = null,
 }: AnalyticsViewProps) {
   /** Wrap one card in the screenshot control — only when `capture` is set. */
   const cap = (title: string, card: ReactNode) =>
@@ -236,6 +245,7 @@ export default function AnalyticsView({
   const symbolOptions = (data?.filters.available_symbols ?? []).map((value) => ({
     value,
     label: displaySymbol(value),
+    flag: notTradingInfo(coinVerdict(coinStatus, value))?.sentence,
   }))
   const strategyOptions = (data?.filters.available_strategies ?? []).map((value) => ({
     value,
@@ -407,7 +417,7 @@ export default function AnalyticsView({
         ),
         distribution: cap(
           'Position Distribution by Asset',
-          <PositionDistributionCard bySymbol={data.by_symbol} afterFees={afterFees} />,
+          <PositionDistributionCard bySymbol={data.by_symbol} afterFees={afterFees} coinStatus={coinStatus} />,
         ),
         unrealized: cap(
           'Unrealized P&L by Exchange',
@@ -524,6 +534,11 @@ export default function AnalyticsView({
                 dates or clear a ticker or strategy filter.
               </p>
             )
+          )}
+          {/* Coins that take no new trade for this person (2026-12-21): on the
+              Summary and Coins pages, where coins are read. */}
+          {coinStatus && (!subpages || view === 'summary' || view === 'coins') && (
+            <CoinsNotTradingStrip symbols={data.filters.available_symbols ?? []} status={coinStatus} />
           )}
           {subpages && cards ? (
             <>

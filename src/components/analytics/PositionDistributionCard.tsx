@@ -5,6 +5,8 @@ import { fmtSignedMoney } from '../../lib/format'
 import type { SymbolStat } from '../../types/analytics'
 import CardHeader from './CardHeader'
 import PnlBreakdown from '../ui/PnlBreakdown'
+import NotTradingTag from '../ui/NotTradingTag'
+import { coinVerdict, type CoinTradingStatus } from '../../lib/coinTrading'
 
 const R = 80
 const CIRCUMFERENCE = 2 * Math.PI * R
@@ -13,6 +15,8 @@ interface PositionDistributionCardProps {
   bySymbol: SymbolStat[]
   /** Each coin's P&L after exchange fees (the "Profit shown" switch's default). */
   afterFees?: boolean
+  /** Marks coins that take no new trade for this person (the admin's read of one user). */
+  coinStatus?: CoinTradingStatus | null
 }
 
 /** "Position Distribution by Asset" — donut of trades per coin + legend.
@@ -23,6 +27,7 @@ interface PositionDistributionCardProps {
 export default function PositionDistributionCard({
   bySymbol,
   afterFees = false,
+  coinStatus = null,
 }: PositionDistributionCardProps) {
   const coins = mergeByCoin(bySymbol)
   const colors = distinctSeriesColors(coins.map((s) => s.symbol))
@@ -35,6 +40,7 @@ export default function PositionDistributionCard({
     pct: totalTrades > 0 ? (s.trades / totalTrades) * 100 : 0,
     pnl: s.realized_pnl,
     pnlNet: s.realized_pnl_net,
+    verdict: coinVerdict(coinStatus, s.symbol),
   }))
 
   let offset = 0
@@ -111,7 +117,10 @@ export default function PositionDistributionCard({
                 style={{ background: s.color }}
               />
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-[12.5px] font-extrabold">{s.name}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="text-[12.5px] font-extrabold">{s.name}</span>
+                  <NotTradingTag verdict={s.verdict} compact />
+                </span>
                 <span className="text-[11.5px] text-muted font-semibold">
                   {s.trades} trades · {s.pct.toFixed(1)}%
                 </span>
