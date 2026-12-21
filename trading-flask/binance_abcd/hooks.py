@@ -125,9 +125,13 @@ SUBMASTER_STRATEGY = "VWMA Reversion - QuantLab (Submaster)"
 # API migration 2026_12_11_000001_rename_ann_v3_submaster_label renamed those
 # first rows.
 SUBMASTER_ANN_V3_STRATEGY = "ANN Strategy V3 (QL)"
+# ICT Asia (owner + Dima, 2026-12-21): QuantLab's "ICT Asia - QuantLab" alias on
+# EGLD, IOTX and COTI, Binance only, sub-master only.
+SUBMASTER_ICT_ASIA_STRATEGY = "ICT Asia (QL)"
 SUBMASTER_STRATEGIES = {
     "ann-strategy-v3": SUBMASTER_ANN_V3_STRATEGY,
     "ann-strategy-v3-quantlab-(submaster)": SUBMASTER_ANN_V3_STRATEGY,
+    "ict-asia-quantlab": SUBMASTER_ICT_ASIA_STRATEGY,
 }
 
 
