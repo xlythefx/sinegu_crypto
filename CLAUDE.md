@@ -1476,7 +1476,16 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   label is kept; anything else
   (VWMA-Reversion, the console's Manual-Test, none) still gets the VWMA label.
   A new QuantLab strategy on the sub-master gets a line in that map BEFORE its
-  rules are switched on, or it shares VWMA's card and pause switch. The API
+  rules are switched on, or it shares VWMA's card and pause switch.
+  `ICT Asia - QuantLab` → **"ICT Asia (QL)"** since 2026-12-21 (Dima): 3 QuantLab
+  rules `ICT Asia Sandbox {EGLD,IOTX,COTI}USDT.P 15m - Pixel Alpha Sub-master`
+  (long only, weekends off, one trade a day, 20×, futures prices), Binance only;
+  the 3 asset rows are sub-master only, LONG, one entry (~$5 margin per $1,000).
+  **Same day the master + customers were narrowed to RENDER only**: every other
+  Binance coin is `feeds ["submaster"]` and the Bybit / MEXC rows are off. A
+  coin both sub-master strategies trade shares ONE position (coin + side), so a
+  second strategy never goes on a coin another already trades (why ATOM was
+  left out of ICT). The API
   needs nothing: AdminInsights groups sub-master closes by their stored name.
   - **ANN Strategy V3 on the sub-master (2026-12-11, owner: "still deploy",
     real money):** 4 QuantLab rules on lab.nexafamily.com, `ANN Strategy V3

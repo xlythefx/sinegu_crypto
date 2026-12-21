@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'submaster-ict-asia',
+    date: '2026-12-21',
+    kind: 'new',
+    area: 'Strategies',
+    title: 'The sub-master trades ICT Asia on EGLD, IOTX and COTI; the master now trades only RENDER',
+    summary:
+      'QuantLab sends a third strategy to the sub-master account (real money): ICT Asia, on the three coins where it has been winning on Binance at Nexa (EGLD, IOTX and COTI). Its trades show on their own card, "ICT Asia (QL)", with their own on/off switch. The same day the master and the customers who follow it were set to trade RENDER only, and every other Binance coin now goes to the sub-master alone.',
+    howItWorks: [
+      'ICT Asia buys only (no shorts), at most one trade a day per coin, on weekdays. Each entry uses about $5 of margin at 20x on a $1,000 account (about $100 of coin), and it never adds to a position.',
+      'Example: QuantLab buys EGLD for ICT Asia. The sub-master opens 40 EGLD (about $100), and the trade shows on Strategies under "ICT Asia (QL)", not under VWMA or ANN.',
+      'The master and customers trade RENDER only for now. A master signal for any other coin is refused and shows as such in the Signal Log. Bybit and MEXC coins are switched off.',
+      'Switching the ICT Asia card off stops new ICT trades only. Closing is never blocked.',
+    ],
+    technical: [
+      'Engine: hooks.SUBMASTER_STRATEGIES maps "ict-asia-quantlab" (QuantLab alias "ICT Asia - QuantLab") to "ICT Asia (QL)". Test in tests/test_submaster_feed.py.',
+      'Assets: Binance EGLDUSDT 40, IOTXUSDT 35000, COTIUSDT 17400 (base = max, one entry), side LONG, leverage 20, feeds ["submaster"]. ATOM, LTC, BTC, ETH, BNB, ASR and RUNE set to feeds ["submaster"] (RUNE back on); Bybit and MEXC rows disabled.',
+      'QuantLab: 3 rules "ICT Asia Sandbox {SYM}USDT.P 15m - Pixel Alpha Sub-master" (asia_range_breakout_sandbox, default params = long only, weekends off, Binance futures prices, 20x) posting to /binance_submaster_webhook with the sub-master secret reused from the VWMA rules. Test EXIT_LONG = Signal Log 2343.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }, { label: 'Trading assets', href: '/admin/assets' }],
+  },
+  {
     id: 'coin-not-trading-tag',
     date: '2026-12-21',
     kind: 'new',
