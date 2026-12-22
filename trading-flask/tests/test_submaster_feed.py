@@ -183,6 +183,23 @@ def test_atr_reversion_v1_on_the_sub_master_gets_its_own_name(client, sub_feed_o
         assert response.get_json()["strategy"] == expected, sent
 
 
+def test_ann_original_on_the_sub_master_gets_its_own_name(client, sub_feed_on):
+    """ANN Strategy (Original) (2026-12-22, replaces V3) gets its own card, apart from V3's."""
+    cases = {
+        "ANN Strategy (Original)": "ANN Strategy Original (QL)",
+        "ann-strategy-original": "ANN Strategy Original (QL)",
+        "ANN Strategy Original (QL)": "ANN Strategy Original (QL)",
+        # V3 keeps its own card.
+        "ANN Strategy V3": "ANN Strategy V3 (QL)",
+    }
+    for sent, expected in cases.items():
+        response, submit = _post(client, "/binance_submaster_webhook",
+                                 {"secret": SUB_SECRET, "action": "SELL", "symbol": "RUNEUSDT", "strategy": sent})
+        assert response.status_code == 200
+        assert submit.call_args.args[5] == expected, sent
+        assert response.get_json()["strategy"] == expected, sent
+
+
 def test_the_main_feed_keeps_ann_v3_as_sent(client):
     response, submit = _post(client, "/binance_abcd_webhook",
                              {"secret": MAIN_SECRET, "action": "BUY", "symbol": "DOGEUSDT",
