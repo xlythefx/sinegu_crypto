@@ -25,6 +25,7 @@ import { currentUtcMonth } from '../lib/pnlCalendar'
 import { coinColorMap } from '../lib/chart'
 import { EXCHANGE_META } from '../components/exchanges/meta'
 import { getDashboardSummary } from '../services/dashboard'
+import { getMyCoinTrading } from '../services/assets'
 import { ApiError } from '../services/api'
 
 /**
@@ -46,6 +47,9 @@ export default function Dashboard() {
     // coinsKey stands for the list: a new array with the same coins is no change.
     [exchange, coinsKey],
   )
+  // Which of the trader's coins take no new trade (the coin cards' tag). A
+  // failed read just shows no tag — it never blocks the page.
+  const { data: coinTrading } = useApiData(() => getMyCoinTrading(exchange), [exchange])
   const sessionUser = useSessionUser()
   // Kept here, above the re-keyed block: that block remounts on a filter
   // change to replay its reveal, which used to reset the calendar to the
@@ -179,7 +183,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <AssetStrip assets={data.by_asset} picked={coins} onPick={toggle} colors={coinColors} />
+          <AssetStrip assets={data.by_asset} picked={coins} onPick={toggle} colors={coinColors} trading={coinTrading} />
           {connected && <CoinFilterSpacer />}
         </div>
         </>

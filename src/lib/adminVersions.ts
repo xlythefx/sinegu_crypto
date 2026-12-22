@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'customer-coin-not-trading',
+    date: '2026-12-22',
+    kind: 'new',
+    area: 'Customer dashboard',
+    title: 'Customers now see which of their coins the bot is not trading',
+    summary:
+      'A customer whose coin was paused, or moved to the sub-master only, just stopped getting trades on it and could think the bot was broken. Their own dashboard now says so on the coin’s card, in plain words.',
+    howItWorks: [
+      'Dashboard → the coin cards at the bottom: a coin that takes no new trade for this customer carries a red label. Example: RENDER switched off reads "Not trading · Paused"; a coin set to the sub-master only reads "Not trading · Not on your account". Hovering explains it: "The bot has paused this coin: it opens no new trades on it for now. A trade already open on it still closes as normal."',
+      'The other labels: "No longer traded" (a coin the bot has dropped; past results stay as they are) and "Exchange paused" (the bot is not trading that exchange at all).',
+      'It is worked out for that customer and follows the exchange pills at the top. The customer never sees "kill switch", "sub-master" or anything about another account: a kill-switch stop reads as "Paused".',
+      'Also fixed: on the Strategies page, the screenshot tool used to catch the coin row half-faded. Only the tool was affected, never the real page.',
+    ],
+    technical: [
+      'API GET /assets/trading-status?exchange= (signed-in trader, own uni_id only; a uni_id in the query is ignored) → CoinTradingStatus::forTrader: {venues, coins: {KEY: {trading, state, venues}}}, killed folded into off; no feed, only_feeds, killed_reason, rows or engine_venues (CoinTradingStatusTest asserts it). FE: services/assets getMyCoinTrading, lib/coinTrading customerNotTradingInfo / normalizeMyCoinTrading, NotTradingTag `customer`, AssetStrip `trading` (cards are flex columns so the bar stays at the bottom). Screenshots harness: CSS animations run at 0 s + screenshot animations: disabled.',
+    ],
+    links: [{ label: 'Customer dashboard', href: '/dashboard' }],
+  },
+  {
     id: 'user-analytics-by-strategy',
     date: '2026-12-22',
     kind: 'new',

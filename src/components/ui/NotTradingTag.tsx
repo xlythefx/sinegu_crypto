@@ -1,5 +1,5 @@
 import { CircleSlash } from 'lucide-react'
-import { notTradingInfo, onlyFeedsNote, type CoinTrading } from '../../lib/coinTrading'
+import { customerNotTradingInfo, notTradingInfo, onlyFeedsNote, type CoinTrading } from '../../lib/coinTrading'
 
 const RED = 'border-[color-mix(in_srgb,var(--red)_40%,transparent)] bg-[color-mix(in_srgb,var(--red)_12%,transparent)] text-red'
 const AMBER = 'border-accent-line bg-accent-soft text-accent'
@@ -15,15 +15,18 @@ export default function NotTradingTag({
   verdict,
   showOnly = false,
   compact = false,
+  customer = false,
   className = '',
 }: {
   verdict: CoinTrading | null
   showOnly?: boolean
   /** "Not trading" alone (the reason stays on hover), for a crowded row. */
   compact?: boolean
+  /** The customer's own pages: their words (never "kill switch" or a feed). */
+  customer?: boolean
   className?: string
 }) {
-  const info = notTradingInfo(verdict)
+  const info = customer ? customerNotTradingInfo(verdict) : notTradingInfo(verdict)
   if (info) {
     return (
       <span
@@ -36,7 +39,7 @@ export default function NotTradingTag({
       </span>
     )
   }
-  const only = showOnly ? onlyFeedsNote(verdict) : null
+  const only = showOnly && !customer ? onlyFeedsNote(verdict) : null
   if (only) {
     return (
       <span

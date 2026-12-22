@@ -2145,6 +2145,16 @@ const GET = {
   '/payments/tron/intent/': { success: true, intent: null, invoice_status: 'pending', transfer: null, claim: null },
   '/payout-methods': { success: true, wallets: [], bank_accounts: [] },
   '/assets': { success: true, assets: [] },
+  // The trader's own coins (dashboard coin cards): RENDER paused, SANTOS not
+  // on this account (sub-master only, worded for the customer).
+  '/assets/trading-status': {
+    success: true, venues: ['binance'],
+    coins: {
+      LTCUSDT: { trading: true, state: 'trading', venues: venueStates('trading') },
+      RENDERUSDT: { trading: false, state: 'off', venues: venueStates('off') },
+      SANTOSUSDT: { trading: false, state: 'feed_only', venues: venueStates('feed_only') },
+    },
+  },
   '/auth/discord/config': { success: true, configured: false, enabled: false, authorize_url: null },
   '/admin/ai-access/log': { success: true, entries: [], has_more: false, last_24h: { calls: 14, questions: 3, errors: 0 } },
   '/admin/ai-access': () => AI_ACCESS(),

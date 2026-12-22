@@ -148,3 +148,57 @@ export function assetRowTrading(
     venues: exchange ? [{ exchange, state }] : [],
   }
 }
+
+/**
+ * The CUSTOMER's own coin cards (the user, 2026-12-22): the same verdict in
+ * their words. Never "kill switch", "sub-master" or "Trading Assets" — the
+ * API already folds the kill switch into `off` and names no other account
+ * (`GET /assets/trading-status`, CoinTradingStatus::forTrader).
+ */
+export const CUSTOMER_NOT_TRADING_SHORT: Record<Exclude<CoinTradingState, 'trading'>, string> = {
+  off: 'Paused',
+  killed: 'Paused',
+  feed_only: 'Not on your account',
+  venue_off: 'Exchange paused',
+  not_added: 'No longer traded',
+}
+
+export function customerNotTradingSentence(
+  state: Exclude<CoinTradingState, 'trading'>,
+  exchange?: string | null,
+): string {
+  const stillCloses = 'A trade already open on it still closes as normal.'
+  switch (state) {
+    case 'off':
+    case 'killed':
+      return `The bot has paused this coin: it opens no new trades on it for now. ${stillCloses}`
+    case 'feed_only':
+      return `The bot is not opening new trades on this coin for your account right now. ${stillCloses}`
+    case 'venue_off':
+      return `The bot is not trading on ${venueName(exchange)} right now, so nothing opens or closes there. Contact support if you hold a position on it.`
+    case 'not_added':
+      return `The bot no longer trades this coin${exchange ? ` on ${venueName(exchange)}` : ''}. Your past results on it stay as they are.`
+  }
+}
+
+/** Customer tag words + hover; null when the coin trades. */
+export function customerNotTradingInfo(
+  verdict: CoinTrading | null,
+): { short: string; sentence: string; state: Exclude<CoinTradingState, 'trading'> } | null {
+  if (!verdict || verdict.trading || verdict.state === 'trading') return null
+  const state = verdict.state
+  const where = verdict.venues.find((v) => v.state === state)?.exchange ?? null
+  return { state, short: CUSTOMER_NOT_TRADING_SHORT[state], sentence: customerNotTradingSentence(state, where) }
+}
+
+/** The trader endpoint's answer, held in the same shape as the admin one. */
+export function normalizeMyCoinTrading(raw: {
+  venues?: string[]
+  coins?: Record<string, { trading: boolean; state: CoinTradingState; venues?: CoinTradingVenue[] }>
+}): CoinTradingStatus {
+  const coins: Record<string, CoinTrading> = {}
+  for (const [key, c] of Object.entries(raw.coins ?? {})) {
+    coins[key] = { trading: c.trading, state: c.state, only_feeds: null, killed_reason: null, venues: c.venues ?? [] }
+  }
+  return { feed: null, venues: raw.venues ?? [], engine_venues: null, coins, rows: [] }
+}

@@ -5,6 +5,8 @@ import type { GroupSeries } from '../../types/dashboard'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { onBasis } from '../../lib/feeBasis'
+import { coinVerdict, type CoinTradingStatus } from '../../lib/coinTrading'
+import NotTradingTag from '../ui/NotTradingTag'
 
 interface AssetStripProps {
   assets: GroupSeries[]
@@ -15,6 +17,10 @@ interface AssetStripProps {
   /** The page's colour per coin (by coinKey), shared with the chart and the
    *  filter panel so a coin is one colour everywhere. */
   colors?: Record<string, string>
+  /** The trader's own "is this coin trading" (GET /assets/trading-status);
+   *  a coin that takes no new trade gets a red "Not trading" tag. Absent =
+   *  not loaded (or it failed): no tag, never a guess. */
+  trading?: CoinTradingStatus | null
 }
 
 /** Bottom strip of compact per-asset cards: dot+symbol, signed total on the
@@ -24,7 +30,7 @@ interface AssetStripProps {
  *  With `onPick`, each card is a button feeding the dashboard's coin filter
  *  (2026-12-15): a click on a coin narrows the whole page to it, a click on a
  *  picked coin takes it back out — the same toggle as the floating panel. */
-export default function AssetStrip({ assets, picked = [], onPick, colors }: AssetStripProps) {
+export default function AssetStrip({ assets, picked = [], onPick, colors, trading }: AssetStripProps) {
   const { basis } = useFeeBasis()
   if (assets.length === 0) return null
   // The page's colour per coin when it gives one (so a coin matches the
@@ -83,6 +89,9 @@ export default function AssetStrip({ assets, picked = [], onPick, colors }: Asse
                   </span>
                 </PnlBreakdown>
               </div>
+              {trading && (
+                <NotTradingTag customer verdict={coinVerdict(trading, a.id)} className="mb-2 self-start" />
+              )}
               <div className="flex gap-3.5 text-[10.5px] text-muted">
                 <span>
                   Win{' '}
@@ -100,6 +109,9 @@ export default function AssetStrip({ assets, picked = [], onPick, colors }: Asse
                   {a.trades} trade{a.trades === 1 ? '' : 's'}
                 </span>
               </div>
+              {/* Pushes the bar to the bottom, so a card with a "Not trading"
+                  tag and one without still line up in a row. */}
+              <div className="flex-1" aria-hidden="true" />
               <div className="mt-[9px] h-[5px] bg-surface2 rounded-[3px] overflow-hidden">
                 <div
                   className={`h-full rounded-[3px] ${negative ? 'bg-red' : 'bg-green'}`}
@@ -110,7 +122,7 @@ export default function AssetStrip({ assets, picked = [], onPick, colors }: Asse
           )
 
           const frame =
-            'border bg-surface grow basis-[200px] min-w-0 rounded-strip py-3.5 px-[15px] text-left'
+            'flex flex-col border bg-surface grow basis-[200px] min-w-0 rounded-strip py-3.5 px-[15px] text-left'
 
           return onPick ? (
             <button

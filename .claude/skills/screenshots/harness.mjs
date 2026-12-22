@@ -151,7 +151,15 @@ export async function openPage(browser, base, route, {
   await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {})
   // AOS hides below-the-fold cards until they are scrolled to.
   // Transitions off too: a color/outline caught mid-transition reads as a faded frame.
-  await page.addStyleTag({ content: '[data-aos]{opacity:1!important;transform:none!important} *{transition:none!important}' })
+  // And every CSS animation ends at once: a full-page capture resizes the
+  // window, which can remount a re-keyed region and restart its fade-in
+  // (`animate-[fadeup…]`), so the Strategies coin row was caught 22px low and
+  // nearly see-through on every run (2026-12-22).
+  await page.addStyleTag({
+    content:
+      '[data-aos]{opacity:1!important;transform:none!important} *{transition:none!important}' +
+      ' *,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important}',
+  })
   // The dev build's "LIVE PROD DATA" badge would label sample data as real.
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('div,span')) {

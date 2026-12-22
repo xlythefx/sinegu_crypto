@@ -49,7 +49,7 @@ async function capture(browser, base, route, vp) {
   const landed = new URL(page.url()).pathname
   if (!route.startsWith(landed)) problems.push(`${route} (${vp.name}) redirected to ${landed}`)
   const file = `${route.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}-${vp.name}.png`
-  await page.screenshot({ path: join(OUT, file), fullPage: true })
+  await page.screenshot({ path: join(OUT, file), fullPage: true, animations: 'disabled' })
   await context.close()
   return file
 }

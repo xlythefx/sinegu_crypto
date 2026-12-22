@@ -2120,6 +2120,14 @@ from the page's own data), a user's Performance Analytics (chips, coin list,
 trading for them at all) and the Strategies filter bar. **A new entry gate
 in the engine gets a state here too.** "Not trading" = no NEW trades; exits
 still run except on a `venue_off` exchange, and the wording says so.
+**The customer's own dashboard has it too (2026-12-22):** `GET
+/assets/trading-status` (signed-in trader, own uni_id only) →
+`CoinTradingStatus::forTrader` — kill switch folded into `off`, no feed /
+`only_feeds` / `killed_reason` / rows (a test asserts it) — shown on the
+dashboard's coin cards (`AssetStrip trading`) by `NotTradingTag customer`
+with customer words (`customerNotTradingInfo`: Paused / Not on your account
+/ No longer traded / Exchange paused). A customer never reads "kill switch"
+or "sub-master".
 
 ## Binance offer — 15% for accounts opened through our link (2026-10-13)
 
