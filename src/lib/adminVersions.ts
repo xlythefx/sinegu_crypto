@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'user-analytics-by-strategy',
+    date: '2026-12-22',
+    kind: 'new',
+    area: 'User Management',
+    title: 'Each strategy’s results on a person’s Performance Analytics',
+    summary:
+      'A person’s Performance Analytics had no way to compare their strategies. On the sub-master, VWMA, ANN V3 and ICT Asia all landed in one total. A new "Strategies" section lists each strategy with its own return, profit, win rate, profit factor, drawdown and fees.',
+    howItWorks: [
+      'User Management → a person → Performance Analytics → Strategies. One row per strategy, on the "Profit shown" basis (after fees by default; before fees on hover or with the switch).',
+      'The returns add up to the Total Return at the top. Example: VWMA +7.06%, ICT Asia +3.30% and ANN V3 +3.00% make the page’s +13.36%.',
+      '"Show only this strategy" narrows the whole page (every card and tab) to that strategy; press it again to clear. "Strategy page" opens the strategy’s own page showing only this person’s trades, with the same dates and exchange, and Back returns to the profile.',
+      'A strategy picked on the Positions tab is carried over when you open Performance Analytics.',
+    ],
+    technical: [
+      'API: GET /admin/users/{uniId}/analytics (and the trader\'s /analytics) carry by_strategy: per strategyKey over the trades in view; return_pct(_net) = ReturnCalculator::period over days() with keep = chips + dates + that strategy (the same figure as its chip); max_drawdown_pct(_net), win_rate / profit_factor (UserStatsService::tradeRatios), days[] for the sparkline. Test: OneReturnTest::test_each_strategy_reads_the_same_as_its_chip.',
+      'Website: StrategyBreakdownCard, AnalyticsView sub-page "strategies" (admin subpages only; the trader page keeps StrategyAnalysisCard). Link = /admin/strategies/:key?owner=u:<uni_id>&exchange&date=custom&from&to&coins; AdminStrategyDetail honours state.back / backLabel. UserAnalyticsTab adopts ?strategy= (the Positions tab key) as strats once.',
+    ],
+    links: [{ label: 'User Management', href: '/admin/users' }],
+  },
+  {
     id: 'submaster-ict-asia',
     date: '2026-12-21',
     kind: 'new',

@@ -14,6 +14,7 @@ import DayOfWeekCard from './DayOfWeekCard'
 import CapitalFlowCard from './CapitalFlowCard'
 import MonthlyBreakdownCard from './MonthlyBreakdownCard'
 import StrategyAnalysisCard from './StrategyAnalysisCard'
+import StrategyBreakdownCard from './StrategyBreakdownCard'
 import AnalyticsSkeleton from './AnalyticsSkeleton'
 import Dimmable from './Dimmable'
 import Capturable from '../ui/Capturable'
@@ -60,13 +61,14 @@ const URL_DEFAULTS = {
   view: 'summary',
 }
 /** The sub-pages of the admin's read of one user (`subpages`), in tab order. */
-const SUB_PAGES = ['summary', 'returns', 'risk', 'coins', 'money', 'trades'] as const
+const SUB_PAGES = ['summary', 'returns', 'risk', 'coins', 'strategies', 'money', 'trades'] as const
 type SubPage = (typeof SUB_PAGES)[number]
 const SUB_LABEL: Record<SubPage, string> = {
   summary: 'Summary',
   returns: 'Returns',
   risk: 'Risk',
   coins: 'Coins',
+  strategies: 'Strategies',
   money: 'Money',
   trades: 'Trades',
 }
@@ -139,6 +141,12 @@ interface AnalyticsViewProps {
    */
   subpages?: boolean
   /**
+   * A strategy's own page with this view's filters, for the Strategies
+   * sub-page's "Strategy page" link (the admin's read of one user). Absent =
+   * no link.
+   */
+  strategyHref?: (key: string, scope: TradeScope) => string
+  /**
    * Which coins take no new trade for this person, and why (the admin's read
    * of one user, 2026-12-21). Marks the coin chips and the coin list, and
    * lists them in a strip above the figures. Absent = nothing marked.
@@ -164,6 +172,7 @@ export default function AnalyticsView({
   renderTrades,
   subpages = false,
   coinStatus = null,
+  strategyHref,
 }: AnalyticsViewProps) {
   /** Wrap one card in the screenshot control — only when `capture` is set. */
   const cap = (title: string, card: ReactNode) =>
@@ -202,6 +211,11 @@ export default function AnalyticsView({
   const changeSymbolMode = (mode: ChipMode) => url.setMany({ coinMode: mode, coins: '' })
   const changeStrategyMode = (mode: ChipMode) => url.setMany({ stratMode: mode, strats: '' })
   const setDates = (from: string, to: string) => url.setMany({ since: from, until: to })
+  // The Strategies sub-page narrows the whole page to one strategy; the same
+  // row again clears it.
+  const pickedStrategy = strategyMode === 'include' && strategyList.length === 1 ? strategyList[0] : null
+  const pickStrategy = (key: string) =>
+    url.setMany(pickedStrategy === key ? { strats: '' } : { strats: key, stratMode: 'include' })
 
   const clearAll = () => {
     url.setMany({ since: '', until: '', coins: '', strats: '' })
@@ -419,6 +433,16 @@ export default function AnalyticsView({
           'Position Distribution by Asset',
           <PositionDistributionCard bySymbol={data.by_symbol} afterFees={afterFees} coinStatus={coinStatus} />,
         ),
+        strategies: cap(
+          'Performance by Strategy',
+          <StrategyBreakdownCard
+            rows={data.by_strategy ?? []}
+            afterFees={afterFees}
+            picked={pickedStrategy}
+            onPick={pickStrategy}
+            strategyHref={strategyHref ? (key) => strategyHref(key, scope) : undefined}
+          />,
+        ),
         unrealized: cap(
           'Unrealized P&L by Exchange',
           <UnrealizedByExchangeCard
@@ -457,6 +481,8 @@ export default function AnalyticsView({
             <Dimmable dim={noAccountsInScope}>{c.unrealized}</Dimmable>
           </div>
         )
+      case 'strategies':
+        return <Dimmable dim={noTrades}>{c.strategies}</Dimmable>
       case 'money':
         return (
           <div className={TWO_COL}>

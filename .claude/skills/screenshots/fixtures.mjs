@@ -277,6 +277,7 @@ function seeded(seed) {
 }
 
 const SYMBOLS = [['LTCUSDT', 0.6], ['RENDERUSDT', 0.25], ['SOLUSDT', 0.15]]
+const STRATEGIES = ['VWMA Reversion', 'ANN Strategy V3 (QL)', 'ICT Asia (QL)']
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function buildProfile() {
@@ -327,7 +328,7 @@ function buildProfile() {
     total_realized: gross, total_realized_net: net,
     fees: { total: fees, trades_with_fee: trades, trades_without_fee: 0, since: '2026-09-11' },
     total_return_abs: r2(gross + unrealized), total_return_abs_net: r2(net + unrealized),
-    filters: { filtered: false, available_symbols: SYMBOLS.map(([s]) => s), available_strategies: ['ABCD-v1'] },
+    filters: { filtered: false, available_symbols: SYMBOLS.map(([s]) => s), available_strategies: [...STRATEGIES].sort() },
     trading_days: days.length,
     avg_daily_pnl: r2(gross / days.length), avg_daily_pnl_net: r2(net / days.length),
     best_day: { date: byGross[0].day, pnl: byGross[0].gross, pnl_net: byGross[0].net },
@@ -343,6 +344,27 @@ function buildProfile() {
     by_symbol: SYMBOLS.map(([symbol, share]) => ({
       symbol, trades: Math.round(trades * share), realized_pnl: r2(gross * share), realized_pnl_net: r2(net * share), fees: r2(fees * share),
     })),
+    // Each sample day belongs to one strategy, so the rows add up to the page.
+    by_strategy: STRATEGIES.map((strategy, i) => {
+      const rows = days.filter((_, n) => n % STRATEGIES.length === i)
+      const n = rows.reduce((t, x) => t + x.trades, 0)
+      const won = rows.filter((x) => x.net > 0)
+      const lost = rows.filter((x) => x.net < 0)
+      const pcts = rows.map((x) => r2((x.net / x.start) * 100))
+      let run = 0, peak = 0, dd = 0
+      for (const v of pcts) { run += v; peak = Math.max(peak, run); dd = Math.max(dd, peak - run) }
+      const ret = r2(pcts.reduce((t, v) => t + v, 0))
+      return {
+        strategy, trades: n, realized_pnl: sum(rows, 'gross'), realized_pnl_net: sum(rows, 'net'), fees: sum(rows, 'fee'),
+        return_pct: r2(rows.reduce((t, x) => t + (x.gross / x.start) * 100, 0)), return_pct_net: ret, unmeasured_days: 0,
+        max_drawdown_pct: r2(dd), max_drawdown_pct_net: r2(dd),
+        win_rate: r2((rows.filter((x) => x.gross > 0).reduce((t, x) => t + x.trades, 0) / n) * 100),
+        win_rate_net: r2((won.reduce((t, x) => t + x.trades, 0) / n) * 100),
+        profit_factor: (() => { const w = rows.filter((x) => x.gross > 0), l = rows.filter((x) => x.gross < 0); return l.length ? r2(sum(w, 'gross') / Math.abs(sum(l, 'gross'))) : null })(), profit_factor_net: lost.length ? r2(sum(won, 'net') / Math.abs(sum(lost, 'net'))) : null,
+        first_close: `${rows[0].day} 10:00:00`, last_close: `${rows.at(-1).day} 10:00:00`,
+        days: rows.map((x) => ({ date: x.day, pct: r2((x.net / x.start) * 100), pct_gross: r2((x.gross / x.start) * 100), pnl: x.net, pnl_gross: x.gross })),
+      }
+    }).sort((x, y) => y.realized_pnl_net - x.realized_pnl_net),
     by_exchange: [{ exchange: 'binance', accounts: 1, balance: r2(balance), unrealized }],
     flows: {
       deposits: 3000, withdrawals: 0, net_flow: 3000, count: 2,

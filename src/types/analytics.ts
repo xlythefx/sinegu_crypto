@@ -59,6 +59,30 @@ export interface SymbolStat {
   fees: number
 }
 
+/** One strategy in view (`by_strategy`, 2026-12-22). Plain keys are before
+ *  fees, `*_net` after; the % is the strategy's share of each day, added. */
+export interface StrategyStat {
+  strategy: string
+  trades: number
+  realized_pnl: number
+  realized_pnl_net: number
+  fees: number
+  return_pct: number | null
+  return_pct_net: number | null
+  /** Days with no balance on record: left out of the return, never 0%. */
+  unmeasured_days: number
+  /** In percentage points, positive; null when nothing could be measured. */
+  max_drawdown_pct: number | null
+  max_drawdown_pct_net: number | null
+  win_rate: number | null
+  win_rate_net: number | null
+  profit_factor: number | null
+  profit_factor_net: number | null
+  first_close: string
+  last_close: string
+  days: { date: string; pct: number | null; pct_gross: number | null; pnl: number; pnl_gross: number }[]
+}
+
 export interface ExchangeStat {
   exchange: string
   /** Connected accounts on this venue — 0 distinguishes "made nothing" from
@@ -195,6 +219,8 @@ export interface Analytics {
   day_of_week: Record<Weekday, DayOfWeekStat>
   monthly: MonthlyStat[]
   by_symbol: SymbolStat[]
+  /** Absent from an API older than 2026-12-22. */
+  by_strategy?: StrategyStat[]
   by_exchange: ExchangeStat[]
   flows: CapitalFlows
   /** Win / loss figures and risk ratios before fees… */

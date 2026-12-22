@@ -1371,8 +1371,14 @@ write there (see "Creatives" above).
   design "A"): `AnalyticsView subpages` folds the filters into one line,
   shows `AnalyticsFiguresStrip` (profit, return, trades, win rate, max
   drawdown, fees) and places the SAME card elements under
-  `?view=summary|returns|risk|coins|money|trades`. A new analytics card
+  `?view=summary|returns|risk|coins|strategies|money|trades`. A new analytics card
   joins the `cards` object once and gets a place in both layouts.
+  **Strategies (2026-12-22)** = `StrategyBreakdownCard` over the API's
+  `by_strategy` (sub-pages only; the trader's page keeps the self-fetching
+  `StrategyAnalysisCard`). Each row's % is ReturnCalculator with keep = the
+  chips + dates + that strategy, i.e. the figure its chip gives, so the rows
+  add up to Total Return (to each day's 2 dp). A row narrows the page
+  (`strats`); "Strategy page" links `/admin/strategies/:key?owner=u:<uni_id>`.
 - **"P&L card" button on user detail, every staff role** (2026-09-28,
   `components/admin/pnl-card/`, math in `lib/pnlCard.ts`): a shareable PNG
   for Today / This week / This month / All time — the days' % ADDED (chained

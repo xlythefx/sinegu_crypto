@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import AdminLayout from '../../components/admin/AdminLayout'
 import DataState from '../../components/dashboard/DataState'
@@ -59,6 +59,7 @@ export default function AdminStrategyDetail() {
   const { key = '' } = useParams<{ key: string }>()
   const decodedKey = decodeURIComponent(key)
   const navigate = useNavigate()
+  const location = useLocation()
   const { data, loading, error, reload } = useApiData(getStrategies)
   // Every filter lives in the URL — Back, a refresh and a shared link keep
   // the view (old `?owner=master` links still open "Master only").
@@ -91,7 +92,9 @@ export default function AdminStrategyDetail() {
     return <Navigate to="/auth" replace />
   }
 
-  const back = () => navigate('/admin/strategies')
+  // A caller may send where Back goes (a profile's Strategies sub-page, 2026-12-22).
+  const backTo = (location.state as { back?: string; backLabel?: string } | null) ?? null
+  const back = () => navigate(backTo?.back ?? '/admin/strategies')
 
   // A heatmap / asset-card click narrows the WHOLE page to that coin.
   const openAsset = (ticker: string) => {
@@ -107,7 +110,7 @@ export default function AdminStrategyDetail() {
   const backRow = (
     <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
       <button type="button" className={BACK_BTN} onClick={back}>
-        <ArrowLeft size={16} /> Back to Strategies
+        <ArrowLeft size={16} /> {backTo?.backLabel ?? 'Back to Strategies'}
       </button>
     </div>
   )
