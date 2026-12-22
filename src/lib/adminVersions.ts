@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'coin-logos-every-exchange',
+    date: '2026-12-22',
+    kind: 'fixed',
+    area: 'Trading assets',
+    title: 'Coin logos show on every exchange, plus ATOM, BNB and BTC',
+    summary:
+      'A coin’s logo was saved per exchange, so LTC and RENDER on Bybit showed a plain letter while the same coins on MEXC had their logo. Each coin now has one logo that every exchange uses, and ATOM, BNB and Bitcoin have theirs.',
+    howItWorks: [
+      'Trading Assets → the Bybit section: LTC/USDT and RENDER/USDT now show the Litecoin and Render logos, the same as on MEXC.',
+      'A coin with no logo of its own uses the built-in one: LTC, RENDER, ATOM, BNB and BTC today. A logo uploaded on the asset page still wins.',
+      'The same logos show in the manual-trade coin picker and on the tradable coins list.',
+    ],
+    technical: [
+      'lib/coinLogos.ts coinLogo(ticker, asset_image): asset_image first, else the public/ file by base coin. AssetLogo falls back to it when the own image fails too. New files public/atom-logo.png, bnb-logo.png, bitcoin-logo.png (256px).',
+    ],
+    links: [{ label: 'Trading Assets', href: '/admin/assets' }],
+  },
+  {
     id: 'customer-coin-not-trading',
     date: '2026-12-22',
     kind: 'new',

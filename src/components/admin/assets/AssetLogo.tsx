@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import ExchangeLogo from '../../exchanges/ExchangeLogo'
 import { displaySymbol } from '../../../lib/chart'
+import { coinLogo } from '../../../lib/coinLogos'
 import type { ExchangeKind } from '../../../types/exchanges'
 
 interface AssetLogoProps {
@@ -25,21 +26,24 @@ export default function AssetLogo({
   dimmed = false,
 }: AssetLogoProps) {
   // Keyed on the URL, so picking a new image after a failed one tries again.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  const showImage = Boolean(image) && image !== failedSrc
+  const [failed, setFailed] = useState<string[]>([])
+  // No picture of its own (or it failed to load) → the coin's built-in logo.
+  const own = image && !failed.includes(image) ? image : null
+  const src = coinLogo(ticker, own)
+  const showImage = Boolean(src) && !failed.includes(src as string)
   const coin = displaySymbol(ticker).split('/')[0] || ticker
 
   return (
     <span className="relative inline-flex h-10 w-10 flex-none">
-      {showImage && image ? (
+      {showImage && src ? (
         <img
-          src={image}
+          src={src}
           width={40}
           height={40}
           alt={coin}
           loading="lazy"
           decoding="async"
-          onError={() => setFailedSrc(image)}
+          onError={() => setFailed((f) => [...f, src])}
           className={`h-10 w-10 rounded-full border border-border bg-surface2 object-cover ${
             dimmed ? 'grayscale' : ''
           }`}

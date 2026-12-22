@@ -1,6 +1,7 @@
 import { Coins } from 'lucide-react'
 import { CARD, CARD_HEAD, CARD_SUB, CARD_TITLE, STEP } from './classes'
 import type { AdminAsset } from '../../../types/admin'
+import { coinLogo } from '../../../lib/coinLogos'
 
 /** Card grid of the exchange's enabled assets — one tap selects the ticker. */
 export default function TickerPicker({
@@ -50,9 +51,9 @@ export default function TickerPicker({
                     : 'border-border bg-surface2 hover:border-accent-line'
                 }`}
               >
-                {asset.asset_image ? (
+                {coinLogo(asset.ticker, asset.asset_image) ? (
                   <img
-                    src={asset.asset_image}
+                    src={coinLogo(asset.ticker, asset.asset_image) ?? undefined}
                     alt=""
                     className="w-8 h-8 rounded-full object-cover"
                     onError={(e) => {

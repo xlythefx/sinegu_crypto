@@ -12,6 +12,7 @@ import { EXCHANGE_META } from '../exchanges/meta'
 import { getApiErrorMessage } from '../../services/api'
 import type { ExchangeKind } from '../../types/exchanges'
 import type { AssetSide, TradableAsset } from '../../types/assets'
+import { coinLogo } from '../../lib/coinLogos'
 
 interface TradableAssetsShowcaseProps {
   assets: TradableAsset[] | null
@@ -88,9 +89,9 @@ function AssetTile({
       />
 
       <div className="relative flex items-start justify-between gap-2">
-        {asset.asset_image ? (
+        {coinLogo(asset.ticker, asset.asset_image) ? (
           <img
-            src={asset.asset_image}
+            src={coinLogo(asset.ticker, asset.asset_image) ?? undefined}
             alt=""
             className="h-11 w-11 flex-none rounded-full border border-border object-cover bg-surface2"
             loading="lazy"
