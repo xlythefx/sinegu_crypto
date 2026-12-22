@@ -166,6 +166,23 @@ def test_ict_asia_on_the_sub_master_gets_its_own_name(client, sub_feed_on):
         assert response.get_json()["strategy"] == expected, sent
 
 
+def test_atr_reversion_v1_on_the_sub_master_gets_its_own_name(client, sub_feed_on):
+    """ATR Reversion V1 (2026-12-22, AAVE) gets its own card and pause switch."""
+    cases = {
+        "ATR Reversion V1 - QuantLab": "ATR Reversion V1 (QL)",
+        "atr_reversion_v1-quantlab": "ATR Reversion V1 (QL)",
+        "ATR Reversion V1 (QL)": "ATR Reversion V1 (QL)",
+        # V2 is a different strategy and is not this card.
+        "ATR Reversion V2 - QuantLab": "VWMA Reversion - QuantLab (Submaster)",
+    }
+    for sent, expected in cases.items():
+        response, submit = _post(client, "/binance_submaster_webhook",
+                                 {"secret": SUB_SECRET, "action": "BUY", "symbol": "AAVEUSDT", "strategy": sent})
+        assert response.status_code == 200
+        assert submit.call_args.args[5] == expected, sent
+        assert response.get_json()["strategy"] == expected, sent
+
+
 def test_the_main_feed_keeps_ann_v3_as_sent(client):
     response, submit = _post(client, "/binance_abcd_webhook",
                              {"secret": MAIN_SECRET, "action": "BUY", "symbol": "DOGEUSDT",

@@ -128,10 +128,14 @@ SUBMASTER_ANN_V3_STRATEGY = "ANN Strategy V3 (QL)"
 # ICT Asia (owner + Dima, 2026-12-21): QuantLab's "ICT Asia - QuantLab" alias on
 # EGLD, IOTX and COTI, Binance only, sub-master only.
 SUBMASTER_ICT_ASIA_STRATEGY = "ICT Asia (QL)"
+# ATR Reversion V1 (owner, 2026-12-22): QuantLab's vwap_deviation, alias
+# "ATR Reversion V1 - QuantLab", on AAVE, Binance only, sub-master only.
+SUBMASTER_ATR_V1_STRATEGY = "ATR Reversion V1 (QL)"
 SUBMASTER_STRATEGIES = {
     "ann-strategy-v3": SUBMASTER_ANN_V3_STRATEGY,
     "ann-strategy-v3-quantlab-(submaster)": SUBMASTER_ANN_V3_STRATEGY,
     "ict-asia-quantlab": SUBMASTER_ICT_ASIA_STRATEGY,
+    "atr-reversion-v1-quantlab": SUBMASTER_ATR_V1_STRATEGY,
 }
 
 
