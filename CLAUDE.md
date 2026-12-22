@@ -1507,6 +1507,16 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
     sides, 18 %; volume check 1×. The 4 coins stay open to every feed and keep
     their usual sizes. On Nexa staging V3 had not passed the deploy criteria
     yet (28–34 trades per coin, ETH and RUNE in loss, mostly on the old settings).
+  - **Replaced by ANN Strategy (Original) on 2026-12-22 ~12:22 UTC (owner)**, after Original beat
+    V3 on Nexa staging, 25 Nov – 22 Dec on Binance, after fees (+$82.68 vs −$94.86). The 4 V3 rules
+    are PAUSED, not deleted; their one real open trade (BNB long) was closed first (Signal Log 2389,
+    −$0.73). 4 new rules `ANN Strategy (Original) {BTC,ETH,BNB,RUNE}USDT.P 15m - Pixel Alpha
+    Sub-master` (`ann_v2_original`, anchor 1D, BOTH sides, futures prices, 25x, alias `ANN Strategy
+    (Original)`, secret via `secret_source` = the V3 BTC rule) → engine label **"ANN Strategy
+    Original (QL)"** (`SUBMASTER_ANN_ORIGINAL_STRATEGY`, engine `1f97918`). The 4 asset rows were
+    already side ALL. Test EXIT_LONG = Signal Log 2390 (skipped, nothing held). Backups: engine
+    `_backups/20261222_201809`, QuantLab `live_alerts.json.20261222-before-ann-original-submaster`.
+    Nexa's tested Original rules read SPOT; this copy reads futures (owner's pick).
 - **The Grok connector knows it** (2026-12-08): `who=submaster` (closed
   trades, accounts, users — `Props::WHO`; `who=staff` excludes it,
   `Props::NOT_STAFF`), `feed=submaster` on the signal tools, a `submaster`
