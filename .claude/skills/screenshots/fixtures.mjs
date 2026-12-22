@@ -894,6 +894,14 @@ const ASSET_GET = {
         ...SAMPLE_ASSET, asset_id: 13, ticker: 'ATOMUSDT', enabled: false, killed_at: ago(1),
         killed_reason: 'The master lost 4 trades in a row on ATOMUSDT.',
       },
+      // No logo uploaded: they show the built-in coin logo (lib/coinLogos).
+      { ...SAMPLE_ASSET, asset_id: 14, ticker: 'BNBUSDT', base_size: 0.05, max_increments: 0.15 },
+      { ...SAMPLE_ASSET, asset_id: 15, ticker: 'BTCUSDT', base_size: 0.002, max_increments: 0.006 },
+      // The same coin on other exchanges: LTC's logo is uploaded only on MEXC,
+      // and Bybit's LTC/RENDER rows have none, yet all show the same logo.
+      { ...SAMPLE_ASSET, asset_id: 16, ticker: 'LTCUSDT', broker: 'MEXC', side: 'LONG', base_size: 5, max_increments: 15, enabled: false, kill_switch_losses: null, asset_image: '/litecoin-logo.jpg' },
+      { ...SAMPLE_ASSET, asset_id: 17, ticker: 'LTCUSDT', broker: 'Bybit', side: 'LONG', base_size: 0.5, max_increments: 1.5, enabled: false, kill_switch_losses: null },
+      { ...SAMPLE_ASSET, asset_id: 18, ticker: 'RENDERUSDT', broker: 'Bybit', side: 'LONG', base_size: 5, max_increments: 15, enabled: false, kill_switch_losses: null },
     ],
   },
 }
