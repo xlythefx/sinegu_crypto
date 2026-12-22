@@ -1491,7 +1491,13 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   Binance coin is `feeds ["submaster"]` and the Bybit / MEXC rows are off. A
   coin both sub-master strategies trade shares ONE position (coin + side), so a
   second strategy never goes on a coin another already trades (why ATOM was
-  left out of ICT). The API
+  left out of ICT). `ATR Reversion V1 - QuantLab` → **"ATR Reversion V1 (QL)"**
+  since 2026-12-22 (owner): 1 QuantLab rule `ATR Reversion V1 AAVEUSDT.P 15m -
+  Pixel Alpha Sub-master` (vwap_deviation, the plateau setting 1.75 / 400 / 30 / 5,
+  long only, up to 3 entries, 5x), asset #24 AAVEUSDT sub-master only, base 1.1,
+  max 3.3 (~$100 an entry, ~$20 margin, per $1,000). It FAILED its one locked-year
+  test (−$8.67 per $100 after costs) and runs on the owner's decision; test
+  EXIT_LONG = Signal Log 2380. The API
   needs nothing: AdminInsights groups sub-master closes by their stored name.
   - **ANN Strategy V3 on the sub-master (2026-12-11, owner: "still deploy",
     real money):** 4 QuantLab rules on lab.nexafamily.com, `ANN Strategy V3

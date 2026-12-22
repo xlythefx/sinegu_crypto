@@ -51,6 +51,27 @@ export const ADMIN_CHANGES: AdminChange[] = [
     links: [{ label: 'Customer dashboard', href: '/dashboard' }],
   },
   {
+    id: 'submaster-atr-reversion-v1-aave',
+    date: '2026-12-22',
+    kind: 'new',
+    area: 'Strategies',
+    title: 'The sub-master trades ATR Reversion V1 on AAVE',
+    summary:
+      'QuantLab sends a fourth strategy to the sub-master account (real money): ATR Reversion V1 on AAVE, with the settings that held up best in testing. Its trades show on their own card, "ATR Reversion V1 (QL)", with their own on/off switch. The master and the customers do not trade AAVE.',
+    howItWorks: [
+      'It buys AAVE when the price has dropped well below its average for the day (no shorts), and adds up to 3 times if it keeps dropping. Everything closes at the latest when the day ends (00:00 UTC).',
+      'Each entry is about $100 of AAVE per $1,000 in the account, at 5x leverage, so about $20 of margin. A full position of 3 entries is about $300 of AAVE and $60 of margin. Fees are about $0.12 per entry, there and back.',
+      'Example: QuantLab buys AAVE at $91. The sub-master (about $960) opens 1.1 AAVE ($100, $20 of margin), and the trade shows under "ATR Reversion V1 (QL)" on Strategies.',
+      'Note: these settings lost a little ($8.67 per $100 after fees) in the final test over the last year, which was not used to pick them. It runs on the owner’s decision and is to be reviewed after about a month.',
+    ],
+    technical: [
+      'Engine: hooks.SUBMASTER_STRATEGIES maps "atr-reversion-v1-quantlab" (QuantLab alias "ATR Reversion V1 - QuantLab") to "ATR Reversion V1 (QL)". Test in tests/test_submaster_feed.py.',
+      'Asset #24: Binance AAVEUSDT, side LONG, base 1.1, max 3.3 (3 entries), leverage 5, feeds ["submaster"].',
+      'QuantLab: rule "ATR Reversion V1 AAVEUSDT.P 15m - Pixel Alpha Sub-master" (vwap_deviation: deviation_atr 1.75, trend_ema 400, rsi_long_below 30, rsi_length 5, long only, pyramiding 3; Binance futures prices; 5x) posting to /binance_submaster_webhook with the sub-master secret reused from the VWMA rules. Study: quantlab docs/research/12222026-aave-atr-reversion-v1-plateau.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }, { label: 'Trading assets', href: '/admin/assets' }],
+  },
+  {
     id: 'user-analytics-by-strategy',
     date: '2026-12-22',
     kind: 'new',
