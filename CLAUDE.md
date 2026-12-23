@@ -1517,6 +1517,14 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
     already side ALL. Test EXIT_LONG = Signal Log 2390 (skipped, nothing held). Backups: engine
     `_backups/20261222_201809`, QuantLab `live_alerts.json.20261222-before-ann-original-submaster`.
     Nexa's tested Original rules read SPOT; this copy reads futures (owner's pick).
+  - **Back to V3 on 2026-12-23 ~05:18 UTC, BTC + BNB only (owner).** A per-coin recheck showed
+    Original and V3 about tied after fees on these 4 coins (+$71 vs +$67, flat start). Original's 4
+    open trades were closed first (Signal Log 2429–2432, +$6.63 together), then the 4 Original rules
+    PAUSED and only `ANN Strategy V3 {BTC,BNB}USDT.P 15m - Pixel Alpha Sub-master` re-armed. V3 ETH +
+    RUNE stay PAUSED. On arming, V3 sent its latest signals: BNB EXIT_LONG (2433, skipped) and a BTC BUY
+    (2434, filled 0.005), so the sub-master holds a V3 BTC long from the start. Label "ANN Strategy V3
+    (QL)", no engine change. QuantLab backup `live_alerts.json.20261223-before-v3-btc-bnb-submaster`.
+    The ETH + RUNE asset rows still allow the sub-master feed, but no sub-master rule sends them.
 - **The Grok connector knows it** (2026-12-08): `who=submaster` (closed
   trades, accounts, users — `Props::WHO`; `who=staff` excludes it,
   `Props::NOT_STAFF`), `feed=submaster` on the signal tools, a `submaster`
