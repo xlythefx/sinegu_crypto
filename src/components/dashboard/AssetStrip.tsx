@@ -36,13 +36,22 @@ export default function AssetStrip({ assets, picked = [], onPick, colors, tradin
   // The page's colour per coin when it gives one (so a coin matches the
   // chart and the filter panel); else this card's own, still one per coin.
   const colorOf = colors ?? coinColorMap(assets.map((a) => a.id))
-  const shown = assets.map((a) => ({
-    ...a,
-    key: coinKey(a.id),
-    shownTotal: basis === 'net' ? a.total_net : a.total,
-    shownWinRate: onBasis(basis, a.win_rate, a.win_rate_net),
-    shownProfitFactor: onBasis(basis, a.profit_factor, a.profit_factor_net),
-  }))
+  const withStatus = assets.map((a) => {
+    const verdict = trading ? coinVerdict(trading, a.id) : null
+    return {
+      ...a,
+      key: coinKey(a.id),
+      verdict,
+      // Only a KNOWN "no" grays a card: no status loaded = no guess.
+      off: verdict !== null && !verdict.trading,
+      shownTotal: basis === 'net' ? a.total_net : a.total,
+      shownWinRate: onBasis(basis, a.win_rate, a.win_rate_net),
+      shownProfitFactor: onBasis(basis, a.profit_factor, a.profit_factor_net),
+    }
+  })
+  // Coins the bot still trades lead (the user, 2026-12-23); each group keeps
+  // the API's order.
+  const shown = [...withStatus.filter((a) => !a.off), ...withStatus.filter((a) => a.off)]
   const maxAbs = Math.max(1, ...shown.map((a) => Math.abs(a.shownTotal)))
   const narrowed = picked.length > 0
 
@@ -89,8 +98,8 @@ export default function AssetStrip({ assets, picked = [], onPick, colors, tradin
                   </span>
                 </PnlBreakdown>
               </div>
-              {trading && (
-                <NotTradingTag customer verdict={coinVerdict(trading, a.id)} className="mb-2 self-start" />
+              {a.verdict && (
+                <NotTradingTag customer verdict={a.verdict} className="mb-2 self-start" />
               )}
               <div className="flex gap-3.5 text-[10.5px] text-muted">
                 <span>
@@ -121,8 +130,11 @@ export default function AssetStrip({ assets, picked = [], onPick, colors, tradin
             </>
           )
 
-          const frame =
-            'flex flex-col border bg-surface grow basis-[200px] min-w-0 rounded-strip py-3.5 px-[15px] text-left'
+          // A coin the bot no longer trades is grayed out; hovering it brings
+          // the colour back so its figures stay readable.
+          const frame = `flex flex-col border bg-surface grow basis-[200px] min-w-0 rounded-strip py-3.5 px-[15px] text-left ${
+            a.off ? 'opacity-55 grayscale hover:opacity-100 hover:grayscale-0 focus-visible:opacity-100 focus-visible:grayscale-0' : ''
+          }`
 
           return onPick ? (
             <button
@@ -135,7 +147,7 @@ export default function AssetStrip({ assets, picked = [], onPick, colors, tradin
                   ? `${displaySymbol(a.id)}: take it out of the filter`
                   : `${displaySymbol(a.id)}: show only this coin`
               }
-              className={`${frame} cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px ${
+              className={`${frame} cursor-pointer transition-[border-color,box-shadow,transform,opacity,filter] duration-150 hover:-translate-y-px ${
                 isPicked ? 'border-accent-line' : 'border-border hover:border-muted'
               }`}
               style={isPicked ? { boxShadow: `0 0 0 1.5px ${color}66` } : undefined}

@@ -14,6 +14,22 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'customer-coins-trading-first',
+    date: '2026-12-23',
+    kind: 'improved',
+    area: 'Customer dashboard',
+    title: 'Coins the bot still trades come first; the others are grayed out',
+    summary:
+      'On a customer’s dashboard the coin cards at the bottom used to mix coins the bot trades with ones it no longer opens trades on. The coins still trading now lead the row, and the rest are grayed out after them.',
+    howItWorks: [
+      'Example: a customer has LTC (trading), RENDER (paused) and SANTOS (not on their account). LTC shows first in full colour; RENDER and SANTOS follow, faded, with their “Not trading” tag.',
+      'Hovering a grayed card brings its colour back so the figures are easy to read. Clicking it still shows only that coin, as before.',
+    ],
+    technical: [
+      'components/dashboard/AssetStrip.tsx: cards with a known coinVerdict().trading === false sort after the others (stable, API order kept within each group) and get opacity-55 + grayscale, cleared on hover / focus. No status loaded = no graying.',
+    ],
+  },
+  {
     id: 'coin-logos-every-exchange',
     date: '2026-12-22',
     kind: 'fixed',
