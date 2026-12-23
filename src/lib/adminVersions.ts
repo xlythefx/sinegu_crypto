@@ -23,10 +23,11 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'On a customer’s dashboard the coin cards at the bottom used to mix coins the bot trades with ones it no longer opens trades on. The coins still trading now lead the row, and the rest are grayed out after them.',
     howItWorks: [
       'Example: a customer has LTC (trading), RENDER (paused) and SANTOS (not on their account). LTC shows first in full colour; RENDER and SANTOS follow, faded, with their “Not trading” tag.',
+      'Inside each group the coin with the biggest profit comes first, using the same “after fees / before fees” choice as the rest of the page.',
       'Hovering a grayed card brings its colour back so the figures are easy to read. Clicking it still shows only that coin, as before.',
     ],
     technical: [
-      'components/dashboard/AssetStrip.tsx: cards with a known coinVerdict().trading === false sort after the others (stable, API order kept within each group) and get opacity-55 + grayscale, cleared on hover / focus. No status loaded = no graying.',
+      'components/dashboard/AssetStrip.tsx: cards with a known coinVerdict().trading === false sort after the others, each group by shownTotal descending (the basis of the fee switch), and get opacity-55 + grayscale, cleared on hover / focus. No status loaded = no graying.',
     ],
   },
   {

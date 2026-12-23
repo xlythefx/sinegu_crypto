@@ -49,9 +49,13 @@ export default function AssetStrip({ assets, picked = [], onPick, colors, tradin
       shownProfitFactor: onBasis(basis, a.profit_factor, a.profit_factor_net),
     }
   })
-  // Coins the bot still trades lead (the user, 2026-12-23); each group keeps
-  // the API's order.
-  const shown = [...withStatus.filter((a) => !a.off), ...withStatus.filter((a) => a.off)]
+  // Coins the bot still trades lead, then the rest; inside each group the
+  // most profitable first, on the basis the switch shows (the user, 2026-12-23).
+  const byProfit = (x: { shownTotal: number }, y: { shownTotal: number }) => y.shownTotal - x.shownTotal
+  const shown = [
+    ...withStatus.filter((a) => !a.off).sort(byProfit),
+    ...withStatus.filter((a) => a.off).sort(byProfit),
+  ]
   const maxAbs = Math.max(1, ...shown.map((a) => Math.abs(a.shownTotal)))
   const narrowed = picked.length > 0
 
