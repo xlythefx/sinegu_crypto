@@ -1487,6 +1487,9 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   rules `ICT Asia Sandbox {EGLD,IOTX,COTI}USDT.P 15m - Pixel Alpha Sub-master`
   (long only, weekends off, one trade a day, 20×, futures prices), Binance only;
   the 3 asset rows are sub-master only, LONG, one entry (~$5 margin per $1,000).
+  **IOTX stopped on 2026-12-24 at ~10:00 UTC (owner)**: it was flat (last EXIT_LONG = Signal Log 2452),
+  its QuantLab rule is PAUSED (backup `live_alerts.json.20261224-before-ict-iotx-submaster-pause`) and
+  asset #22 IOTXUSDT is turned OFF (`asset_changes` #67). ICT runs on EGLD + COTI only.
   **Same day the master + customers were narrowed to RENDER only**: every other
   Binance coin is `feeds ["submaster"]` and the Bybit / MEXC rows are off. A
   coin both sub-master strategies trade shares ONE position (coin + side), so a
