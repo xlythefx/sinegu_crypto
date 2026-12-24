@@ -1490,6 +1490,10 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   **IOTX stopped on 2026-12-24 at ~10:00 UTC (owner)**: it was flat (last EXIT_LONG = Signal Log 2452),
   its QuantLab rule is PAUSED (backup `live_alerts.json.20261224-before-ict-iotx-submaster-pause`) and
   asset #22 IOTXUSDT is turned OFF (`asset_changes` #67). ICT runs on EGLD + COTI only.
+  **IOTX back ON the same day at ~13:20 UTC (owner)**: the stop came from Nexa's strategy page, which adds
+  Bybit to Binance (IOTX ICT: Binance +$39.63 QuantLab / +$68.34 TradingView, Bybit −$77 / −$79). Pixel
+  Alpha trades Binance only. Asset #22 re-enabled (`asset_changes` #68 or next), QuantLab rule RUNNING again
+  (backup `live_alerts.json.20261224-before-ict-iotx-submaster-resume`). ICT runs on EGLD, IOTX and COTI.
   **Same day the master + customers were narrowed to RENDER only**: every other
   Binance coin is `feeds ["submaster"]` and the Bybit / MEXC rows are off. A
   coin both sub-master strategies trade shares ONE position (coin + side), so a
