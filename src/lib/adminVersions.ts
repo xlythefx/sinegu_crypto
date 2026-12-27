@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'dashboard-coin-strategy',
+    date: '2026-12-27',
+    kind: 'new',
+    area: 'Customer dashboard',
+    title: 'Each coin card names the strategy that trades it',
+    summary:
+      'To find out which strategy trades a coin, people had to open the Positions page and read the list of closed trades. The coin cards on the dashboard now say it under the coin’s name.',
+    howItWorks: [
+      'It is automatic: the card shows the strategy of that coin’s latest trade. If a trade is open now, it is the one that opened it; if not, it is the last closed trade.',
+      'Example: RENDER’s last trade was made by VWMA-Reversion, so its card says VWMA-Reversion. When another strategy trades RENDER, the card changes by itself.',
+      'It names who traded the coin last, so a strategy that was switched off since still shows until another one trades the coin. A coin with no strategy on record shows no name.',
+    ],
+    technical: [
+      'GET /dashboard/summary `by_asset[].strategy` from UserStatsService::latestStrategies: the open_strategies tag of a position open on the same account + coin + side, else the newest pastposition with a strategy. Shown by components/dashboard/AssetStrip.tsx. Tests: DashboardCoinStrategyTest.',
+    ],
+    links: [{ label: 'Dashboard', href: '/dashboard' }],
+  },
+  {
     id: 'customer-coins-trading-first',
     date: '2026-12-23',
     kind: 'improved',

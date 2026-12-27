@@ -1702,6 +1702,8 @@ function dashboardSummary(query) {
   }
   const byAsset = SAMPLE_COINS.map((k) => series(k, days.filter(([, d]) => d.trades[0].symbol === k)))
     .filter((a) => a.trades > 0).sort((a, b) => b.total - a.total)
+    // The strategy of the coin's latest trade; one long name, to see it cut.
+    .map((a) => ({ ...a, strategy: a.id === 'SANTOSUSDT' ? 'VWMA Reversion - QuantLab (Submaster)' : 'VWMA-Reversion' }))
   let coinCum = 0
   let coinCumGross = 0
   const coinCurve = days.map(([date, d]) => {

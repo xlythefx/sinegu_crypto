@@ -1,4 +1,4 @@
-import { Filter, X } from 'lucide-react'
+import { Filter, Layers, X } from 'lucide-react'
 import { coinColorMap, coinKey, displaySymbol } from '../../lib/chart'
 import { fmtSigned } from '../../lib/format'
 import type { GroupSeries } from '../../types/dashboard'
@@ -23,7 +23,8 @@ interface AssetStripProps {
   trading?: CoinTradingStatus | null
 }
 
-/** Bottom strip of compact per-asset cards: dot+symbol, signed total on the
+/** Bottom strip of compact per-asset cards: dot+symbol, the strategy of the
+ *  coin's latest trade (2026-12-27, from the API), signed total on the
  *  basis the "Profit shown" switch picks (hover for the other), Win%/PF/
  *  trades on that basis too, and a contribution bar.
  *
@@ -102,6 +103,16 @@ export default function AssetStrip({ assets, picked = [], onPick, colors, tradin
                   </span>
                 </PnlBreakdown>
               </div>
+              {a.strategy && (
+                <div
+                  className="mb-2 flex min-w-0 items-center gap-1.5 text-[11.5px] font-semibold text-muted"
+                  title={`Strategy of the latest ${displaySymbol(a.id)} trade: ${a.strategy}`}
+                >
+                  <Layers size={12} className="flex-none text-accent" aria-hidden="true" />
+                  <span className="sr-only">Strategy: </span>
+                  <span className="min-w-0 truncate">{a.strategy}</span>
+                </div>
+              )}
               {a.verdict && (
                 <NotTradingTag customer verdict={a.verdict} className="mb-2 self-start" />
               )}

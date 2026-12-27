@@ -53,6 +53,9 @@ export interface GroupSeries {
   /** After fees. Optional: an older API sends before fees only. */
   win_rate_net?: number | null
   profit_factor_net?: number | null
+  /** by_asset only: the strategy of the coin's latest trade (an open one
+   *  first), null when none is on record. It may be switched off since. */
+  strategy?: string | null
   curve: CumPoint[]
 }
 
