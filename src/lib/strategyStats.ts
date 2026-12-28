@@ -248,6 +248,34 @@ export function computeStrategyStats(
   }
 }
 
+/**
+ * Every strategy's card, best first. `picked` = the coins clicked on a card:
+ * those alone are measured, and none means every coin (Dima, 2026-12-28:
+ * "it should be include"). A picked coin the filter bar has taken out of view
+ * is ignored, so a card can never be emptied by its own chips.
+ *
+ * Cards rank on ALL their coins, never on the pick: ranking on the pick moved
+ * the clicked card elsewhere in the grid, which read as it disappearing.
+ */
+export function strategyCardStats(
+  grouped: Map<string, StrategyTrade[]>,
+  picked: Record<string, readonly string[]>,
+): StrategyStats[] {
+  return Array.from(grouped.entries())
+    .map(([key, trades]) => {
+      const all = computeStrategyStats(key, trades, new Set())
+      const only = new Set(picked[key] ?? [])
+      const leftOut = all.tickers.filter((t) => !only.has(t))
+      const narrowed = leftOut.length > 0 && leftOut.length < all.tickers.length
+      return {
+        rank: all.totalPnl,
+        stats: narrowed ? computeStrategyStats(key, trades, new Set(leftOut)) : all,
+      }
+    })
+    .sort((a, b) => b.rank - a.rank)
+    .map((c) => c.stats)
+}
+
 /* ============================================================================
  * Deep detail stats — everything the strategy detail page renders, computed
  * client-side from the same closed-trade set (mirrors the mother's

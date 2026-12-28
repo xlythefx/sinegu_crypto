@@ -32,24 +32,25 @@ interface StrategyCardProps {
   stats: StrategyStats
   enabled: boolean
   saving: boolean
-  excluded: Set<string>
+  /** Coins clicked on this card; none = every coin counts. */
+  picked: Set<string>
   /** Omitted for a read-only viewer (collaborator): the state shows, the switch does not. */
   onToggle?: () => void
   onToggleTicker: (ticker: string) => void
-  onClearExcluded: () => void
+  onClearPicked: () => void
   /** The list's filter query (`?coins=…&date=…`), carried into the strategy page. */
   search?: string
 }
 
-/** One strategy: header + toggle, exclude-ticker chips, metric tiles, equity curve. */
+/** One strategy: header + toggle, coin chips, metric tiles, equity curve. */
 export default function StrategyCard({
   stats,
   enabled,
   saving,
-  excluded,
+  picked,
   onToggle,
   onToggleTicker,
-  onClearExcluded,
+  onClearPicked,
   search,
 }: StrategyCardProps) {
   const curve = useMemo(() => {
@@ -83,11 +84,16 @@ export default function StrategyCard({
 
   const pf = stats.profitFactor === null ? '∞' : stats.profitFactor.toFixed(2)
   const venues = venueLabel(stats.exchanges)
+  const pickedCount = stats.tickers.filter((t) => picked.has(t)).length
   const gradId = `admst-grad-${stats.key.replace(/[^a-zA-Z0-9]/g, '-')}`
 
   return (
     <section
-      className={`flex flex-col gap-4 p-card border border-border rounded-card bg-surface transition-opacity duration-150${enabled ? '' : ' opacity-[0.65]'}`}
+      className="flex flex-col gap-4 p-card border border-border rounded-card bg-surface"
+      // Inline, never a class: AOS adds its "revealed" class to this node, and
+      // a className that changes wipes it, which left the card invisible after
+      // the Active / Paused switch.
+      style={enabled ? undefined : { opacity: 0.65 }}
       data-aos="fade-up"
     >
       {/* header */}
@@ -137,42 +143,42 @@ export default function StrategyCard({
         </div>
       </div>
 
-      {/* exclude tickers */}
+      {/* coins: click one to see only that coin, more to add them */}
       {stats.tickers.length > 0 && (
         <div className="py-3 px-3.5 border border-hair rounded-strip bg-surface2">
           <div className="flex items-center justify-between gap-2.5 mb-[9px]">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-faint">
-              EXCLUDE TICKERS
-              {excluded.size > 0 && (
+              SHOW ONLY
+              {pickedCount > 0 && (
                 <em className="ml-2 not-italic tracking-[0.02em] text-accent">
-                  {excluded.size} excluded
+                  {pickedCount} of {stats.tickers.length} coins
                 </em>
               )}
             </span>
-            {excluded.size > 0 && (
+            {pickedCount > 0 && (
               <button
                 type="button"
                 className="border-0 bg-transparent text-[11px] font-bold text-muted cursor-pointer transition-colors duration-150 hover:text-text"
-                onClick={onClearExcluded}
+                onClick={onClearPicked}
               >
-                Clear
+                Show all
               </button>
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {stats.tickers.map((ticker) => {
-              const off = excluded.has(ticker)
+              const on = picked.has(ticker)
               return (
                 <button
                   key={ticker}
                   type="button"
                   className={`py-[3px] px-2.5 border rounded-pill font-mono text-[11px] font-semibold cursor-pointer transition-[background,border-color,color] duration-150 ${
-                    off
-                      ? 'border-[color-mix(in_srgb,var(--red)_40%,transparent)] bg-[color-mix(in_srgb,var(--red)_8%,transparent)] text-red line-through'
-                      : 'border-border bg-surface text-text hover:border-accent-line hover:bg-accent-soft'
+                    on
+                      ? 'border-accent bg-accent text-on-accent'
+                      : `border-border bg-surface hover:border-accent-line hover:bg-accent-soft ${pickedCount > 0 ? 'text-muted' : 'text-text'}`
                   }`}
-                  aria-pressed={off}
-                  title={off ? 'Click to include' : 'Click to exclude'}
+                  aria-pressed={on}
+                  title={on ? 'Click to remove' : pickedCount > 0 ? 'Click to add' : 'Click to show only this coin'}
                   onClick={() => onToggleTicker(ticker)}
                 >
                   {displaySymbol(ticker)}

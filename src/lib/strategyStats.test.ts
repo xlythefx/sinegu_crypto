@@ -3,6 +3,8 @@ import {
   calendarOpenMonth,
   computeStrategyDetail as computeAdminDetail,
   computeStrategyStats,
+  groupTradesByStrategy,
+  strategyCardStats,
   utcDay,
   type StrategyTrade,
 } from './strategyStats'
@@ -134,5 +136,43 @@ describe('a flat or unsettled close is not a win (2026-12-19 audit)', () => {
     const detail = computeStrategyDetail('VWMA-Reversion', losers, new Set())
     expect(detail.bestTrade).toBe(-3)
     expect(detail.worstTrade).toBe(-8)
+  })
+})
+
+describe('strategy cards: pick the coins to show (Dima, 2026-12-28)', () => {
+  // A leads on the strength of LTC; with SANTOS alone it earns less than B.
+  const grouped = groupTradesByStrategy([
+    trade({ strategy: 'A', symbol: 'LTCUSDT', realized_pnl: 100 }),
+    trade({ strategy: 'A', symbol: 'LTC_USDT', exchange: 'mexc', realized_pnl: 10 }),
+    trade({ strategy: 'A', symbol: 'SANTOSUSDT', realized_pnl: 5 }),
+    trade({ strategy: 'B', symbol: 'AAVEUSDT', realized_pnl: 50 }),
+  ])
+  const card = (picked: Record<string, string[]>, key = 'A') =>
+    strategyCardStats(grouped, picked).find((s) => s.key === key)!
+
+  it('counts every coin while nothing is picked', () => {
+    expect(card({}).totalPnl).toBe(115)
+    expect(card({ A: [] }).totalPnl).toBe(115)
+  })
+
+  it('measures only the picked coin, on every exchange, and keeps every chip', () => {
+    const stats = card({ A: ['LTCUSDT'] })
+    expect(stats.totalTrades).toBe(2)
+    expect(stats.totalPnl).toBe(110)
+    expect(stats.tickers).toEqual(['LTCUSDT', 'SANTOSUSDT'])
+    expect(card({ A: ['LTCUSDT', 'SANTOSUSDT'] }).totalPnl).toBe(115)
+  })
+
+  it("leaves the other strategies' cards alone", () => {
+    expect(card({ A: ['SANTOSUSDT'] }, 'B').totalPnl).toBe(50)
+  })
+
+  it('keeps every card in its place when a coin is picked (the clicked card jumped away)', () => {
+    expect(strategyCardStats(grouped, {}).map((s) => s.key)).toEqual(['A', 'B'])
+    expect(strategyCardStats(grouped, { A: ['SANTOSUSDT'] }).map((s) => s.key)).toEqual(['A', 'B'])
+  })
+
+  it('ignores a pick the filter bar has since taken out of view, so a card is never emptied', () => {
+    expect(card({ A: ['BTCUSDT'] }).totalPnl).toBe(115)
   })
 })

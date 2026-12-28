@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'strategy-cards-show-only',
+    date: '2026-12-28',
+    kind: 'improved',
+    area: 'Strategies',
+    title: 'Click a coin on a strategy card to see only that coin',
+    summary:
+      'The coins on each strategy card used to work the other way round: a click removed the coin. Now a click shows only that coin. The card also stays where it is, instead of jumping to another place on the page.',
+    howItWorks: [
+      'Example: VWMA-Reversion trades 8 coins. Click LTC/USDT and every figure and the curve on that card show LTC only. Click RENDER/USDT as well and it shows the two together.',
+      'Click a coin again to remove it, or “Show all” to go back to every coin. With nothing picked, every coin counts.',
+      'The cards are ordered by each strategy’s full result, so picking coins never moves a card.',
+      'Also fixed: a card could turn invisible after its Active / Paused switch was used, until the page was reloaded.',
+    ],
+    technical: [
+      'strategyCardStats in lib/strategyStats.ts measures the picked coins and ranks on all of them; tests in strategyStats.test.ts. StrategyCard’s paused dimming moved from className to an inline style, because a className change wiped the aos-animate class.',
+    ],
+    links: [{ label: 'Strategies', href: '/admin/strategies' }],
+  },
+  {
     id: 'user-page-scoreboard',
     date: '2026-12-28',
     kind: 'improved',

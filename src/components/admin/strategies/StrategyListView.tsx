@@ -12,8 +12,8 @@ import { useApiData } from '../../../hooks/useApiData'
 import { getStrategies, setStrategyEnabled } from '../../../services/admin'
 import { ApiError, getApiErrorMessage } from '../../../services/api'
 import {
-  computeStrategyStats,
   groupTradesByStrategy,
+  strategyCardStats,
 } from '../../../lib/strategyStats'
 
 /**
@@ -36,7 +36,8 @@ export default function StrategyListView({ readOnly }: { readOnly: boolean }) {
   const { data, loading, error, reload } = useApiData(getStrategies)
 
   const [selected, setSelected] = useState<string | null>(null)
-  const [excluded, setExcluded] = useState<Record<string, string[]>>({})
+  // Coins clicked on each card; none = every coin counts.
+  const [picked, setPicked] = useState<Record<string, string[]>>({})
   const [enabledOverride, setEnabledOverride] = useState<
     Record<string, boolean>
   >({})
@@ -69,14 +70,8 @@ export default function StrategyListView({ readOnly }: { readOnly: boolean }) {
 
   const grouped = useMemo(() => groupTradesByStrategy(shown), [shown])
 
-  // Per-strategy stats, ranked by total P&L (recomputed on ticker exclusion).
-  const strategies = useMemo(() => {
-    const list = Array.from(grouped.entries()).map(([key, trades]) =>
-      computeStrategyStats(key, trades, new Set(excluded[key] ?? [])),
-    )
-    list.sort((a, b) => b.totalPnl - a.totalPnl)
-    return list
-  }, [grouped, excluded])
+  // Ranked by total P&L; picking coins on a card never moves it.
+  const strategies = useMemo(() => strategyCardStats(grouped, picked), [grouped, picked])
 
   const visible = selected
     ? strategies.filter((s) => s.key === selected)
@@ -90,7 +85,7 @@ export default function StrategyListView({ readOnly }: { readOnly: boolean }) {
     enabledOverride[key] ?? data?.enabled[key] ?? true
 
   const toggleTicker = (key: string, ticker: string) => {
-    setExcluded((prev) => {
+    setPicked((prev) => {
       const current = prev[key] ?? []
       const next = current.includes(ticker)
         ? current.filter((t) => t !== ticker)
@@ -245,15 +240,15 @@ export default function StrategyListView({ readOnly }: { readOnly: boolean }) {
                 stats={s}
                 enabled={isEnabled(s.key)}
                 saving={savingKey === s.key}
-                excluded={new Set(excluded[s.key] ?? [])}
+                picked={new Set(picked[s.key] ?? [])}
                 onToggle={
                   readOnly
                     ? undefined
                     : () => setConfirmTarget({ key: s.key, next: !isEnabled(s.key) })
                 }
                 onToggleTicker={(t) => toggleTicker(s.key, t)}
-                onClearExcluded={() =>
-                  setExcluded((prev) => ({ ...prev, [s.key]: [] }))
+                onClearPicked={() =>
+                  setPicked((prev) => ({ ...prev, [s.key]: [] }))
                 }
                 search={search}
               />
