@@ -14,6 +14,63 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'small-bills-move-on',
+    date: '2026-12-28',
+    kind: 'new',
+    area: 'Billing',
+    title: 'Bills under $5 move to the next month',
+    summary:
+      'Very small bills cost almost as much to collect as they bring in. A fee under $5 is no longer sent on its own: it waits and is added to the customer’s next bill.',
+    howItWorks: [
+      'Example: November’s fee is $3.20. No bill to pay, no reminder and no pause. December’s fee is $18.00, so December’s bill is $21.20.',
+      'If the next month is small too, the amounts keep adding up until together they reach $5.',
+      'The customer sees it: the month reads “Moved to next bill”, and the next bill has a line “Small fees from earlier months”.',
+      'A fee an admin types by hand is always sent as typed, whatever its size.',
+      'It can be switched off with one setting on the server. Amounts already waiting then join the next bill, so nothing is lost.',
+    ],
+    technical: [
+      'config payments.min_invoice_usd (env BILLING_MIN_INVOICE, default 5, 0 = off, then config:cache). InvoiceService::withMinimum; invoices.carried_in / carried_out. The pages read the amount from the API (minimum_bill). Tests: InvoiceMinimumTest.',
+    ],
+    links: [{ label: 'Invoice History', href: '/admin/invoices' }],
+  },
+  {
+    id: 'paid-but-still-off',
+    date: '2026-12-28',
+    kind: 'improved',
+    area: 'Billing',
+    title: 'An account the team switched off stays off after a payment, and we are told',
+    summary:
+      'Paying an invoice used to switch trading back on even when a person on the team had switched the account off for another reason. Now it stays off, and the team gets a reminder that the customer has paid.',
+    howItWorks: [
+      'Switched off by the billing system for an unpaid bill: paying turns it back on, as before.',
+      'Switched off by one of us: paying does not turn it on. The team email says “Paid, but trading is still OFF”, and the admin Telegram group gets the same reminder.',
+      'The customer’s receipt also says trading is still off, and gives the support email and Telegram.',
+      'To switch it back on: Admin → API Keys → the account → enable.',
+    ],
+    technical: [
+      'invoices.paused_account = false when an admin flips the switch; InvoiceService::settle re-enables only a billing pause and hands the pause to any debt left (passPauseOn). Tests: InvoicePaidStillOffTest.',
+    ],
+    links: [{ label: 'API Keys', href: '/admin/api-keys' }],
+  },
+  {
+    id: 'card-refund-dispute-alerts',
+    date: '2026-12-28',
+    kind: 'new',
+    area: 'Billing',
+    title: 'We are told when a card payment is refunded or disputed',
+    summary:
+      'If a card payment was sent back, or a customer asked their bank to take it back, nothing here noticed and the invoice stayed “Paid”. Now the team is alerted.',
+    howItWorks: [
+      'Twice an hour the system asks Stripe for new refunds and disputes on our invoices.',
+      'Each one is told once: an email to the billing team, a message in the admin Telegram group, and a red line in Needs attention until someone marks it resolved.',
+      'The invoice itself is not changed. A person decides what to do. A dispute has a deadline in Stripe, so answer it there.',
+    ],
+    technical: [
+      'payments:check-reversals (:12, :42) → Billing\\CardReversals; RiskAlert payment_reversed; it and payment_problem use the critical notice team-payment-problem. Tests: CardReversalsTest.',
+    ],
+    links: [{ label: 'Notifications', href: '/admin/notifications' }],
+  },
+  {
     id: 'strategy-cards-show-only',
     date: '2026-12-28',
     kind: 'improved',

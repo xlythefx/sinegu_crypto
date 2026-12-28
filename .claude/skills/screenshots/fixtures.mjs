@@ -44,6 +44,9 @@ const INVOICES = [
   // A trade was still open when the bill was made: its profit is left out of the high-point test.
   { ...invoice(40, 'Sofia Ramos', '2026-12', 20), status: 'pending', current_balance: 1300, unrealized_pnl: 200, open_profit_set_aside: 200,
     hwm_before: 1000, performance_equity: 1100, hwm_after: 1100, performance_gain: 100, realized_pnl: 100, realized_pnl_gross: 108, exchange_fees: 8, reference_value: 1000 },
+  // A fee too small to bill moved on, and the next month's bill carries it.
+  { ...invoice(41, 'Noah Klein', '2026-11', 0), state: 'no_fee', realized_rate: 20, fee_realized: 3.2, realized_pnl: 16, realized_pnl_gross: 18, exchange_fees: 2, carried_out: 3.2, minimum_bill: 5 },
+  { ...invoice(42, 'Noah Klein', '2026-12', 21.2), state: 'outstanding', status: 'pending', realized_rate: 20, fee_realized: 18, realized_pnl: 90, realized_pnl_gross: 97, exchange_fees: 7, carried_in: 3.2, minimum_bill: 5 },
   // One overdue, so Outstanding and "Mark paid" have something to show.
   { ...invoice(31, 'Liam Becker', '2026-10', 12.4), status: 'pending', is_overdue: true, paid_date: null, payment_provider: null },
 ]
@@ -2083,11 +2086,22 @@ function traderInvoice(over) {
     fee_realized: 41.6, fee_unrealized: 0, deposit_amount: 2000, capital_flow: 0, performance_equity: 2208,
     realized_pnl_gross: 231.4, exchange_fees: 23.4, is_first_invoice: false,
     reference_label: 'Previous HWM', reference_value: 2000,
+    carried_in: null, carried_out: null, minimum_bill: 5,
     ...over,
   }
 }
 const TRADER_INVOICES = [
-  traderInvoice({}),
+  // December: its own fee plus November's small one. November: too small to bill, moved on.
+  traderInvoice({
+    id: '6', formatted_id: 'INV-2026-0006', month_year: '2026-12', month_label: 'December 2026', invoice_date: '2027-01-01', due_date: '2027-01-04',
+    total_fee: 21.2, fee_realized: 18, carried_in: 3.2, realized_pnl: 90, realized_pnl_gross: 97, exchange_fees: 7,
+    current_balance: 2314, hwm_before: 2224, hwm_after: 2314, performance_equity: 2314, period_return_pct: 4.05, reference_value: 2224,
+  }),
+  traderInvoice({
+    id: '5', formatted_id: 'INV-2026-0005', status: 'paid', state: 'no_fee', chargeable: false, paid_date: '2026-12-01', due_date: '2026-12-04',
+    total_fee: 0, fee_realized: 3.2, carried_out: 3.2, realized_pnl: 16, realized_pnl_gross: 18, exchange_fees: 2,
+    current_balance: 2224, hwm_before: 2208, hwm_after: 2224, performance_equity: 2224, period_return_pct: 0.72, reference_value: 2208,
+  }),
   traderInvoice({
     id: '2', formatted_id: 'INV-2026-0002', month_year: '2026-10', month_label: 'October 2026',
     invoice_date: '2026-11-01', due_date: '2026-11-04', paid_date: '2026-11-03', payment_provider: 'tron',

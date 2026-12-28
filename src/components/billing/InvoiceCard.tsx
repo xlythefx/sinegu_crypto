@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, FileText } from 'lucide-react'
 import { fmtMoney } from '../../lib/format'
-import { hasFee, type Invoice } from '../../lib/billing'
+import { hasFee, invoiceLabel, type Invoice } from '../../lib/billing'
 import ExchangeBadge from './ExchangeBadge'
 
 const TAG =
@@ -44,7 +44,7 @@ export default function InvoiceCard({ invoice }: { invoice: Invoice }) {
             </span>
           )}
           {noFee && (
-            <span className={`${TAG} bg-surface2 text-muted border border-border`}>No fee</span>
+            <span className={`${TAG} bg-surface2 text-muted border border-border`}>{invoiceLabel(invoice)}</span>
           )}
           {!paid && !noFee && (
             <span

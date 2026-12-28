@@ -363,6 +363,24 @@ wrong); invoice/pause 72 h. Rules:
   leaves the exits-only list. `OverdueEnforcer` re-reads each invoice under
   the lock `settle()` takes, so a payment landing mid-run is never undone.
   Pinned by `InvoicePauseReleaseTest`.
+- **Only a BILLING pause ends with a payment (the user, 2026-12-28).** An
+  account an admin switched off stays off after `settle()`: the switch in
+  `AdminApiKeyController::update` marks its unpaid invoices `paused_account =
+  false`, and `passPauseOn()` hands a billing pause to the debt that is left
+  when one of several bills is paid. `PaymentNotifier::paid(…, $stillOff)`
+  then says so: `'team'` = email subject "Paid, but trading is still OFF" + a
+  Telegram reminder, and the customer's receipt names support; `'owing'` =
+  another bill still holds it. Pinned by `InvoicePaidStillOffTest`.
+- **A bill under $5 is not sent, it moves on (the user, 2026-12-28).**
+  `InvoiceService::withMinimum`, `payments.min_invoice_usd`
+  (`BILLING_MIN_INVOICE`, default 5). Such a month is a $0 row (`paid`,
+  `state = no_fee`) with `carried_out`; the next bill adds it as `carried_in`:
+  `total_fee = fees + carried_in − carried_out`. A typed fee is billed exactly
+  as typed and what waits keeps waiting; a really-paid row never changes.
+  **Switching it off = set the env key to 0 on the box + `config:cache`, no
+  deploy**: what waits joins the next bill. The site reads the amount from
+  `minimum_bill` on each invoice, never a typed "$5", and the FAQ / Terms do
+  not mention it until Dima confirms the rule. Pinned by `InvoiceMinimumTest`.
 - **A pause stops ENTRIES, never exits (owner, 2026-11-25).** Until then a
   paused account (`enabled = 0`) left the engine's list entirely, so its
   open positions were never closed. `Invoice::pausedAccountIds` (unpaid past
@@ -823,6 +841,12 @@ Rules:
 - **A live charge no invoice can use raises RiskAlert `payment_problem`
   (2026-12-28)**: amount changed, already paid by something else, or invoice
   gone. Once per session id, never for a test card, still a 200 to Stripe.
+- **Refunds and disputes are READ from Stripe (2026-12-28)**, because the live
+  webhook only sends `checkout.session.completed`: `payments:check-reversals`
+  (:12, :42; live key only, 14 days back, once per id through
+  `payment_events`) → `Billing\CardReversals` → RiskAlert `payment_reversed`,
+  only for sessions carrying our `invoice_id` + `exchange` metadata (the
+  account is shared). It never changes the invoice; a person decides.
 - Live keys still need https callbacks (`PaymentEnvironment`).
 - **A developer picks test card OR real card** (2026-09-30): `GET /payments/methods`
   gives developers `stripe.modes {test, live}` (each = that mode's secret key AND
@@ -1629,7 +1653,10 @@ hourly. Kinds and where they are raised:
   `kill_switch` (KillSwitch trip), `key_refused` (master/sub-master key
   turning blocked in `keyStatus`; closes itself when ok again),
   `assets_unavailable` (a rejected row with that reason, not the test feed),
-  `payment_problem` (a live card charge no invoice could use),
+  `payment_problem` (a live card charge no invoice could use) and
+  `payment_reversed` (a card refund or dispute): these two email the notice
+  `team-payment-problem` (critical; default the TEAM list, so Dima is on it),
+  not `TRADE_ALERT_EMAILS` (`RiskAlerts::NOTICE`),
   `engine_down` (`engine:watch`, every 5 min at :01 / :06 since 2026-12-05 —
   every odd minute crowded three jobs into one; its own process, never a
   `Schedule::call`; 2 misses; email only, closes itself; on where
@@ -1903,7 +1930,7 @@ rules that came out of it:
   as `OverdueEnforcer` exempts them) — on ANY venue, because owing on Binance
   is no reason to start on MEXC. The connect wizard keeps that error on the
   review step with a "View invoice" link. `InvoiceService::settle` re-enables
-  the account only when no other invoice on it is still owed, and through the
+  the account only when billing paused it and no other invoice on it is still owed, and through the
   invoice's OWN venue model: ids repeat across `{x}_accounts`, so a MEXC
   invoice must never flip Binance account #N. `OverdueEnforcer`, the nightly
   suspended-owner sweep and `exchange:disconnect-blocked-keys` walk
@@ -2491,7 +2518,7 @@ old vendored snapshot either, which remains recoverable at commit `2e6e884`).
   `X-Engine-Secret` header). Who may trade is decided THERE: accounts endpoint
   filters enabled + non-sandbox + non-suspended owners; `php artisan
   engine:mark-overdue` (scheduled daily) disables accounts with past-due
-  invoices; `InvoiceService::settle` re-enables on payment. `{exchange}` is
+  invoices; `InvoiceService::settle` re-enables a billing pause on payment. `{exchange}` is
   resolved to its own four tables by `App\Services\Exchanges\ExchangeSchema`
   (all three since 2026-09-24) — the ONE map from an exchange name to
   `{x}_accounts/positions/pastpositions/transactions`, its asset broker label

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateBillingStats, feeShareLabel, mapApiInvoice, type ApiInvoice } from './billing'
+import { calculateBillingStats, feeShareLabel, invoiceLabel, mapApiInvoice, movedNote, type ApiInvoice } from './billing'
 
 const row = (over: Partial<ApiInvoice> = {}): ApiInvoice => ({
   id: '1',
@@ -135,5 +135,38 @@ describe('open profit left out of the high-water mark', () => {
   it('is null for an older invoice, where it counted', () => {
     expect(mapApiInvoice(row()).openProfitSetAside).toBeNull()
     expect(mapApiInvoice(row({ open_profit_set_aside: null })).openProfitSetAside).toBeNull()
+  })
+})
+
+describe('a fee too small to bill moves to the next bill', () => {
+  const moved = (over: Partial<ApiInvoice> = {}) =>
+    mapApiInvoice(row({ state: 'no_fee', status: 'paid', total_fee: 0, fee_realized: 1.6, realized_pnl: 8, carried_in: 2, carried_out: 3.6, ...over }))
+
+  it('is labelled as moved, never as a month with no fee or a payment', () => {
+    expect(invoiceLabel(moved())).toBe('Moved to next bill')
+    expect(invoiceLabel(mapApiInvoice(row({ state: 'no_fee', status: 'paid', total_fee: 0, fee_realized: 0 })))).toBe('No fee')
+    expect(invoiceLabel(mapApiInvoice(row({ carried_in: 2 })))).toBe('Outstanding')
+  })
+
+  it('says what moved', () => {
+    expect(movedNote(moved())).toBe('$3.60 is too small to bill on its own, so it moves to your next bill. Nothing to pay now.')
+    expect(movedNote(mapApiInvoice(row()))).toBeNull()
+  })
+
+  it('says an amount keeps waiting when the month itself had no fee', () => {
+    expect(movedNote(moved({ fee_realized: 0, realized_pnl: -50, carried_out: 2 }))).toBe(
+      'No new fee this month. $2.00 of small fees from earlier months moves to your next bill.',
+    )
+  })
+
+  it('says a typed fee leaves the waiting amount out', () => {
+    const typed = mapApiInvoice(row({ fee_source: 'manual', total_fee: 3, fee_realized: 0, carried_in: null, carried_out: 2 }))
+    expect(invoiceLabel(typed)).toBe('Outstanding')
+    expect(movedNote(typed)).toBe('$2.00 of small fees from earlier months is not in this amount. It moves to your next bill.')
+  })
+
+  it('reads an API that does not send it as nothing moved', () => {
+    const inv = mapApiInvoice(row())
+    expect([inv.carriedIn, inv.carriedOut, inv.minimumBill]).toEqual([0, 0, null])
   })
 })

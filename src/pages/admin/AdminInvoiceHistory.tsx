@@ -351,7 +351,7 @@ export default function AdminInvoiceHistory() {
                       <span
                         className={`inline-block text-[10px] font-bold uppercase tracking-[0.05em] py-[3px] px-[9px] rounded-pill ${INVOICE_STATE_PILL[invoiceState(inv)]}`}
                       >
-                        {INVOICE_STATE_LABEL[invoiceState(inv)]}
+                        {inv.carriedOut > 0 && isNoFee(inv) ? `${fmtMoney(inv.carriedOut)} moved on` : INVOICE_STATE_LABEL[invoiceState(inv)]}
                       </span>
                       {invoiceState(inv) === 'paid' && <PaidViaBadge kind={paymentKind(inv.paymentProvider)} />}
                     </span>

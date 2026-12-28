@@ -171,7 +171,7 @@ export default function Invoices() {
           </div>
         </div>
 
-        <BillingHelpSidebar />
+        <BillingHelpSidebar minimumBill={invoices[0]?.minimumBill} />
       </div>
     </DashboardLayout>
   )

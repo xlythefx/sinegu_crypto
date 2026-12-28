@@ -6,7 +6,7 @@
 
 import type { ExchangeKind } from '../types/exchanges'
 import { fmtMoney, fmtSignedMoney } from './format'
-import { invoiceState, type InvoiceState } from './invoiceStatus'
+import { INVOICE_STATE_LABEL, invoiceState, type InvoiceState } from './invoiceStatus'
 
 export type InvoiceStatus = 'pending' | 'paid'
 
@@ -99,6 +99,15 @@ export interface Invoice {
    */
   realizedPnlGross: number | null
   exchangeFees: number | null
+  /** Small fees from earlier months added to this month's own; 0 = none. */
+  carriedIn: number
+  /**
+   * What moved on to the next bill because it was too small to send
+   * (2026-12-28); 0 = nothing. Fees + carriedIn − carriedOut = totalFee.
+   */
+  carriedOut: number
+  /** The smallest bill sent today; null = every amount is billed. */
+  minimumBill: number | null
   isFirstInvoice: boolean
   referenceLabel: string
   referenceValue: number
@@ -148,6 +157,10 @@ export interface ApiInvoice {
   open_profit_set_aside?: number | null
   realized_pnl_gross?: number | null
   exchange_fees?: number | null
+  /** These three are absent from an API older than 2026-12-28. */
+  carried_in?: number | null
+  carried_out?: number | null
+  minimum_bill?: number | null
   is_first_invoice: boolean
   reference_label: string
   reference_value: number
@@ -223,6 +236,9 @@ export function mapApiInvoice(row: ApiInvoice): Invoice {
     openProfitSetAside: row.open_profit_set_aside ?? null,
     realizedPnlGross: row.realized_pnl_gross ?? null,
     exchangeFees: row.exchange_fees ?? null,
+    carriedIn: row.carried_in ?? 0,
+    carriedOut: row.carried_out ?? 0,
+    minimumBill: row.minimum_bill ?? null,
     isFirstInvoice: row.is_first_invoice,
     referenceLabel: row.reference_label,
     referenceValue: row.reference_value,
@@ -265,6 +281,24 @@ export function feeShareLabel(inv: Invoice, part: 'realized' | 'unrealized'): st
   if (rate !== null) return `${rate}% of ${fmtSignedMoney(pnl)}`
   if (inv.belowMark && pnl > 0) return `${fmtSignedMoney(pnl)}, below your high-water mark`
   return fmtSignedMoney(pnl)
+}
+
+/** The state in words. A month whose fee moved on is not a month with no fee. */
+export function invoiceLabel(inv: Invoice): string {
+  return inv.state === 'noFee' && inv.carriedOut > 0 ? 'Moved to next bill' : INVOICE_STATE_LABEL[inv.state]
+}
+
+/** One sentence on what moved to the next bill, or null when nothing did. */
+export function movedNote(inv: Invoice): string | null {
+  if (inv.carriedOut <= 0) return null
+  const amount = fmtMoney(inv.carriedOut)
+  if (inv.feeSource === 'manual') {
+    return `${amount} of small fees from earlier months is not in this amount. It moves to your next bill.`
+  }
+  if (inv.feeRealized + inv.feeUnrealized <= 0) {
+    return `No new fee this month. ${amount} of small fees from earlier months moves to your next bill.`
+  }
+  return `${amount} is too small to bill on its own, so it moves to your next bill. Nothing to pay now.`
 }
 
 /** A period earns a fee only when its total fee is positive. */

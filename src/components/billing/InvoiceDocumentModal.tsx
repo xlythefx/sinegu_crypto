@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { COMPANY, OFFICE, VAT_RATE } from '../../lib/company'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct, fmtMediumDate } from '../../lib/format'
-import { capitalFlowNote, feeShareLabel, hasFee, MARK_RULE, type Invoice } from '../../lib/billing'
+import { capitalFlowNote, feeShareLabel, hasFee, invoiceLabel, MARK_RULE, movedNote, type Invoice } from '../../lib/billing'
 import { EXCHANGE_META } from '../exchanges/meta'
 
 /**
@@ -121,6 +121,23 @@ export default function InvoiceDocumentModal({
       detail: `${feeShareLabel(invoice, 'unrealized')} open P&L · ${exchange} · ${invoice.accountName}`,
       qty: 1,
       amount: invoice.feeUnrealized,
+    })
+  }
+  // Small fees between months: added in, or moved on to the next bill.
+  if (invoice.carriedIn > 0) {
+    items.push({
+      description: 'Small fees from earlier months',
+      detail: `Too small to bill in their own month · ${exchange} · ${invoice.accountName}`,
+      qty: 1,
+      amount: invoice.carriedIn,
+    })
+  }
+  if (invoice.feeSource !== 'manual' && invoice.carriedOut > 0) {
+    items.push({
+      description: 'Moved to the next bill',
+      detail: `Too small to bill on its own · ${exchange} · ${invoice.accountName}`,
+      qty: 1,
+      amount: -invoice.carriedOut,
     })
   }
   if (items.length === 0) {
@@ -236,7 +253,7 @@ export default function InvoiceDocumentModal({
               }}
             >
               {paid && <CheckCircle2 size={13} />}
-              {paid ? 'Paid' : noFee ? 'No fee' : overdue ? 'Overdue' : 'Outstanding'}
+              {paid ? 'Paid' : noFee ? invoiceLabel(invoice) : overdue ? 'Overdue' : 'Outstanding'}
             </span>
           </header>
 
@@ -393,13 +410,13 @@ export default function InvoiceDocumentModal({
                       className="py-4 text-right text-[13px] font-mono max-[560px]:hidden"
                       style={{ borderBottom: `1px solid ${RULE}`, color: INK_SOFT }}
                     >
-                      {fmtMoney(item.amount)}
+                      {item.amount < 0 ? fmtSignedMoney(item.amount) : fmtMoney(item.amount)}
                     </td>
                     <td
                       className="py-4 text-right text-[13.5px] font-mono font-bold"
                       style={{ borderBottom: `1px solid ${RULE}` }}
                     >
-                      {fmtMoney(item.amount)}
+                      {item.amount < 0 ? fmtSignedMoney(item.amount) : fmtMoney(item.amount)}
                     </td>
                   </tr>
                 ))}
@@ -526,7 +543,7 @@ export default function InvoiceDocumentModal({
                 {paid
                   ? 'This billing period is settled. Thank you.'
                   : noFee
-                    ? 'No fee is due for this billing period.'
+                    ? (movedNote(invoice) ?? 'No fee is due for this billing period.')
                     : `Settle from your ${COMPANY.name} billing page.`}
               </p>
             </div>

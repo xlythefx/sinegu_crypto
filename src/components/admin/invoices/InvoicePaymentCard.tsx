@@ -63,7 +63,10 @@ export default function InvoicePaymentCard({
         <p className={FACT_LABEL}>How it was paid</p>
         <p className="text-[14px] font-bold text-text">No payment needed</p>
         <p className="text-[12.5px] text-muted mt-1.5">
-          This month&apos;s fee was $0, so nothing was charged. The row is kept because the next bill reads its
+          {invoice.carriedOut > 0
+            ? 'This month’s fee was too small to bill, so it moves to the next bill.'
+            : 'This month’s fee was $0, so nothing was charged.'}{' '}
+          The row is kept because the next bill reads its
           high-water mark from it.
         </p>
       </section>

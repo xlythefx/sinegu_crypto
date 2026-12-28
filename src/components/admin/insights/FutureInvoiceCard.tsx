@@ -13,6 +13,7 @@ const STATUS_NOTE: Record<InvoiceForecast['accounts'][number]['status'], string>
   billable: '',
   below_hwm: 'below high-water mark',
   no_profit: 'no profit yet',
+  small: 'too small to bill yet',
 }
 
 /**
@@ -72,7 +73,7 @@ export default function FutureInvoiceCard({ forecast }: { forecast: InvoiceForec
                     className="block text-[11.5px] text-muted"
                     title={r.status === 'below_hwm' ? `Equity ${fmtMoney(r.equity)} ≤ high-water mark ${fmtMoney(r.hwm)}` : undefined}
                   >
-                    {STATUS_NOTE[r.status]}
+                    {r.moves_on ? `${fmtMoney(r.moves_on)} moves to next month` : STATUS_NOTE[r.status]}
                   </span>
                 )}
               </span>
@@ -93,7 +94,7 @@ export default function FutureInvoiceCard({ forecast }: { forecast: InvoiceForec
 
       <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
         An estimate that changes with every closed trade until month end. Realized fees only — open positions are
-        not counted. Same rules as the real invoice: only equity above the high-water mark is billed.
+        not counted. Same rules as the real invoice: only equity above the high-water mark is billed, and an amount too small to bill moves to the next month.
         {forecast.not_supported.map((n) => (
           <span key={n.exchange}>
             {' '}

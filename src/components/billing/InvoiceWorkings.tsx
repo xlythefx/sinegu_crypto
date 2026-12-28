@@ -64,7 +64,8 @@ function Group({ children }: { children: ReactNode }) {
  *      set aside (money moved is never profit or loss), and profit on trades
  *      still open left out because it is not billed yet → above or not;
  *   3. the month's closed trades: before fees − exchange fees = after fees;
- *   4. our share of the after-fees profit = the bill;
+ *   4. our share of the after-fees profit, plus small fees from earlier
+ *      months, less what is too small to bill and moves on = the bill;
  *   5. the new high point, moved by the money that left or arrived.
  *
  * It RESTATES the row and never recomputes the fee: every amount is a stored
@@ -100,6 +101,7 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
   const fees = gross === null ? null : r2(gross - net)
 
   const billed = inv.totalFee > 0
+  const movedOn = !manual && inv.carriedOut > 0
   const startWord = inv.isFirstInvoice ? 'starting point' : 'high point'
 
   return (
@@ -163,7 +165,7 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
           >
             <ArrowDown size={13} className="flex-none" />
             {above
-              ? `${fmtMoney(margin)} above the ${startWord}, so ${month} is billed.`
+              ? `${fmtMoney(margin)} above the ${startWord}, so ${month} ${billed ? 'is billed' : inv.feeRealized + inv.feeUnrealized > 0 ? 'has a fee' : 'can be billed'}.`
               : `Not above the ${startWord} (${fmtMoney(margin)} short), so there is no fee for ${month}.`}
           </div>
           {legacy && (
@@ -213,13 +215,13 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
           tone="accent"
           strong
         />
-      ) : !billed ? (
+      ) : !billed && !movedOn ? (
         <Step
           label="No fee"
           note={
             above === false
               ? 'Nothing is charged while the account is below its high point.'
-              : 'There was no profit to share this month.'
+              : net > 0 ? 'No fee was charged for this month.' : 'There was no profit to share this month.'
           }
           value="$0.00"
           tone="accent"
@@ -237,6 +239,21 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
             <Step
               label={`${inv.unrealizedPercent}% of ${fmtSignedMoney(inv.unrealizedPnl)} still open at month end`}
               value={fmtMoney(inv.feeUnrealized)}
+            />
+          )}
+          {inv.carriedIn > 0 && (
+            <Step
+              label="Small fees from earlier months"
+              note="They were too small to bill in their own month."
+              value={fmtMoney(inv.carriedIn)}
+            />
+          )}
+          {movedOn && (
+            <Step
+              label="Moved to the next bill"
+              note="Too small to bill on its own."
+              value={fmtSignedMoney(-inv.carriedOut)}
+              tone="muted"
             />
           )}
           <Step label="Total bill" value={fmtMoney(inv.totalFee)} tone="accent" strong />

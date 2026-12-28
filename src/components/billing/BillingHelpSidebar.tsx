@@ -1,5 +1,6 @@
-import { AlertCircle, Calendar, Clock, DollarSign, Receipt, TrendingUp } from 'lucide-react'
+import { AlertCircle, ArrowRightCircle, Calendar, Clock, DollarSign, Receipt, TrendingUp } from 'lucide-react'
 import { MARK_RULE } from '../../lib/billing'
+import { fmtMoney } from '../../lib/format'
 
 const SECTIONS = [
   {
@@ -24,8 +25,22 @@ const SECTIONS = [
   },
 ]
 
-/** Sticky "How billing works" explainer beside the invoice list. */
-export default function BillingHelpSidebar() {
+/**
+ * Sticky "How billing works" explainer beside the invoice list. The smallest
+ * bill comes from the API, so the card never states a rule that is off.
+ */
+export default function BillingHelpSidebar({ minimumBill = null }: { minimumBill?: number | null }) {
+  const sections = minimumBill
+    ? [
+        ...SECTIONS.slice(0, 2),
+        {
+          icon: ArrowRightCircle,
+          title: `Bills under ${fmtMoney(minimumBill)}`,
+          body: `A small amount is not billed on its own. It moves to the next month’s bill until the total reaches ${fmtMoney(minimumBill)}. You pay the same money, in fewer payments.`,
+        },
+        ...SECTIONS.slice(2),
+      ]
+    : SECTIONS
   return (
     <aside className="sticky top-5" data-aos="fade-up" data-aos-delay={120}>
       <div className="rounded-card border p-card border-accent-line bg-[linear-gradient(160deg,var(--accentSoft),var(--surface))]">
@@ -42,7 +57,7 @@ export default function BillingHelpSidebar() {
           </div>
         </div>
 
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <section key={s.title} className="pt-3.5">
             <p className="flex items-center gap-[7px] text-[12.5px] font-bold text-text mb-1">
               <s.icon size={15} className="text-accent shrink-0" /> {s.title}

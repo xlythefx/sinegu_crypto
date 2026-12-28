@@ -34,8 +34,8 @@ import { createStripeCheckout, getPaymentMethods } from '../services/payments'
 import { ApiError, getApiErrorMessage } from '../services/api'
 import type { PaymentMethods } from '../types/payments'
 import ConfirmModal from '../components/ui/ConfirmModal'
-import { capitalFlowNote, feeShareLabel, hasFee, MARK_RULE, type Invoice } from '../lib/billing'
-import { INVOICE_STATE_LABEL, INVOICE_STATE_PILL } from '../lib/invoiceStatus'
+import { capitalFlowNote, feeShareLabel, hasFee, invoiceLabel, MARK_RULE, movedNote, type Invoice } from '../lib/billing'
+import { INVOICE_STATE_PILL } from '../lib/invoiceStatus'
 import { paymentKind } from '../lib/paymentKind'
 import PaidViaBadge from '../components/admin/invoices/PaidViaBadge'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct, formatDate } from '../lib/format'
@@ -81,6 +81,19 @@ function Tile({
       >
         {value}
       </p>
+    </div>
+  )
+}
+
+/** One line of the fee breakdown about small fees that moved between bills. */
+function CarriedRow({ label, note, value }: { label: string; note: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3.5 border-b border-hair">
+      <div className="flex flex-col gap-[3px]">
+        <span className="text-[13.5px] font-semibold text-text">{label}</span>
+        <span className="text-[11.5px] text-faint">{note}</span>
+      </div>
+      <span className="text-[15px] font-bold text-text font-mono">{value}</span>
     </div>
   )
 }
@@ -256,6 +269,7 @@ export default function InvoiceDetail() {
   const noFee = invoice.state === 'noFee'
   const overdue = invoice.state === 'overdue'
   const flowNote = capitalFlowNote(invoice)
+  const moved = movedNote(invoice)
   const fee = hasFee(invoice)
   const brand = EXCHANGE_META[invoice.exchange].color
   const paidKind = paymentKind(invoice.paymentProvider)
@@ -392,7 +406,7 @@ export default function InvoiceDetail() {
                 className={`inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.06em] py-[3px] px-2.5 rounded-pill mb-3 ${statusClass}`}
               >
                 {paid && <CheckCircle2 size={13} />}
-                {INVOICE_STATE_LABEL[invoice.state]}
+                {invoiceLabel(invoice)}
               </span>
               <p className="text-[11px] uppercase tracking-[0.08em] text-faint mb-1">
                 {paid ? 'Amount Paid' : noFee ? 'Fee This Month' : 'Amount Due'}
@@ -506,10 +520,12 @@ export default function InvoiceDetail() {
               ) : noFee ? (
                 <div className="text-center py-3.5 px-5 rounded-[12px] border border-dashed border-border bg-surface2">
                   <p className="text-[13px] font-semibold text-muted">
-                    No profit fees this month
+                    {invoice.carriedOut > 0
+                      ? `${fmtMoney(invoice.carriedOut)} moves to your next bill`
+                      : 'No profit fees this month'}
                   </p>
                   <p className="text-[11.5px] text-faint mt-[3px]">
-                    Nothing due for this billing period.
+                    {invoice.carriedOut > 0 ? 'Nothing to pay now.' : 'Nothing due for this billing period.'}
                   </p>
                 </div>
               ) : (
@@ -704,6 +720,21 @@ export default function InvoiceDetail() {
                   </span>
                 </div>
               )}
+              {/* Fees + earlier small fees − what moved on = the total below. */}
+              {invoice.carriedIn > 0 && (
+                <CarriedRow
+                  label="Small fees from earlier months"
+                  note="Too small to bill in their own month"
+                  value={fmtMoney(invoice.carriedIn)}
+                />
+              )}
+              {invoice.feeSource !== 'manual' && invoice.carriedOut > 0 && (
+                <CarriedRow
+                  label="Moved to your next bill"
+                  note={invoice.minimumBill ? `A bill under ${fmtMoney(invoice.minimumBill)} is not sent` : 'Too small to bill on its own'}
+                  value={fmtSignedMoney(-invoice.carriedOut)}
+                />
+              )}
               <div className="flex items-center justify-between gap-4 pt-3.5 mt-1">
                 <span className="text-[14px] font-bold text-text">
                   {paid ? 'Total paid' : noFee ? 'Total' : 'Total due'}
@@ -713,9 +744,9 @@ export default function InvoiceDetail() {
                 </span>
               </div>
             </div>
-            {!fee && (
+            {(!fee || moved) && (
               <p className="text-[12px] text-muted mt-3.5 pt-3.5 border-t border-hair">
-                {invoice.belowMark
+                {moved ? moved : invoice.belowMark
                   ? 'This month made a profit, but the account is still below its high-water mark (its previous best), so no fee is charged. A fee is due only for a month that ends above that mark.'
                   : 'No profit was made this period, so no performance fee is charged.'}
               </p>
@@ -724,7 +755,7 @@ export default function InvoiceDetail() {
 
         </div>
 
-        <BillingHelpSidebar />
+        <BillingHelpSidebar minimumBill={invoice.minimumBill} />
       </div>
 
       <InvoiceDocumentModal

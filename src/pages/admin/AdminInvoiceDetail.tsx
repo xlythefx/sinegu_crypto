@@ -15,7 +15,8 @@ import { useApiData } from '../../hooks/useApiData'
 import { getAdminInvoice, updateInvoice, type ManualPaymentMethod } from '../../services/admin'
 import { ApiError, getApiErrorMessage } from '../../services/api'
 import { fmtMoney, formatDate } from '../../lib/format'
-import { INVOICE_STATE_LABEL, INVOICE_STATE_PILL, invoiceState } from '../../lib/invoiceStatus'
+import { invoiceLabel } from '../../lib/billing'
+import { INVOICE_STATE_PILL, invoiceState } from '../../lib/invoiceStatus'
 
 const BACK_BTN =
   'inline-flex items-center gap-[7px] py-2 px-[13px] border border-border rounded-field bg-surface text-muted text-[13px] font-semibold cursor-pointer transition-colors hover:bg-accent-soft hover:border-accent-line hover:text-accent'
@@ -139,7 +140,7 @@ export default function AdminInvoiceDetail() {
           </h2>
           {invoice.userEmail && <p className="text-[12.5px] text-faint mt-0.5 break-all">{invoice.userEmail}</p>}
           <div className="flex items-center gap-2 flex-wrap mt-3">
-            <span className={`${PILL} ${INVOICE_STATE_PILL[state]}`}>{INVOICE_STATE_LABEL[state]}</span>
+            <span className={`${PILL} ${INVOICE_STATE_PILL[state]}`}>{invoiceLabel(invoice)}</span>
             <ExchangeBadge exchange={invoice.exchange} />
             <span className="text-[12.5px] text-muted">
               {invoice.accountName} · {invoice.monthLabel}
@@ -163,7 +164,7 @@ export default function AdminInvoiceDetail() {
                   />
                 </>
               ) : (
-                'No fee this month'
+                invoice.carriedOut > 0 ? `${fmtMoney(invoice.carriedOut)} moves to the next bill` : 'No fee this month'
               )
             ) : (
               <span className={state === 'overdue' ? 'text-red font-semibold' : ''}>

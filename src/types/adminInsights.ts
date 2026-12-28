@@ -234,8 +234,11 @@ export interface InvoiceForecast {
     hwm: number
     equity: number
     fee: number
-    /** below_hwm = a profitable month, but equity is not above the high-water mark. */
-    status: 'billable' | 'below_hwm' | 'no_profit'
+    /** Small fees that would move to the next bill instead of being sent; null = none. */
+    moves_on?: number | null
+    /** below_hwm = a profitable month, but equity is not above the high-water mark.
+     *  small = a fee, but under the smallest bill we send. */
+    status: 'billable' | 'below_hwm' | 'no_profit' | 'small'
   }[]
   /** Customer accounts on a venue invoicing cannot read yet (MEXC, Bybit). */
   not_supported: { exchange: ExchangeKind; accounts: number }[]

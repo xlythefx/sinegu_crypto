@@ -126,6 +126,12 @@ export default function AdminInvoiceFacts({ invoice }: { invoice: Invoice }) {
             )}
           </>
         )}
+        {invoice.carriedIn > 0 && <FactRow k="Small fees from earlier months">{fmtMoney(invoice.carriedIn)}</FactRow>}
+        {invoice.carriedOut > 0 && (
+          <FactRow k={manual ? 'Still waiting for the next bill' : 'Too small to bill, moved to the next bill'}>
+            {manual ? fmtMoney(invoice.carriedOut) : fmtSignedMoney(-invoice.carriedOut)}
+          </FactRow>
+        )}
         <div className="flex items-center justify-between gap-3 pt-3 mt-1">
           <span className="text-[13.5px] font-bold text-text">{paid ? 'Total paid' : 'Total due'}</span>
           <span className="font-mono text-[18px] font-extrabold text-accent">{fmtMoney(invoice.totalFee)}</span>
