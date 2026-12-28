@@ -144,7 +144,8 @@ export default function UserPerformanceChart({
               Cumulative Performance
             </div>
             <div className="mt-px text-[12px] text-muted">
-              Equity vs the dashed initial deposit ({fmtMoney(initialDeposit)})
+              Equity vs the dashed initial deposit ({fmtMoney(initialDeposit)}). It has its own
+              Daily to All buttons and does not follow the period at the top of the page.
             </div>
           </div>
         </div>

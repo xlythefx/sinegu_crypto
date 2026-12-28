@@ -14,6 +14,7 @@ import {
 import { useApiData } from '../../../hooks/useApiData'
 import { useUrlFilters } from '../../../hooks/useUrlFilters'
 import { getAdminUserPositions } from '../../../services/admin'
+import { CLOSED_BY_VALUES, matchesClosedBy, type ClosedByFilter } from '../../../lib/adminPositionRows'
 import { coinKey, displaySymbol } from '../../../lib/chart'
 import { DATE_PRESETS, dateRangeLabel, rangeFor, type DatePreset } from '../../../lib/dateRange'
 import { fmtSignedMoney } from '../../../lib/format'
@@ -30,7 +31,7 @@ import type { AdminUserSummary } from '../../../types/admin'
 import type { ExchangePillValue } from './ExchangeFilterPill'
 
 const ROW = 'flex w-full flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7 sm:gap-y-3.5'
-const DEFAULTS = { coin: 'all', strategy: 'all', date: 'all', from: '', to: '' }
+const DEFAULTS = { coin: 'all', strategy: 'all', date: 'all', from: '', to: '', closedby: 'all' }
 
 interface UserPositionsTabProps {
   uniId: string
@@ -53,7 +54,7 @@ function countOptions(values: string[], allLabel: string): FilterSelectOption[] 
 }
 
 /**
- * Positions tab: P&L tiles, a filter bar (coin, strategy, dates — 2026-12-02,
+ * Trades tab: P&L tiles, a filter bar (coin, strategy, dates — 2026-12-02,
  * Dima could not find a user's trades) and the Active / Closed lists.
  *
  * The exchange pill is sent to the API rather than applied to the rows: the
@@ -62,7 +63,8 @@ function countOptions(values: string[], allLabel: string): FilterSelectOption[] 
  * coin / strategy / date filters narrow the rows already loaded, with the
  * same rules as Performance Analytics (`lib/tradeScope`), and live in the URL.
  * Dates narrow CLOSED trades; an open position follows the coin and, since
- * 2026-12-28, the strategy that opened it (its entry tag).
+ * 2026-12-28, the strategy that opened it (its entry tag). "Closed by" sits on
+ * the list itself and narrows closed trades too, so the boxes follow it.
  */
 export default function UserPositionsTab({
   uniId,
@@ -79,10 +81,11 @@ export default function UserPositionsTab({
     fetchPositions,
   ])
 
-  const f = useUrlFilters(DEFAULTS, { allowed: { date: DATE_PRESETS.map((p) => p.value) } })
+  const f = useUrlFilters(DEFAULTS, { allowed: { date: DATE_PRESETS.map((p) => p.value), closedby: CLOSED_BY_VALUES } })
   // One coin whatever the exchange spells it (an older link may say LTC_USDT).
   const v = { ...f.filters, coin: f.filters.coin === 'all' ? 'all' : coinKey(f.filters.coin) }
   const preset = v.date as DatePreset
+  const closedBy = v.closedby as ClosedByFilter
   const range = rangeFor(preset, { from: v.from, to: v.to })
 
   const scope = useMemo<TradeScope>(
@@ -110,6 +113,7 @@ export default function UserPositionsTab({
     () => (data?.trades ?? []).filter((t) => tradeInScope(t, scope)),
     [data, scope],
   )
+  const listed = useMemo(() => trades.filter((t) => matchesClosedBy(t, closedBy)), [trades, closedBy])
 
   const coinOptions = useMemo(
     () =>
@@ -137,8 +141,9 @@ export default function UserPositionsTab({
     [data],
   )
 
-  // Dates narrow closed trades only, so a view with dates is about those.
-  const [list, setList] = useState<TradesTab>(v.date !== 'all' ? 'closed' : 'active')
+  // Dates and "Closed by" narrow closed trades only, so a view with either is about those.
+  const closedOnly = v.date !== 'all' || closedBy !== 'all'
+  const [list, setList] = useState<TradesTab>(closedOnly ? 'closed' : 'active')
 
   // A coin or strategy picked under another exchange that this one never
   // traded is let go, rather than left on over an empty list.
@@ -171,9 +176,16 @@ export default function UserPositionsTab({
       onRemove: () => f.setMany({ date: 'all', from: '', to: '' }),
     })
   }
+  if (closedBy !== 'all') {
+    chips.push({
+      key: 'closedby',
+      label: `Closed by: ${closedBy === 'outside' ? 'outside the bot' : 'the bot'}`,
+      onRemove: () => f.reset('closedby'),
+    })
+  }
   const narrowed = chips.length > 0
   // After fees (realized_pnl is the exchange's own figure for the trade).
-  const totals = userTradesTotals(trades, positions)
+  const totals = userTradesTotals(listed, positions)
   const pnl = totals.realized
 
   return (
@@ -186,8 +198,8 @@ export default function UserPositionsTab({
           total={totals.total}
           realizedPct={totals.pct}
           hints={{
-            realized: `From the ${trades.length.toLocaleString()} closed ${trades.length === 1 ? 'trade' : 'trades'} in this view`,
-            unrealized: v.date === 'all' ? 'From the open positions in this view' : 'Open right now, whatever the dates',
+            realized: `From the ${listed.length.toLocaleString()} closed ${listed.length === 1 ? 'trade' : 'trades'} in this view`,
+            unrealized: closedOnly ? 'Open right now: not narrowed by dates or “Closed by”' : 'From the open positions in this view',
           }}
         />
       ) : summary && (
@@ -205,7 +217,7 @@ export default function UserPositionsTab({
           onClearAll={f.clear}
           summary={
             narrowed
-              ? `${trades.length.toLocaleString()} of ${data.trades.length.toLocaleString()} closed trades · ${fmtSignedMoney(pnl)} after fees`
+              ? `${listed.length.toLocaleString()} of ${data.trades.length.toLocaleString()} closed trades · ${fmtSignedMoney(pnl)} after fees`
               : `${data.trades.length.toLocaleString()} closed trades · ${fmtSignedMoney(pnl)} after fees`
           }
         >
@@ -245,9 +257,11 @@ export default function UserPositionsTab({
         viewKey={`${exchange}|${scopeKey(scope)}`}
         tab={list}
         onTab={setList}
+        closedBy={closedBy}
+        onClosedBy={(next) => f.set('closedby', next)}
         note={
-          v.date !== 'all'
-            ? 'Dates narrow closed trades. Open positions have not closed yet, so they follow the coin and the strategy only.'
+          closedOnly
+            ? 'Dates and “Closed by” narrow closed trades. Open positions have not closed yet, so they follow the coin and the strategy only.'
             : undefined
         }
       />

@@ -28,7 +28,7 @@ interface UserAnalyticsTradesProps {
  * and lists only CONNECTED accounts' rows, because Analytics measures those
  * alone (`UserStatsService::displayAccounts`) — so the closed list holds the
  * same trades the figures above were computed from. A disconnected account's
- * trades are left out, said, and listed on the Positions tab.
+ * trades are left out, said, and listed on the Trades tab.
  */
 export default function UserAnalyticsTrades({
   data,
@@ -87,7 +87,7 @@ export default function UserAnalyticsTrades({
   }
   if (view.leftOut > 0) {
     notes.push(
-      `${view.leftOut} closed trade${view.leftOut === 1 ? '' : 's'} from a disconnected account ${view.leftOut === 1 ? 'is' : 'are'} not in these figures. The Positions tab lists ${view.leftOut === 1 ? 'it' : 'them'}.`,
+      `${view.leftOut} closed trade${view.leftOut === 1 ? '' : 's'} from a disconnected account ${view.leftOut === 1 ? 'is' : 'are'} not in these figures. The Trades tab lists ${view.leftOut === 1 ? 'it' : 'them'}.`,
     )
   }
   // The list and the figures are built by two different reads; say so if

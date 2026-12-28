@@ -1496,7 +1496,12 @@ coins, five tabs, no cover picture. `pages/admin/AdminUserDetail.tsx`,
   page's `version` (Refresh): a new read here must too. Trades' profit boxes
   add up the listed rows once a filter is on (`lib/userTradesView`). Coins are
   compared by `coinKey` in `lib/tradeScope`. Clearing a chip filter in
-  Analytics goes back to Include.
+  Analytics goes back to Include. "Closed by" on Trades is a filter like the
+  others (`?closedby=`): the count, the boxes and the list follow it.
+- **A click on a coin means "show only this one" on every strategy screen
+  (Dima, 2026-12-28)**: `coinsLeftOut` in `lib/strategyStats` is the one rule,
+  behind the admin cards and the customer's strategy page. Never a click that
+  hides.
 - Pinned by `AdminUserScoreboardTest`; the scoreboard is also in
   `OneReturnTest` and `CollaboratorRoleTest`.
 

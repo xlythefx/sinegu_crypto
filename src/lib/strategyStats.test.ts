@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   calendarOpenMonth,
+  coinsLeftOut,
   computeStrategyDetail as computeAdminDetail,
   computeStrategyStats,
   groupTradesByStrategy,
@@ -174,5 +175,31 @@ describe('strategy cards: pick the coins to show (Dima, 2026-12-28)', () => {
 
   it('ignores a pick the filter bar has since taken out of view, so a card is never emptied', () => {
     expect(card({ A: ['BTCUSDT'] }).totalPnl).toBe(115)
+  })
+})
+
+describe("the customer's strategy page: a coin click shows only that coin (2026-12-28)", () => {
+  const rows = [
+    { strategy: 'A', symbol: 'LTCUSDT', realized_pnl: 100 },
+    { strategy: 'A', symbol: 'LTC_USDT', exchange: 'mexc' as const, realized_pnl: 10 },
+    { strategy: 'A', symbol: 'SANTOSUSDT', realized_pnl: 5 },
+  ].map((r) => trade(r))
+  const coins = ['LTCUSDT', 'SANTOSUSDT']
+  const detail = (...picked: string[]) =>
+    computeStrategyDetail('A', rows, coinsLeftOut(coins, new Set(picked)))
+
+  it('counts every coin while nothing is picked', () => {
+    expect(detail().totalPnl).toBe(115)
+  })
+
+  it('measures only the picked coin, on every exchange, and keeps every chip', () => {
+    expect(detail('LTCUSDT').totalPnl).toBe(110)
+    expect(detail('LTCUSDT').byAsset.map((a) => a.ticker)).toEqual(['LTCUSDT'])
+    expect(detail('LTCUSDT').tickers).toEqual(coins)
+    expect(detail('LTCUSDT', 'SANTOSUSDT').totalPnl).toBe(115)
+  })
+
+  it('ignores a pick the dates or the exchange took out of view, so the page is never emptied', () => {
+    expect(detail('BTCUSDT').totalPnl).toBe(115)
   })
 })

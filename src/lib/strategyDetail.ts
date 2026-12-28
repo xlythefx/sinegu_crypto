@@ -152,8 +152,8 @@ export function computeStrategyDetail(
       curLoss = 0
     }
 
-    // per-asset
-    const ticker = t.symbol.trim()
+    // per-asset: one row per coin, whatever each exchange spells it
+    const ticker = coinKey(t.symbol)
     const acc =
       assetMap.get(ticker) ??
       { trades: 0, wins: 0, losses: 0, grossWin: 0, grossLoss: 0, totalPnl: 0 }

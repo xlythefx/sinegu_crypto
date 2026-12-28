@@ -24,6 +24,7 @@ export type RowFeeSource = FeeSource | 'mixed'
  *  `bot` = the engine's exit. A trade that was never judged (null — old
  *  history, sandbox rows, the last few minutes) matches `all` only. */
 export type ClosedByFilter = 'all' | 'outside' | 'bot'
+export const CLOSED_BY_VALUES: ClosedByFilter[] = ['all', 'outside', 'bot']
 
 /** Every filter the toolbar owns. `all` means "no filter on this facet". */
 export interface PositionFilters {

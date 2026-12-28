@@ -25,6 +25,7 @@ import {
   computeStrategyDetail,
   pastPositionsToStrategyTrades,
 } from '../lib/strategyDetail'
+import { coinsLeftOut } from '../lib/strategyStats'
 import { strategyKey } from '../lib/tradeScope'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../lib/format'
 import { coinKey, displaySymbol } from '../lib/chart'
@@ -155,7 +156,8 @@ export default function StrategyDetail() {
   const cameFrom = (location.state as { back?: string } | null)?.back
   const backTo = cameFrom && cameFrom.startsWith('/dashboard/analytics') ? cameFrom : '/dashboard/analytics'
 
-  const [excluded, setExcluded] = useState<Set<string>>(new Set())
+  // Coins clicked above the figures; none = every coin counts.
+  const [picked, setPicked] = useState<Set<string>>(new Set())
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('closed_at')
   const [sortDesc, setSortDesc] = useState(true)
@@ -179,6 +181,11 @@ export default function StrategyDetail() {
     [strategyRows, dateFrom, dateTo],
   )
 
+  const leftOut = useMemo(
+    () => coinsLeftOut([...new Set(scopedRows.map((r) => coinKey(r.symbol)))], picked),
+    [scopedRows, picked],
+  )
+
   // Every figure on the "Profit shown" switch's basis (after fees by default).
   const { basis, afterFees, label } = useFeeBasis()
   const detail = useMemo(
@@ -186,10 +193,10 @@ export default function StrategyDetail() {
       computeStrategyDetail(
         decodedKey,
         pastPositionsToStrategyTrades(scopedRows),
-        excluded,
+        leftOut,
         basis,
       ),
-    [decodedKey, scopedRows, excluded, basis],
+    [decodedKey, scopedRows, leftOut, basis],
   )
   const totalLead = afterFees ? detail.totalPnl : detail.totalPnlGross
   const totalOther = afterFees ? detail.totalPnlGross : detail.totalPnl
@@ -199,12 +206,12 @@ export default function StrategyDetail() {
   const rowPnl = (r: PastPosition) =>
     afterFees ? num(r.realized_pnl) : num(r.realized_pnl) + num(r.exchange_fee)
 
-  // Table rows: date-scoped, ticker-excluded, searched, sorted.
+  // Table rows: date-scoped, picked coins, searched, sorted.
   const tableRows = useMemo(() => {
     const q = search.trim().toUpperCase()
     const rows = scopedRows.filter(
       (r) =>
-        !excluded.has(coinKey(r.symbol)) &&
+        !leftOut.has(coinKey(r.symbol)) &&
         (!q || r.symbol.toUpperCase().includes(q)),
     )
     rows.sort((a, b) => {
@@ -217,19 +224,21 @@ export default function StrategyDetail() {
     return rows
     // rowPnl reads `afterFees`, which is in the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopedRows, excluded, search, sortKey, sortDesc, afterFees])
+  }, [scopedRows, leftOut, search, sortKey, sortDesc, afterFees])
 
   if (error instanceof ApiError && error.status === 401) {
     return <Navigate to="/auth" replace />
   }
 
-  const toggleTicker = (t: string) =>
-    setExcluded((prev) => {
+  const toggleTicker = (t: string) => {
+    setPicked((prev) => {
       const next = new Set(prev)
       if (next.has(t)) next.delete(t)
       else next.add(t)
       return next
     })
+    setPage(1)
+  }
 
   const setSort = (key: SortKey) => {
     if (key === sortKey) setSortDesc((d) => !d)
@@ -255,6 +264,7 @@ export default function StrategyDetail() {
   const assetMax = Math.max(1, ...detail.byAsset.map((a) => Math.abs(a.totalPnl)))
 
   const hasTrades = detail.totalTrades > 0
+  const pickedCount = detail.tickers.filter((t) => picked.has(t)).length
 
   if (!data) {
     return (
@@ -329,8 +339,7 @@ export default function StrategyDetail() {
           <>
         {/* Filters. Above the "no trades" message, never inside the branch that
             only renders when there ARE trades: a From date past the last
-            trade, or excluding the only coin, emptied the view and took
-            "Clear dates" / "Include all" away with it. */}
+            trade emptied the view and took "Clear dates" away with it. */}
         <div className={`${CARD} flex flex-col gap-3.5`} data-aos="fade-up">
           <div className="flex items-end gap-3 flex-wrap">
             <label className="flex flex-col gap-[5px]">
@@ -369,34 +378,37 @@ export default function StrategyDetail() {
           {detail.tickers.length > 0 && (
             <div className="flex items-center flex-wrap gap-[7px]">
               <span className="font-mono text-[10px] tracking-[0.12em] text-faint font-semibold mr-0.5">
-                TICKERS
+                SHOW ONLY
               </span>
               {detail.tickers.map((t) => {
-                const off = excluded.has(t)
+                const on = picked.has(t)
                 return (
                   <button
                     key={t}
                     type="button"
                     className={
-                      off
-                        ? `${TICKER_BASE} border-[rgba(255,90,90,0.4)] bg-[rgba(255,90,90,0.08)] text-red line-through`
-                        : `${TICKER_BASE} border-border bg-surface text-text hover:border-accent-line hover:bg-accent-soft`
+                      on
+                        ? `${TICKER_BASE} border-accent bg-accent text-on-accent`
+                        : `${TICKER_BASE} border-border bg-surface hover:border-accent-line hover:bg-accent-soft ${pickedCount > 0 ? 'text-muted' : 'text-text'}`
                     }
-                    aria-pressed={off}
-                    title={off ? 'Click to include' : 'Click to exclude'}
+                    aria-pressed={on}
+                    title={on ? 'Click to remove' : pickedCount > 0 ? 'Click to add' : 'Click to show only this coin'}
                     onClick={() => toggleTicker(t)}
                   >
                     {displaySymbol(t)}
                   </button>
                 )
               })}
-              {excluded.size > 0 && (
+              {pickedCount > 0 && (
                 <button
                   type="button"
                   className={CLEAR}
-                  onClick={() => setExcluded(new Set())}
+                  onClick={() => {
+                    setPicked(new Set())
+                    setPage(1)
+                  }}
                 >
-                  Include all
+                  Show all
                 </button>
               )}
             </div>
@@ -412,7 +424,7 @@ export default function StrategyDetail() {
           >
             {strategyRows.length === 0
               ? 'No trades for this strategy on the exchange selected at the top.'
-              : 'No trades for this strategy with these filters. Clear the dates or include a coin again above.'}
+              : 'No trades for this strategy with these filters. Clear the dates above.'}
           </div>
         ) : (
           <>

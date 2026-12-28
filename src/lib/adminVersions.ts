@@ -14,6 +14,43 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'customer-strategy-coin-click',
+    date: '2026-12-28',
+    kind: 'improved',
+    area: 'Performance Analytics',
+    title: 'Customers: clicking a coin on a strategy’s page shows only that coin',
+    summary:
+      'On a customer’s own strategy page, clicking a coin used to hide it. Now it shows only that coin, the same way the admin strategy cards work.',
+    howItWorks: [
+      'Click LTC and every figure, chart and trade on the page is about LTC. Click SOL too and it shows both.',
+      '“Show all” goes back to every coin.',
+      'A coin traded on two exchanges is now one row in the coin table. Before, LTC from Binance and LTC from MEXC were two rows.',
+    ],
+    technical: [
+      'pages/StrategyDetail.tsx keeps the picked coins; lib/strategyStats coinsLeftOut is the one rule, shared with strategyCardStats. lib/strategyDetail groups byAsset by coinKey. Frontend only.',
+    ],
+    links: [{ label: 'Performance Analytics', href: '/dashboard/analytics' }],
+  },
+  {
+    id: 'user-page-closed-by',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'User Management',
+    title: 'A user’s Trades tab: the numbers follow “Closed by”',
+    summary:
+      'Picking “Outside the bot” or “By the bot” changed the list but not the numbers around it. Now the count and the profit boxes match the list.',
+    howItWorks: [
+      'Example: a user has 40 closed trades and closed 2 of them by hand. Pick “Outside the bot” and the page says 2 closed positions, with the profit of those 2.',
+      'The choice shows with the other active filters, where you can remove it, and it stays in the link you copy.',
+      'On Overview, the profit chart now says that it does not follow the period picked at the top.',
+      'A note in Analytics sent you to a “Positions tab” that is now called “Trades”.',
+    ],
+    technical: [
+      'UserPositionsTab: ?closedby=, passed to UserTradesCard (controlled; the Analytics list keeps its own). Frontend only.',
+    ],
+    links: [{ label: 'User Management', href: '/admin/users' }],
+  },
+  {
     id: 'reconnect-keeps-switched-off',
     date: '2026-12-28',
     kind: 'fixed',

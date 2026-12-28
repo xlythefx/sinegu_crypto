@@ -33,6 +33,9 @@ interface UserTradesCardProps {
   /** The list shown, when the caller switches it too (picking dates opens Closed). */
   tab?: TradesTab
   onTab?: (next: TradesTab) => void
+  /** "Closed by", when the caller's own figures follow it (the Trades tab). */
+  closedBy?: ClosedByFilter
+  onClosedBy?: (next: ClosedByFilter) => void
   /** Title row above the switch (the Analytics tab names the list there). */
   header?: ReactNode
   /** A line under the switch, e.g. what the dates do and do not narrow. */
@@ -42,7 +45,7 @@ interface UserTradesCardProps {
 /**
  * One user's open positions and closed trades behind an Active / Closed
  * switch, the closed side paginated 10 a page with a "Closed by" filter.
- * Shared by the profile's Positions tab and the trades list under its
+ * Shared by the profile's Trades tab and the trades list under its
  * Performance Analytics (2026-12-02): each caller decides which rows are in
  * view, this card only lists them.
  */
@@ -53,13 +56,17 @@ export default function UserTradesCard({
   initialTab = 'active',
   tab: shownTab,
   onTab,
+  closedBy: shownClosedBy,
+  onClosedBy,
   header,
   note,
 }: UserTradesCardProps) {
   const [ownTab, setOwnTab] = useState<TradesTab>(initialTab)
   const tab = shownTab ?? ownTab
   const setTab = onTab ?? setOwnTab
-  const [closedBy, setClosedBy] = useState<ClosedByFilter>('all')
+  const [ownClosedBy, setOwnClosedBy] = useState<ClosedByFilter>('all')
+  const closedBy = shownClosedBy ?? ownClosedBy
+  const setClosedBy = onClosedBy ?? setOwnClosedBy
   // The page belongs to the view it was turned in: a new view (or a new
   // "Closed by") starts again at page 1, with no effect to reset it.
   const [paging, setPaging] = useState({ key: '', page: 1 })
@@ -115,7 +122,7 @@ export default function UserTradesCard({
           {(
             [
               ['active', 'Active Positions', active.length],
-              ['closed', 'Closed Positions', trades.length],
+              ['closed', 'Closed Positions', closed.length],
             ] as const
           ).map(([key, label, count]) => (
             <button

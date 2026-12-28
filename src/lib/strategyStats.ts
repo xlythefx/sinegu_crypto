@@ -249,6 +249,17 @@ export function computeStrategyStats(
 }
 
 /**
+ * The coins to leave out so that only the `picked` ones are measured: a click
+ * on a coin means "show this one" on every strategy screen (Dima, 2026-12-28).
+ * Nothing picked, or nothing picked that is still in view, leaves none out, so
+ * a view can never be emptied by its own chips.
+ */
+export function coinsLeftOut(tickers: readonly string[], picked: ReadonlySet<string>): Set<string> {
+  const out = tickers.filter((t) => !picked.has(t))
+  return new Set(out.length < tickers.length ? out : [])
+}
+
+/**
  * Every strategy's card, best first. `picked` = the coins clicked on a card:
  * those alone are measured, and none means every coin (Dima, 2026-12-28:
  * "it should be include"). A picked coin the filter bar has taken out of view
@@ -264,12 +275,10 @@ export function strategyCardStats(
   return Array.from(grouped.entries())
     .map(([key, trades]) => {
       const all = computeStrategyStats(key, trades, new Set())
-      const only = new Set(picked[key] ?? [])
-      const leftOut = all.tickers.filter((t) => !only.has(t))
-      const narrowed = leftOut.length > 0 && leftOut.length < all.tickers.length
+      const leftOut = coinsLeftOut(all.tickers, new Set(picked[key] ?? []))
       return {
         rank: all.totalPnl,
-        stats: narrowed ? computeStrategyStats(key, trades, new Set(leftOut)) : all,
+        stats: leftOut.size > 0 ? computeStrategyStats(key, trades, leftOut) : all,
       }
     })
     .sort((a, b) => b.rank - a.rank)
