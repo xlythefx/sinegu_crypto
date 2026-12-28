@@ -377,16 +377,17 @@ wrong); invoice/pause 72 h. Rules:
   same key or a new one comes back `enabled = 0`. Only an admin's switch-on
   clears it, on all of them. A billing pause and the suspended sweep never
   set it. Pinned by `ReconnectKeepsSwitchOffTest`.
-- **A bill under $5 is not sent, it moves on (the user, 2026-12-28).**
+- **A bill under $10 is not sent, it moves on (Dima, 2026-12-28; $5 for a
+  few hours that day).**
   `InvoiceService::withMinimum`, `payments.min_invoice_usd`
-  (`BILLING_MIN_INVOICE`, default 5). Such a month is a $0 row (`paid`,
+  (`BILLING_MIN_INVOICE`, default 10). Such a month is a $0 row (`paid`,
   `state = no_fee`) with `carried_out`; the next bill adds it as `carried_in`:
   `total_fee = fees + carried_in − carried_out`. A typed fee is billed exactly
   as typed and what waits keeps waiting; a really-paid row never changes.
   **Switching it off = set the env key to 0 on the box + `config:cache`, no
   deploy**: what waits joins the next bill. The site reads the amount from
-  `minimum_bill` on each invoice, never a typed "$5", and the FAQ / Terms do
-  not mention it until Dima confirms the rule. Pinned by `InvoiceMinimumTest`.
+  `minimum_bill` on each invoice, never a typed amount. Only the FAQ and
+  Terms section 05 type "$10": change both with the setting. Pinned by `InvoiceMinimumTest`.
 - **A pause stops ENTRIES, never exits (owner, 2026-11-25).** Until then a
   paused account (`enabled = 0`) left the engine's list entirely, so its
   open positions were never closed. `Invoice::pausedAccountIds` (unpaid past

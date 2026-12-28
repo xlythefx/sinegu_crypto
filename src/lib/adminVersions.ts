@@ -14,6 +14,28 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'small-bills-ten-dollars',
+    date: '2026-12-28',
+    kind: 'improved',
+    area: 'Billing',
+    title: 'The smallest bill is now $10',
+    summary:
+      'Dima confirmed the small-bill rule and raised it from $5 to $10. A fee under $10 is not sent: it waits and is added to the customer’s next bill.',
+    howItWorks: [
+      'Example: January’s fee is $4 and February’s is $9. January sends nothing, and February’s bill is $13.',
+      'No bill was made under the $5 version, so nothing already sent changes. The first bills with the $10 rule are made on 1 January.',
+      'The FAQ has a new answer, “What if my fee is very small?”, and the Terms (section 5) state the rule.',
+    ],
+    technical: [
+      'config payments.min_invoice_usd default 5 → 10 (env BILLING_MIN_INVOICE, 0 = off). lib/faq.ts and lib/terms.ts type the amount; the invoice pages read minimum_bill. Tests: InvoiceMinimumTest.',
+    ],
+    links: [
+      { label: 'Invoice History', href: '/admin/invoices' },
+      { label: 'FAQ', href: '/faq' },
+      { label: 'Terms', href: '/terms' },
+    ],
+  },
+  {
     id: 'customer-strategy-coin-click',
     date: '2026-12-28',
     kind: 'improved',

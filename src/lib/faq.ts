@@ -59,6 +59,10 @@ export const FAQ: FaqGroup[] = [
         a: 'They are not billed. Only closed trades are. A position still open when the bill is made on the 1st counts in the month it closes in: its profit or loss is part of that month\'s closed profit, which is billed at 20% if that month ends above the mark. Invoices up to October 2026 also charged 6% of the profit on open positions; that charge ended with the November 2026 invoice.',
       },
       {
+        q: 'What if my fee is very small?',
+        a: 'A bill under $10 is not sent. The amount moves to your next month\'s bill, and keeps adding up until together it reaches $10. You pay the same money in fewer payments, with no reminder and no pause while it waits. Example: a $4 fee in January and a $9 fee in February become one $13 bill for February. In your invoice list, January reads "Moved to next bill".',
+      },
+      {
         q: 'How do I pay?',
         a: 'Open the invoice under Billing & Invoices in the dashboard and pick one of two buttons. "Pay with crypto" is USDT on the TRON network (TRC-20): send the exact amount shown to our wallet, and the invoice is marked paid automatically once the transfer lands. "Pay with Stripe" takes you to Stripe\'s secure checkout to pay by card, and the invoice is marked paid as soon as Stripe confirms the payment. Either way, we email you when the payment is received.',
       },
