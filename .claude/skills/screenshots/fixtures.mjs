@@ -41,6 +41,9 @@ const INVOICES = [
   invoice(12, 'Sofia Ramos', '2026-09', 2.44, '2026-10-02'), invoice(13, 'Noah Klein', '2026-09', 5.12, '2026-10-04'),
   invoice(14, 'Emma Duarte', '2026-09', 3.0, '2026-10-02'), invoice(6, 'Daniel Moreau', '2026-08', 3.5, '2026-09-30'),
   invoice(7, 'Liam Becker', '2026-08', 1.28, '2026-09-03'), invoice(8, 'Sofia Ramos', '2026-08', 0.88, '2026-09-02'),
+  // A trade was still open when the bill was made: its profit is left out of the high-point test.
+  { ...invoice(40, 'Sofia Ramos', '2026-12', 20), status: 'pending', current_balance: 1300, unrealized_pnl: 200, open_profit_set_aside: 200,
+    hwm_before: 1000, performance_equity: 1100, hwm_after: 1100, performance_gain: 100, realized_pnl: 100, realized_pnl_gross: 108, exchange_fees: 8, reference_value: 1000 },
   // One overdue, so Outstanding and "Mark paid" have something to show.
   { ...invoice(31, 'Liam Becker', '2026-10', 12.4), status: 'pending', is_overdue: true, paid_date: null, payment_provider: null },
 ]

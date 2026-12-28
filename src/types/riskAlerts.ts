@@ -10,6 +10,7 @@ export type RiskAlertKind =
   | 'key_refused'
   | 'engine_down'
   | 'assets_unavailable'
+  | 'payment_problem'
 
 export interface RiskAlert {
   id: number

@@ -13,6 +13,7 @@ export const RISK_ALERT_FIX: Record<RiskAlertKind, { to: string; label: string }
   kill_switch: { to: '/admin/assets', label: 'Trading Assets' },
   key_refused: { to: '/admin/api-keys', label: 'API Keys' },
   engine_down: { to: '/admin/engine', label: 'Bot Engine' },
+  payment_problem: { to: '/admin/invoices', label: 'Invoice History' },
 }
 
 /** The fix link for a kind, or null for a kind this build does not know. */

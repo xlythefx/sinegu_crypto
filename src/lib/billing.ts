@@ -87,6 +87,12 @@ export interface Invoice {
    */
   performanceEquity: number | null
   /**
+   * Profit on trades still open that the comparison left out, because it is
+   * not billed (2026-12-28). Null = it counted: an older invoice, or a
+   * customer whose own rate bills open profit.
+   */
+  openProfitSetAside: number | null
+  /**
    * The month's closed trades BEFORE exchange fees, and those fees; with
    * `realizedPnl` (after fees) they read "before − fees = billed on". Null =
    * not recorded (an older API, or an account whose trades are gone).
@@ -138,6 +144,8 @@ export interface ApiInvoice {
   capital_flow?: number
   /** These three are absent from an API older than 2026-11-10. */
   performance_equity?: number | null
+  /** Absent from an API older than 2026-12-28. */
+  open_profit_set_aside?: number | null
   realized_pnl_gross?: number | null
   exchange_fees?: number | null
   is_first_invoice: boolean
@@ -212,6 +220,7 @@ export function mapApiInvoice(row: ApiInvoice): Invoice {
     depositAmount: row.deposit_amount,
     capitalFlow: row.capital_flow ?? 0,
     performanceEquity: row.performance_equity ?? null,
+    openProfitSetAside: row.open_profit_set_aside ?? null,
     realizedPnlGross: row.realized_pnl_gross ?? null,
     exchangeFees: row.exchange_fees ?? null,
     isFirstInvoice: row.is_first_invoice,

@@ -126,3 +126,14 @@ describe('"below the mark" is about closed profit', () => {
     expect(mapApiInvoice(old).belowMark).toBe(true)
   })
 })
+
+describe('open profit left out of the high-water mark', () => {
+  it('reads the amount the API set aside', () => {
+    expect(mapApiInvoice(row({ open_profit_set_aside: 200 })).openProfitSetAside).toBe(200)
+  })
+
+  it('is null for an older invoice, where it counted', () => {
+    expect(mapApiInvoice(row()).openProfitSetAside).toBeNull()
+    expect(mapApiInvoice(row({ open_profit_set_aside: null })).openProfitSetAside).toBeNull()
+  })
+})

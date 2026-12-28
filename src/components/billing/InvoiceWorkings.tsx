@@ -61,7 +61,8 @@ function Group({ children }: { children: ReactNode }) {
  *
  *   1. the high point the month started from;
  *   2. the account value when the bill was made, with the month's transfers
- *      set aside (money moved is never profit or loss) → above or not;
+ *      set aside (money moved is never profit or loss), and profit on trades
+ *      still open left out because it is not billed yet → above or not;
  *   3. the month's closed trades: before fees − exchange fees = after fees;
  *   4. our share of the after-fees profit = the bill;
  *   5. the new high point, moved by the money that left or arrived.
@@ -87,9 +88,10 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
     inv.performanceEquity !== null && flow !== 0 && r2(inv.performanceEquity) === r2(valueAtBill)
   const perf = legacy ? null : inv.performanceEquity
   const compared = inv.performanceEquity === null ? null : legacy ? valueAtBill : inv.performanceEquity
+  const openLeftOut = perf === null ? 0 : r2(inv.openProfitSetAside ?? 0)
   // A transfer after the month ended but before the bill was made: it is
   // already in (or out of) the balance read, and is set aside too.
-  const flowAfter = perf === null ? 0 : r2(valueAtBill - flow - perf)
+  const flowAfter = perf === null ? 0 : r2(valueAtBill - openLeftOut - flow - perf)
   const above = compared === null ? null : compared > start
   const margin = compared === null ? 0 : r2(compared - start)
 
@@ -123,6 +125,14 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
         note={`Balance plus any open trades, ${fmtMediumDate(inv.invoiceDate)}.`}
         value={fmtMoney(valueAtBill)}
       />
+      {openLeftOut > 0 && (
+        <Step
+          label="Profit on trades still open, left out"
+          note="Not billed until the trade closes, so it does not count here either."
+          value={fmtSignedMoney(-openLeftOut)}
+          tone="muted"
+        />
+      )}
       {perf !== null && flow !== 0 && (
         <Step
           label={flow < 0 ? `Withdrawn in ${month}, added back` : `Deposited in ${month}, taken off`}
@@ -139,8 +149,8 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
           tone="muted"
         />
       )}
-      {perf !== null && (flow !== 0 || flowAfter !== 0) && (
-        <Step label="= Value with transfers set aside" value={fmtMoney(perf)} />
+      {perf !== null && (flow !== 0 || flowAfter !== 0 || openLeftOut > 0) && (
+        <Step label="= Value compared with the high point" value={fmtMoney(perf)} />
       )}
       {compared !== null && (
         <>

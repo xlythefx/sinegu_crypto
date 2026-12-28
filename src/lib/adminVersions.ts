@@ -14,6 +14,65 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'open-profit-out-of-the-mark',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'Billing',
+    title: 'Profit on open trades no longer raises the level a customer must beat',
+    summary:
+      'We do not bill profit on a trade that is still open, but that profit still raised the level the account has to beat before the next fee. So when the trade closed a month later, its profit could go unbilled. Now it is left out until the trade closes.',
+    howItWorks: [
+      'Example: an account starts at $1,000. In November it closes $100 of profit and has another $200 on a trade still open. November’s bill is $20 (20% of the $100), and the level to beat becomes $1,100, not $1,300.',
+      'In December that trade closes with its $200. The account is above $1,100, so December’s bill is $40. Before this change it would have been $0.',
+      'It works both ways: open profit cannot push an account over its level either. A loss on an open trade still counts, as before.',
+      'The invoice page shows it as its own line, “Profit on trades still open, left out”. Invoices already made do not change.',
+    ],
+    technical: [
+      'InvoiceService::applyHighWaterMark takes max(0, unrealized) off the equity when the person’s unrealized rate is 0 (openProfitSetAside); stored as invoices.open_profit_set_aside, NULL = it counted. A rate above 0 keeps the old rule. generateManual uses the person’s own open rate, and the dashboard marks use the same helper. Tests: InvoiceOpenProfitTest.',
+    ],
+    links: [{ label: 'Invoice History', href: '/admin/invoices' }],
+  },
+  {
+    id: 'pause-ends-with-the-debt',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'Billing',
+    title: 'A paused customer trades again when their overdue invoice is cleared',
+    summary:
+      'Paying an overdue invoice switched a customer’s trading back on, but deleting it, setting it to $0 or replacing it with a new one did not. The customer stayed switched off, and the bot also stopped closing trades they had open.',
+    howItWorks: [
+      'Now any of those also ends the pause, as long as nothing else on that account is overdue. When you delete it or set it to $0, the customer’s Timeline also says that trading was switched back on.',
+      'Example: a customer is paused over a $12 invoice and you agree to waive it. Delete it, or set it to $0, and their bot starts again.',
+      'An account the team had already switched off by hand before the pause stays off.',
+      'Also fixed: if a customer pays at the very moment the monthly pause is running, the payment now always counts and they are not paused.',
+    ],
+    technical: [
+      'InvoiceService::releasePause, called by the admin update / delete / generate / manual paths and the sandbox wipe; invoices.paused_account records whether the pause switched the account off (NULL = before this change). OverdueEnforcer re-reads each invoice under a row lock before marking it overdue. Tests: InvoicePauseReleaseTest.',
+    ],
+    links: [{ label: 'Invoice History', href: '/admin/invoices' }],
+  },
+  {
+    id: 'payment-amount-safety',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'Payments',
+    title: 'Payments that do not fit an invoice now reach the team',
+    summary:
+      'Two gaps when an invoice’s fee is changed after the customer opened the payment page: a USDT payment of the old amount could mark the new, bigger bill as paid, and a card payment of the old amount was taken without anyone being told.',
+    howItWorks: [
+      'USDT: a payment of the old amount no longer pays the changed invoice. It waits on Crypto Transfers for someone to place, with the invoice named beside it. Example: $12.34 sent for a bill that is now $90.',
+      'Card: when a card is charged but the invoice cannot use the money (the fee changed, it was already paid, or it was deleted), a red alert appears on the Overview, with an email and a message in the admin group. It names the customer and the amounts, and says to refund it or place it.',
+      'If the amount still covers the new fee, the payment goes through as usual. Test cards never raise an alert.',
+    ],
+    technical: [
+      'TronWatcher::match compares the received amount with the invoice’s current fee band, else supersedes the intent and stores amount_mismatch. StripeWebhookController raises RiskAlert payment_problem (livemode only, once per checkout session). Tests: TronWatcherTest, StripeWebhookTest.',
+    ],
+    links: [
+      { label: 'Crypto Transfers', href: '/admin/tron-transfers' },
+      { label: 'Needs attention', href: '/admin?view=attention' },
+    ],
+  },
+  {
     id: 'dashboard-coin-strategy',
     date: '2026-12-27',
     kind: 'new',

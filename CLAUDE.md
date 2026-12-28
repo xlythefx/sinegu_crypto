@@ -280,6 +280,15 @@ initial_deposit + transfers before the month`. Because a mark can now fall,
 (`Invoice::latestHwmByAccount`), never `MAX(hwm_after)`.** Found when October
 2026 billed a +120.18 month $0 because of a 254.99 withdrawal (re-issued at
 $24.04); the Invoice Scenarios catalogue now runs in CI (`InvoiceScenariosTest`).
+**Open profit nobody bills does not move the mark (the user, 2026-12-28).**
+When the person's open rate is 0, `applyHighWaterMark` takes
+`max(0, unrealized)` off the equity on BOTH sides (it neither opens billing
+nor raises the mark; an open LOSS still counts), stored as
+`invoices.open_profit_set_aside` (NULL = it counted: older rows, or a rate
+above 0). `InvoiceService::openProfitSetAside` is the one definition, shared
+with the dashboards' marks; `generateManual` uses the person's own open rate.
+Before, a trade open on the 1st raised the mark and was never billed when it
+closed. Pinned by `InvoiceOpenProfitTest`.
 Endpoints: user `GET /invoices`,`/invoices/{id}`;
 admin `GET/POST/PUT/DELETE /admin/invoices*`. **Admin Invoice History** (`/admin/invoices`)
 lists/filters/settles/deletes; **Admin Sandbox → Invoice Testing** generates an invoice from
@@ -345,6 +354,15 @@ wrong); invoice/pause 72 h. Rules:
   defaults are the schedule); `/health` shows `monthly_invoices.next`.
 - Due date is the 4th of the following month (`computeForAccount`), and
   the 4th's enforce step pauses unpaid accounts at the billing hour.
+- **A pause ends when its debt is gone, paid or not (2026-12-28).** Deleting,
+  zeroing or replacing an overdue invoice calls
+  `InvoiceService::releasePause($asItStoodBefore)`: account back on unless
+  another invoice on it is past due, or `invoices.paused_account` is false (it
+  was already off, so an admin did that; NULL = older row, treated as ours). A
+  new way to clear a debt must call it too, or the account stays off AND
+  leaves the exits-only list. `OverdueEnforcer` re-reads each invoice under
+  the lock `settle()` takes, so a payment landing mid-run is never undone.
+  Pinned by `InvoicePauseReleaseTest`.
 - **A pause stops ENTRIES, never exits (owner, 2026-11-25).** Until then a
   paused account (`enabled = 0`) left the engine's list entirely, so its
   open positions were never closed. `Invoice::pausedAccountIds` (unpaid past
@@ -699,6 +717,10 @@ only method a trader is offered.**
   You get one or the other, never both. So: exact invoice amount, an asymmetric
   band (shortfall `max($1.00, 1%)`, overpay 5%), and **settle only when EXACTLY
   ONE invoice could own it** — several is held for the TXID (bullet above).
+- **An open intent settles only at the CURRENT fee (2026-12-28).** If the fee
+  was changed after the customer saw the amount and what arrived is outside
+  the new fee's band, `TronWatcher::match` supersedes the intent and leaves the
+  transfer `amount_mismatch` for a person (12.34 once paid a $90 invoice).
 - **Only the contract address identifies the token.** `symbol` is
   attacker-controlled (anyone can deploy a "USDT"), and so is `decimals`, where
   a contract reporting 0 would make one base unit look like a dollar. Both are
@@ -798,6 +820,9 @@ Rules:
 - **The mother's endpoint also receives our events** (one account) and answers
   them 400 (no `broker` metadata). Harmless to both products, noisy in Stripe's
   delivery log; the fix, if wanted, is a separate Stripe account.
+- **A live charge no invoice can use raises RiskAlert `payment_problem`
+  (2026-12-28)**: amount changed, already paid by something else, or invoice
+  gone. Once per session id, never for a test card, still a 200 to Stripe.
 - Live keys still need https callbacks (`PaymentEnvironment`).
 - **A developer picks test card OR real card** (2026-09-30): `GET /payments/methods`
   gives developers `stripe.modes {test, live}` (each = that mode's secret key AND
@@ -1557,6 +1582,7 @@ hourly. Kinds and where they are raised:
   `kill_switch` (KillSwitch trip), `key_refused` (master/sub-master key
   turning blocked in `keyStatus`; closes itself when ok again),
   `assets_unavailable` (a rejected row with that reason, not the test feed),
+  `payment_problem` (a live card charge no invoice could use),
   `engine_down` (`engine:watch`, every 5 min at :01 / :06 since 2026-12-05 —
   every odd minute crowded three jobs into one; its own process, never a
   `Schedule::call`; 2 misses; email only, closes itself; on where
