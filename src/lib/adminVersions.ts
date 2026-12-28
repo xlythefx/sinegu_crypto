@@ -34,6 +34,28 @@ export const ADMIN_CHANGES: AdminChange[] = [
     links: [{ label: 'API Keys', href: '/admin/api-keys' }],
   },
   {
+    id: 'user-page-filter-fixes',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'User Management',
+    title: 'Filters on a user’s page: 11 fixes',
+    summary:
+      'Some filters on a user’s page came back after being cleared, got lost, or left old numbers on screen. We tried every filter on the page and fixed the 11 problems we found.',
+    howItWorks: [
+      'Coins and strategies: a filter you clear stays cleared. After “Clear all” in Analytics, clicking a coin shows that coin. Before, it could hide it.',
+      'The same coin on two exchanges is listed once. Picking LTC shows the LTC trades from Binance and MEXC together.',
+      'The exchange you pick stays picked when you reload, come back from an invoice, or open Analytics. The P&L card only follows it where you can see it.',
+      'If you switch to an exchange that never traded the coin you picked, that coin is let go, so you no longer get an empty list.',
+      'Trades: picking dates opens the closed trades, and the three profit boxes add up the trades in the list. Example: RENDER in the last 7 days shows only what RENDER made in those days.',
+      'Refresh now updates every tab, and the period you picked on Overview is still there when you come back from “Open in Analytics”.',
+      'Billing: a month with nothing to pay says “No fee” instead of “Paid”.',
+    ],
+    technical: [
+      'AdminUserDetail: exchange pill in ?venue= (shared with AnalyticsView), lib/userScoreboard exchangeInView; `version` passed to every tab\'s fetcher. lib/tradeScope compares by coinKey. lib/userTradesView: coinCounts, userTradesTotals, carriedStrategy. AnalyticsView clears back to include mode (also on /dashboard/analytics). UserInvoicesTab reads Invoice.state. Frontend only.',
+    ],
+    links: [{ label: 'User Management', href: '/admin/users' }],
+  },
+  {
     id: 'small-bills-move-on',
     date: '2026-12-28',
     kind: 'new',

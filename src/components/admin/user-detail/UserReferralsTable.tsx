@@ -10,8 +10,9 @@ const TH =
 const TD = 'py-3 px-3 border-b border-hair align-middle text-[13px]'
 
 /** Users this account referred — name, email, referred date. Self-fetching. */
-export default function UserReferralsTable({ uniId }: { uniId: string }) {
-  const fetchReferrals = useCallback(() => getAdminUserReferrals(uniId), [uniId])
+export default function UserReferralsTable({ uniId, version }: { uniId: string; version: number }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` (the page's Refresh) is the re-read trigger
+  const fetchReferrals = useCallback(() => getAdminUserReferrals(uniId), [uniId, version])
   const { data, loading, error } = useApiData(fetchReferrals, [fetchReferrals])
   const referrals = data ?? []
 

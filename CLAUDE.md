@@ -1489,6 +1489,14 @@ coins, five tabs, no cover picture. `pages/admin/AdminUserDetail.tsx`,
   Open column for them. Signals rows carry `strategy` too.
 - The exchange pill shows only for a user with accounts on more than one
   exchange (a collaborator's payload has no account list, so they keep it).
+- **Filters (2026-12-28, 11 fixes):** the pill lives in `?venue=`, the key
+  Analytics' own exchange filter uses, so they are ONE choice.
+  `exchangeInView` makes it "all" wherever neither is on screen (Activity, a
+  one-exchange user), the P&L card included. Every tab's fetcher takes the
+  page's `version` (Refresh): a new read here must too. Trades' profit boxes
+  add up the listed rows once a filter is on (`lib/userTradesView`). Coins are
+  compared by `coinKey` in `lib/tradeScope`. Clearing a chip filter in
+  Analytics goes back to Include.
 - Pinned by `AdminUserScoreboardTest`; the scoreboard is also in
   `OneReturnTest` and `CollaboratorRoleTest`.
 

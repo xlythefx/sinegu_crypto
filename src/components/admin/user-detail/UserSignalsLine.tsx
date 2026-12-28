@@ -10,8 +10,9 @@ import { getAdminUserSignals } from '../../../services/admin'
  * admins only. Renders nothing until the tally is in, and nothing if the
  * read fails: the Activity tab is where a failure is shown.
  */
-export default function UserSignalsLine({ uniId, onOpen }: { uniId: string; onOpen: () => void }) {
-  const fetchTally = useCallback(() => getAdminUserSignals(uniId, 1), [uniId])
+export default function UserSignalsLine({ uniId, version, onOpen }: { uniId: string; version: number; onOpen: () => void }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` (the page's Refresh) is the re-read trigger
+  const fetchTally = useCallback(() => getAdminUserSignals(uniId, 1), [uniId, version])
   const { data } = useApiData(fetchTally, [fetchTally])
   const t = data?.last_7_days
   if (!t) return null

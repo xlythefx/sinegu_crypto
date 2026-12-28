@@ -15,6 +15,8 @@ interface UserBillingTabProps {
   exchange: ExchangePillValue
   summary: AdminUserSummary | null
   summaryLoading: boolean
+  /** Bumped by the page's Refresh: re-reads the invoices and referrals too. */
+  version: number
   /** Called after a fee or status change (re-reads the profile). */
   onUpdated: () => void
 }
@@ -26,7 +28,7 @@ interface UserBillingTabProps {
  * and in an Invoices tab of their own. Full admins only: every read here is
  * refused to a read-only collaborator.
  */
-export default function UserBillingTab({ uniId, user, exchange, summary, summaryLoading, onUpdated }: UserBillingTabProps) {
+export default function UserBillingTab({ uniId, user, exchange, summary, summaryLoading, version, onUpdated }: UserBillingTabProps) {
   const c = summary?.commissions
   return (
     <div className="flex flex-col gap-stack">
@@ -61,12 +63,13 @@ export default function UserBillingTab({ uniId, user, exchange, summary, summary
             </div>
           )}
         </section>
-        <UserReferralsTable uniId={uniId} />
+        <UserReferralsTable uniId={uniId} version={version} />
       </div>
 
       <UserInvoicesTab
         uniId={uniId}
         exchange={exchange}
+        version={version}
         user={{ name: user.name || null, email: user.email || null }}
       />
 

@@ -9,6 +9,8 @@ import { coinKey } from './chart'
 import type { TradeScope } from './tradeScope'
 import type { AdminExchangeScope, ScoreboardStrategy } from '../types/admin'
 
+const EXCHANGES = ['binance', 'bybit', 'mexc'] as const
+
 export type ScorePeriod = '7d' | '30d' | 'month' | 'all'
 
 /** The switch beside the tabs, in the order it is shown. */
@@ -126,7 +128,7 @@ export function strategyPageHref(
 export function analyticsStrategyHref(
   uniId: string,
   strategy: string,
-  view: { exchange: AdminExchangeScope; from: string; to: string },
+  view: { exchange: AdminExchangeScope; from: string; to: string; period?: ScorePeriod },
   coin?: string,
 ): string {
   const q = new URLSearchParams({ tab: 'analytics', view: 'strategies', strats: strategy })
@@ -134,6 +136,8 @@ export function analyticsStrategyHref(
   if (view.from) q.set('since', view.from)
   if (view.to) q.set('until', view.to)
   if (coin) q.set('coins', coinKey(coin))
+  // Overview's own setting rides along, so going back there keeps it.
+  if (view.period && view.period !== 'all') q.set('period', view.period)
   return `/admin/users/${uniId}?${q.toString()}`
 }
 
@@ -144,6 +148,21 @@ export function analyticsStrategyHref(
  */
 export type UserTab = 'overview' | 'trades' | 'analytics' | 'billing' | 'activity'
 export type ActivitySection = 'signals' | 'timeline' | 'signup'
+
+/** Tabs the page's exchange pill scopes. Analytics has the same choice in its own filter; Activity has none. */
+export const EXCHANGE_SCOPED: readonly UserTab[] = ['overview', 'trades', 'billing']
+
+/**
+ * The exchange everything on the page is read for. One choice (`?venue=`)
+ * shared by the pill and Analytics' own filter; where neither is on screen
+ * (Activity, or a user with one exchange) it is every exchange, so nothing
+ * (the P&L card included) is narrowed by a switch nobody can see.
+ */
+export function exchangeInView(raw: string | null, tab: UserTab, manyExchanges: boolean): AdminExchangeScope {
+  const picked = EXCHANGES.find((x) => x === raw)
+  const onScreen = tab === 'analytics' || (manyExchanges && EXCHANGE_SCOPED.includes(tab))
+  return picked && onScreen ? picked : 'all'
+}
 
 export function resolveUserTab(raw: string | null): { tab: UserTab; section?: ActivitySection } {
   switch (raw) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CircleSlash } from 'lucide-react'
 import AnalyticsView from '../../analytics/AnalyticsView'
@@ -21,6 +21,8 @@ interface UserAnalyticsTabProps {
    * (403), so the monthly table simply has no billing column for them.
    */
   withInvoices: boolean
+  /** Bumped by the page's Refresh: re-reads every figure here. */
+  version: number
   /**
    * The user's exchange accounts, for the "Trades in this view" list under
    * the figures. Undefined for a read-only collaborator: the API refuses them
@@ -55,47 +57,31 @@ export default function UserAnalyticsTab({
   user,
   fetchAnalytics,
   withInvoices,
+  version,
   accounts,
   trading,
 }: UserAnalyticsTabProps) {
   const navigate = useNavigate()
   // Which coins take no new trade for THIS person (their signals, their
   // exchanges), narrowed to the exchange the tab shows (`?venue=`).
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const venue = params.get('venue') ?? 'all'
-  // A strategy picked on the Positions tab (`?strategy=`, its own key) is
-  // carried over once, as this tab's strategy filter, so a link from there
-  // opens on the same strategy (2026-12-22).
-  const carried = useRef(false)
-  useEffect(() => {
-    if (carried.current) return
-    carried.current = true
-    const fromPositions = params.get('strategy')
-    if (!fromPositions || fromPositions === 'all' || params.get('strats')) return
-    setParams(
-      (p) => {
-        const next = new URLSearchParams(p)
-        next.set('strats', fromPositions)
-        next.set('stratMode', 'include')
-        return next
-      },
-      { replace: true },
-    )
-  }, [params, setParams])
-  const coins = useApiData(() => getCoinTradingStatus({ uniId, exchange: venue }), [uniId, venue])
+  const coins = useApiData(() => getCoinTradingStatus({ uniId, exchange: venue }), [uniId, venue, version])
   // Every exchange and every row once; the list narrows them to the view.
   const withTrades = accounts !== undefined
   const fetchTrades = useCallback(
     (): Promise<AdminPositionsData | null> =>
       withTrades ? getAdminUserPositions(uniId, 'all') : Promise.resolve(null),
-    [uniId, withTrades],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the re-read trigger
+    [uniId, withTrades, version],
   )
   const trades = useApiData(fetchTrades, [fetchTrades])
   // Every exchange: the analytics view narrows them to its own exchange filter.
   const fetchInvoices = useCallback(
     (): Promise<Invoice[] | null> =>
       withInvoices ? getAdminUserInvoices(uniId, 'all') : Promise.resolve(null),
-    [uniId, withInvoices],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the re-read trigger
+    [uniId, withInvoices, version],
   )
   const { data: invoices } = useApiData(fetchInvoices, [fetchInvoices])
 
@@ -120,7 +106,7 @@ export default function UserAnalyticsTab({
       <AnalyticsView
         coinStatus={coins.data}
         fetchAnalytics={fetchAnalytics}
-        sourceKey={uniId}
+        sourceKey={`${uniId}:${version}`}
         showStrategyCard={false}
         capture={{ name: user.name || uniId }}
         adminView

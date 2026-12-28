@@ -61,8 +61,9 @@ function isFilter(v: string | null): v is TimelineFilter {
  * every admin action. Admin actions are recorded from 2026-11-11; invoices,
  * keys and trades go back to the start. Full admins only.
  */
-export default function UserTimelineTab({ uniId, name }: { uniId: string; name: string }) {
-  const fetchEvents = useCallback(() => getAdminUserTimeline(uniId), [uniId])
+export default function UserTimelineTab({ uniId, name, version }: { uniId: string; name: string; version: number }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` (the page's Refresh) is the re-read trigger
+  const fetchEvents = useCallback(() => getAdminUserTimeline(uniId), [uniId, version])
   const { data: events, loading, error, reload } = useApiData(fetchEvents, [fetchEvents])
 
   const [params, setParams] = useSearchParams()

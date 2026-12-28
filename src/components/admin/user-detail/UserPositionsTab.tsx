@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import DataState from '../../dashboard/DataState'
 import PnlOverview from '../../positions/PnlOverview'
-import UserTradesCard from './UserTradesCard'
+import UserTradesCard, { type TradesTab } from './UserTradesCard'
 import {
   ActiveFilters,
   DateRangeFilter,
@@ -14,7 +14,7 @@ import {
 import { useApiData } from '../../../hooks/useApiData'
 import { useUrlFilters } from '../../../hooks/useUrlFilters'
 import { getAdminUserPositions } from '../../../services/admin'
-import { displaySymbol } from '../../../lib/chart'
+import { coinKey, displaySymbol } from '../../../lib/chart'
 import { DATE_PRESETS, dateRangeLabel, rangeFor, type DatePreset } from '../../../lib/dateRange'
 import { fmtSignedMoney } from '../../../lib/format'
 import {
@@ -25,6 +25,7 @@ import {
   tradeInScope,
   type TradeScope,
 } from '../../../lib/tradeScope'
+import { coinCounts, userTradesTotals } from '../../../lib/userTradesView'
 import type { AdminUserSummary } from '../../../types/admin'
 import type { ExchangePillValue } from './ExchangeFilterPill'
 
@@ -35,21 +36,19 @@ interface UserPositionsTabProps {
   uniId: string
   exchange: ExchangePillValue
   summary: AdminUserSummary | null
+  /** Bumped by the page's Refresh: re-reads the lists too. */
+  version: number
 }
 
-/** "LTCUSDT (12)" options, most-traded first, after an "All" entry. */
-function countOptions(
-  values: string[],
-  allLabel: string,
-  label: (v: string) => string = (v) => v,
-): FilterSelectOption[] {
+/** "Name (12)" options, most-traded first, after an "All" entry. */
+function countOptions(values: string[], allLabel: string): FilterSelectOption[] {
   const counts = new Map<string, number>()
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1)
   return [
     { value: 'all', label: allLabel },
     ...[...counts.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([value, count]) => ({ value, label: label(value), count })),
+      .map(([value, count]) => ({ value, label: value, count })),
   ]
 }
 
@@ -69,17 +68,20 @@ export default function UserPositionsTab({
   uniId,
   exchange,
   summary,
+  version,
 }: UserPositionsTabProps) {
   const fetchPositions = useCallback(
     () => getAdminUserPositions(uniId, exchange),
-    [uniId, exchange],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the re-read trigger
+    [uniId, exchange, version],
   )
   const { data, loading, error, reload } = useApiData(fetchPositions, [
     fetchPositions,
   ])
 
   const f = useUrlFilters(DEFAULTS, { allowed: { date: DATE_PRESETS.map((p) => p.value) } })
-  const v = f.filters
+  // One coin whatever the exchange spells it (an older link may say LTC_USDT).
+  const v = { ...f.filters, coin: f.filters.coin === 'all' ? 'all' : coinKey(f.filters.coin) }
   const preset = v.date as DatePreset
   const range = rangeFor(preset, { from: v.from, to: v.to })
 
@@ -111,11 +113,14 @@ export default function UserPositionsTab({
 
   const coinOptions = useMemo(
     () =>
-      countOptions(
-        [...(data?.trades ?? []), ...(data?.positions ?? [])].map((t) => t.symbol.trim()),
-        'All coins',
-        displaySymbol,
-      ),
+      [
+        { value: 'all', label: 'All coins' },
+        ...coinCounts([...(data?.trades ?? []), ...(data?.positions ?? [])]).map(([value, count]) => ({
+          value,
+          label: displaySymbol(value),
+          count,
+        })),
+      ] satisfies FilterSelectOption[],
     [data],
   )
   // Open positions count too: a strategy whose first trade is still open
@@ -131,6 +136,19 @@ export default function UserPositionsTab({
       ),
     [data],
   )
+
+  // Dates narrow closed trades only, so a view with dates is about those.
+  const [list, setList] = useState<TradesTab>(v.date !== 'all' ? 'closed' : 'active')
+
+  // A coin or strategy picked under another exchange that this one never
+  // traded is let go, rather than left on over an empty list.
+  const { setMany } = f
+  const lostCoin = v.coin !== 'all' && !coinOptions.some((o) => o.value === v.coin)
+  const lostStrategy = v.strategy !== 'all' && !strategyOptions.some((o) => o.value === v.strategy)
+  useEffect(() => {
+    if (!data || exchange === 'all' || (!lostCoin && !lostStrategy)) return
+    setMany({ ...(lostCoin && { coin: 'all' }), ...(lostStrategy && { strategy: 'all' }) })
+  }, [data, exchange, lostCoin, lostStrategy, setMany])
 
   if (!data) {
     return (
@@ -154,12 +172,25 @@ export default function UserPositionsTab({
     })
   }
   const narrowed = chips.length > 0
-  // realized_pnl is after fees (the exchange's own figure for the trade).
-  const pnl = trades.reduce((sum, t) => sum + (t.realized_pnl ?? 0), 0)
+  // After fees (realized_pnl is the exchange's own figure for the trade).
+  const totals = userTradesTotals(trades, positions)
+  const pnl = totals.realized
 
   return (
     <>
-      {summary && (
+      {narrowed ? (
+        // The boxes describe the rows listed under them (2026-12-28).
+        <PnlOverview
+          realized={totals.realized}
+          unrealized={totals.unrealized}
+          total={totals.total}
+          realizedPct={totals.pct}
+          hints={{
+            realized: `From the ${trades.length.toLocaleString()} closed ${trades.length === 1 ? 'trade' : 'trades'} in this view`,
+            unrealized: v.date === 'all' ? 'From the open positions in this view' : 'Open right now, whatever the dates',
+          }}
+        />
+      ) : summary && (
         <PnlOverview
           realized={summary.realized_pnl}
           unrealized={summary.unrealized_pnl}
@@ -197,9 +228,10 @@ export default function UserPositionsTab({
                 preset={preset}
                 from={v.from}
                 to={v.to}
-                onChange={(d) =>
+                onChange={(d) => {
+                  if (d.preset !== 'all') setList('closed')
                   f.setMany(d.preset === 'custom' ? { date: d.preset, from: d.from, to: d.to } : { date: d.preset, from: '', to: '' })
-                }
+                }}
               />
             </FilterGroup>
           </div>
@@ -211,8 +243,8 @@ export default function UserPositionsTab({
         positions={positions}
         trades={trades}
         viewKey={`${exchange}|${scopeKey(scope)}`}
-        // A link that arrives with dates is about closed trades.
-        initialTab={v.date !== 'all' ? 'closed' : 'active'}
+        tab={list}
+        onTab={setList}
         note={
           v.date !== 'all'
             ? 'Dates narrow closed trades. Open positions have not closed yet, so they follow the coin and the strategy only.'

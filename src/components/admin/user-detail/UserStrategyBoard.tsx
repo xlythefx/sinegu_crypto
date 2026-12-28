@@ -202,7 +202,7 @@ export default function UserStrategyBoard({ uniId, board, period, loading, updat
   const grid = showOpen ? GRID_OPEN : GRID_PLAIN
   const rows = board ? sortStrategies(board.strategies, sort.by, sort.dir) : []
   const range = periodRange(period)
-  const view = { exchange: board?.exchange ?? 'all', from: range.from, to: range.to }
+  const view = { exchange: board?.exchange ?? 'all', from: range.from, to: range.to, period }
   const back = { back: `${location.pathname}${location.search}`, backLabel: 'Back to the profile' }
 
   const pickSort = (by: ScoreSort) =>

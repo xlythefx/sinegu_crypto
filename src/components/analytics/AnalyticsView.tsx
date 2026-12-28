@@ -217,8 +217,10 @@ export default function AnalyticsView({
   const pickStrategy = (key: string) =>
     url.setMany(pickedStrategy === key ? { strats: '' } : { strats: key, stratMode: 'include' })
 
+  // Clearing goes back to "show only what I click" too: left on Exclude, the
+  // next coin clicked was hidden instead of shown (2026-12-28).
   const clearAll = () => {
-    url.setMany({ since: '', until: '', coins: '', strats: '' })
+    url.setMany({ since: '', until: '', coins: '', coinMode: 'include', strats: '', stratMode: 'include' })
     setExchange('all')
   }
 
@@ -521,13 +523,13 @@ export default function AnalyticsView({
         symbolMode={symbolMode}
         onSymbolToggle={(value) => url.set('coins', toggle(symbolList, value).join(','))}
         onSymbolMode={changeSymbolMode}
-        onSymbolsClear={() => url.set('coins', '')}
+        onSymbolsClear={() => changeSymbolMode('include')}
         strategyOptions={strategyOptions}
         strategies={strategies}
         strategyMode={strategyMode}
         onStrategyToggle={(value) => url.set('strats', toggle(strategyList, value).join('|'))}
         onStrategyMode={changeStrategyMode}
-        onStrategiesClear={() => url.set('strats', '')}
+        onStrategiesClear={() => changeStrategyMode('include')}
         onClearAll={clearAll}
         foldable={subpages}
       />

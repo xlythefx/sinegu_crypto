@@ -17,6 +17,8 @@ interface UserActivityTabProps {
   /** `?section=` — which of the three is shown. */
   section: ActivitySection
   onSection: (next: ActivitySection) => void
+  /** Bumped by the page's Refresh. */
+  version: number
   /** A read-only collaborator reads sign-up info only (the API refuses the rest). */
   readOnly: boolean
 }
@@ -27,19 +29,19 @@ interface UserActivityTabProps {
  * to the person, and how they signed up and sign in. Timeline and Sign-up
  * info each had a tab of their own; the signals sat in the middle of Overview.
  */
-export default function UserActivityTab({ uniId, name, section, onSection, readOnly }: UserActivityTabProps) {
-  if (readOnly) return <UserSignupTab uniId={uniId} />
+export default function UserActivityTab({ uniId, name, section, onSection, version, readOnly }: UserActivityTabProps) {
+  if (readOnly) return <UserSignupTab uniId={uniId} version={version} />
 
   return (
     <div className="flex flex-col gap-stack">
       <Tabs tabs={SECTIONS} active={section} onChange={onSection} label="Activity" />
       <div key={section} className="animate-[fadeup_0.35s_ease-out]">
         {section === 'timeline' ? (
-          <UserTimelineTab uniId={uniId} name={name} />
+          <UserTimelineTab uniId={uniId} version={version} name={name} />
         ) : section === 'signup' ? (
-          <UserSignupTab uniId={uniId} />
+          <UserSignupTab uniId={uniId} version={version} />
         ) : (
-          <UserSignalsCard uniId={uniId} name={name} />
+          <UserSignalsCard uniId={uniId} version={version} name={name} />
         )}
       </div>
     </div>

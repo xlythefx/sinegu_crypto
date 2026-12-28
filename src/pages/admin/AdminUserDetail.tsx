@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -30,13 +30,16 @@ import { useSessionUser } from '../../hooks/useSessionUser'
 import { isCollaborator } from '../../lib/roles'
 import { usersListPath } from '../../lib/adminUsersReturn'
 import {
+  EXCHANGE_SCOPED,
   SCORE_PERIODS,
+  exchangeInView,
   resolveUserTab,
   scorePeriod,
   type ActivitySection,
   type ScorePeriod,
   type UserTab,
 } from '../../lib/userScoreboard'
+import { carriedStrategy } from '../../lib/userTradesView'
 import {
   getAdminUserDailyPnl,
   getAdminUserDetail,
@@ -65,9 +68,6 @@ const TABS: TabItem<UserTab>[] = [
  */
 const COLLABORATOR_TABS: readonly UserTab[] = ['overview', 'analytics', 'activity']
 
-/** Tabs whose content the exchange pill scopes; the others ignore it. */
-const EXCHANGE_SCOPED: readonly UserTab[] = ['overview', 'trades', 'billing']
-
 /**
  * Admin drill-down into one user (regrouped 2026-12-28, after Dima could not
  * find how the Sub-master's new strategies and coins were doing):
@@ -93,6 +93,8 @@ const EXCHANGE_SCOPED: readonly UserTab[] = ['overview', 'trades', 'billing']
  * positions, invoices), so "MEXC" shows exactly what the user sees under
  * their own MEXC pill. It is offered only to someone with accounts on more
  * than one exchange; for everyone else "All" is the only answer there is.
+ * It lives in the address as `?venue=`, the key Analytics' own exchange filter
+ * uses, so the two are one choice and a reload or Back keeps it.
  * Overview's period (`?period=7d|30d|month|all`, UTC days) narrows closed
  * trades only: the balance and open positions are always "now".
  */
@@ -126,12 +128,22 @@ export default function AdminUserDetail() {
       },
       { replace: true },
     )
-  const setTab = (next: UserTab) => patch({ tab: next === 'overview' ? null : next, section: null })
+  // The strategy last handed from Trades to Analytics (see carriedStrategy).
+  const carried = useRef<string | null>(null)
+  const setTab = (next: UserTab) => {
+    const changes: Record<string, string | null> = { tab: next === 'overview' ? null : next, section: null }
+    if (tab === 'trades' && next === 'analytics') {
+      const strategy = carriedStrategy(params, carried.current)
+      if (strategy) Object.assign(changes, { strats: strategy, stratMode: 'include' })
+      carried.current = params.get('strategy')
+    }
+    patch(changes)
+  }
   const setSection = (next: ActivitySection) =>
     patch({ tab: 'activity', section: next === 'signals' ? null : next })
   const setPeriod = (next: ScorePeriod) => patch({ period: next === 'all' ? null : next })
 
-  const [exchange, setExchange] = useState<ExchangePillValue>('all')
+  const setExchange = (next: ExchangePillValue) => patch({ venue: next === 'all' ? null : next })
   const [cardOpen, setCardOpen] = useState(false)
   // Bumped by the header's Refresh / status actions: every fetcher below
   // depends on it, so one bump re-reads the whole page (calendar included).
@@ -140,6 +152,15 @@ export default function AdminUserDetail() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the re-read trigger
   const fetchDetail = useCallback(() => getAdminUserDetail(uniId), [uniId, version])
+  const { data: user, loading, error, reload } = useApiData(fetchDetail, [
+    fetchDetail,
+  ])
+  // One exchange (or none) leaves the pill nothing to choose between. A
+  // collaborator's payload has no account list, so they keep the pill.
+  const manyExchanges =
+    user?.accounts === undefined || new Set(user.accounts.map((a) => a.exchange)).size > 1
+  const exchange = exchangeInView(params.get('venue'), tab, manyExchanges)
+
   const fetchSummary = useCallback(
     () => getAdminUserSummary(uniId, exchange),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the re-read trigger
@@ -151,13 +172,12 @@ export default function AdminUserDetail() {
     [uniId, exchange, version],
   )
 
-  const { data: user, loading, error, reload } = useApiData(fetchDetail, [
-    fetchDetail,
-  ])
-  const { data: summary, loading: summaryLoading } = useApiData(fetchSummary, [
+  const { data: lastSummary, loading: summaryLoading } = useApiData(fetchSummary, [
     fetchSummary,
   ])
-  const { data: days } = useApiData(fetchDays, [fetchDays])
+  // Until the newly picked exchange answers, the last one's figures are not shown under its name.
+  const summary = lastSummary?.exchange === exchange ? lastSummary : null
+  const { data: days, loading: daysLoading } = useApiData(fetchDays, [fetchDays])
   const fetchAnalytics = useCallback(
     (query: AnalyticsFilters) => getAdminUserAnalytics(uniId, query),
     [uniId],
@@ -179,10 +199,6 @@ export default function AdminUserDetail() {
     )
   }
 
-  // One exchange (or none) leaves the pill nothing to choose between. A
-  // collaborator's payload has no account list, so they keep the pill.
-  const manyExchanges =
-    user.accounts === undefined || new Set(user.accounts.map((a) => a.exchange)).size > 1
   const scoped = manyExchanges && EXCHANGE_SCOPED.includes(tab)
 
   return (
@@ -203,7 +219,7 @@ export default function AdminUserDetail() {
         actions={
           // Every staff role, collaborators included: a shareable, name-free,
           // percentage-only card built from the calendar days.
-          <button type="button" className={CARD_BTN} onClick={() => setCardOpen(true)} disabled={!days}>
+          <button type="button" className={CARD_BTN} onClick={() => setCardOpen(true)} disabled={!days || daysLoading}>
             <ImageDown size={15} aria-hidden="true" />
             P&L card
           </button>
@@ -269,6 +285,7 @@ export default function AdminUserDetail() {
               uniId={uniId}
               name={user.name || ''}
               section={section}
+              version={version}
               onSection={setSection}
               readOnly={readOnly}
             />
@@ -278,6 +295,7 @@ export default function AdminUserDetail() {
               user={{ name: user.name || null, email: user.email || null }}
               fetchAnalytics={fetchAnalytics}
               withInvoices={!readOnly}
+              version={version}
               accounts={readOnly ? undefined : (user.accounts ?? [])}
               trading={user.standing?.trading ?? null}
             />
@@ -288,6 +306,7 @@ export default function AdminUserDetail() {
               exchange={exchange}
               summary={summary}
               summaryLoading={summaryLoading}
+              version={version}
               onUpdated={reload}
             />
           ) : (
@@ -295,6 +314,7 @@ export default function AdminUserDetail() {
               uniId={uniId}
               exchange={exchange}
               summary={summary}
+              version={version}
             />
           )}
         </div>

@@ -30,6 +30,9 @@ interface UserTradesCardProps {
   viewKey: string
   /** Which list opens first. */
   initialTab?: TradesTab
+  /** The list shown, when the caller switches it too (picking dates opens Closed). */
+  tab?: TradesTab
+  onTab?: (next: TradesTab) => void
   /** Title row above the switch (the Analytics tab names the list there). */
   header?: ReactNode
   /** A line under the switch, e.g. what the dates do and do not narrow. */
@@ -48,10 +51,14 @@ export default function UserTradesCard({
   trades,
   viewKey,
   initialTab = 'active',
+  tab: shownTab,
+  onTab,
   header,
   note,
 }: UserTradesCardProps) {
-  const [tab, setTab] = useState<TradesTab>(initialTab)
+  const [ownTab, setOwnTab] = useState<TradesTab>(initialTab)
+  const tab = shownTab ?? ownTab
+  const setTab = onTab ?? setOwnTab
   const [closedBy, setClosedBy] = useState<ClosedByFilter>('all')
   // The page belongs to the view it was turned in: a new view (or a new
   // "Closed by") starts again at page 1, with no effect to reset it.

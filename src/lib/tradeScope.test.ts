@@ -81,3 +81,18 @@ describe('trade scope (the Analytics filters, client-side)', () => {
     expect(scopeKey(scope({ from: '2026-11-01' }))).not.toBe(scopeKey(OPEN_SCOPE))
   })
 })
+
+describe('one coin whatever the exchange spells it', () => {
+  it('matches MEXC\'s LTC_USDT when LTCUSDT is picked, and the other way round', () => {
+    const mexc = { exchange: 'mexc', symbol: 'LTC_USDT' } as const
+    expect(tradeInScope(trade(mexc), scope({ symbols: ['LTCUSDT'] }))).toBe(true)
+    expect(positionInScope(position(mexc), scope({ symbols: ['LTCUSDT'] }))).toBe(true)
+    expect(tradeInScope(trade(), scope({ symbols: ['LTC_USDT'] }))).toBe(true)
+  })
+
+  it('leaves both spellings out when the coin is excluded', () => {
+    const without = scope({ symbols: ['LTCUSDT'], symbolMode: 'exclude' })
+    expect(tradeInScope(trade({ symbol: 'LTC_USDT' }), without)).toBe(false)
+    expect(tradeInScope(trade({ symbol: 'SOLUSDT' }), without)).toBe(true)
+  })
+})

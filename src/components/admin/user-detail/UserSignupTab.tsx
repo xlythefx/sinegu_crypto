@@ -99,8 +99,9 @@ function Device({ event }: { event: AccessEvent }) {
  * Discord, the sign-up's own fingerprint (IP, country, device) and every
  * sign-in since. Every staff role sees it — the owner's call, IP included.
  */
-export default function UserSignupTab({ uniId }: { uniId: string }) {
-  const fetchInfo = useCallback(() => getAdminUserSignupInfo(uniId), [uniId])
+export default function UserSignupTab({ uniId, version }: { uniId: string; version: number }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` (the page's Refresh) is the re-read trigger
+  const fetchInfo = useCallback(() => getAdminUserSignupInfo(uniId), [uniId, version])
   const { data, loading, error, reload } = useApiData(fetchInfo, [fetchInfo])
 
   if (!data) {

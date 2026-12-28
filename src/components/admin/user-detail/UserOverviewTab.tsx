@@ -132,7 +132,7 @@ export default function UserOverviewTab({
         </div>
 
         {/* Is the bot trading for them: the tally here, each signal in Activity (full admins). */}
-        {!readOnly && <UserSignalsLine uniId={uniId} onOpen={onOpenSignals} />}
+        {!readOnly && <UserSignalsLine uniId={uniId} version={version} onOpen={onOpenSignals} />}
       </div>
     </>
   )

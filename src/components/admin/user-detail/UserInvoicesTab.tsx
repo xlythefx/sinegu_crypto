@@ -7,7 +7,8 @@ import { useApiData } from '../../../hooks/useApiData'
 import { getAdminUserInvoices } from '../../../services/admin'
 import { getApiErrorMessage } from '../../../services/api'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../../../lib/format'
-import type { Invoice } from '../../../lib/billing'
+import { invoiceLabel, type Invoice } from '../../../lib/billing'
+import { INVOICE_STATE_PILL } from '../../../lib/invoiceStatus'
 import type { ExchangePillValue } from './ExchangeFilterPill'
 import PaidViaBadge from '../invoices/PaidViaBadge'
 import { paymentKind } from '../../../lib/paymentKind'
@@ -20,19 +21,6 @@ const PILL =
   'inline-block text-[10px] font-bold uppercase tracking-[0.05em] py-[3px] px-[9px] rounded-pill whitespace-nowrap'
 const VIEW_BTN =
   'inline-flex items-center gap-1.5 h-8 px-3 rounded-btn border border-border bg-surface2 text-[12px] font-semibold text-text cursor-pointer transition-colors hover:border-accent-line hover:text-accent'
-
-/** Overdue is a flag on an unpaid row with something to pay. */
-function isOverdue(inv: Invoice): boolean {
-  return inv.status !== 'paid' && inv.isOverdue && inv.totalFee > 0
-}
-
-function statusPill(inv: Invoice) {
-  if (inv.status === 'paid')
-    return { label: 'Paid', cls: 'bg-[color-mix(in_srgb,var(--green)_16%,transparent)] text-green' }
-  if (isOverdue(inv))
-    return { label: 'Overdue', cls: 'bg-[color-mix(in_srgb,var(--red)_16%,transparent)] text-red' }
-  return { label: 'Outstanding', cls: 'bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] text-accent' }
-}
 
 function Stat({
   label,
@@ -65,6 +53,8 @@ interface UserInvoicesTabProps {
   uniId: string
   /** The page's exchange pill — invoices are per exchange. */
   exchange: ExchangePillValue
+  /** Bumped by the page's Refresh. */
+  version: number
   user: { name: string | null; email: string | null }
 }
 
@@ -75,10 +65,11 @@ interface UserInvoicesTabProps {
  * exactly as the customer's copy does. Read-only: marking paid or deleting
  * stays on Invoice History, linked from the header.
  */
-export default function UserInvoicesTab({ uniId, exchange, user }: UserInvoicesTabProps) {
+export default function UserInvoicesTab({ uniId, exchange, version, user }: UserInvoicesTabProps) {
   const fetchInvoices = useCallback(
     () => getAdminUserInvoices(uniId, exchange),
-    [uniId, exchange],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the re-read trigger
+    [uniId, exchange, version],
   )
   const { data, loading, error } = useApiData(fetchInvoices, [fetchInvoices])
   const navigate = useNavigate()
@@ -89,9 +80,10 @@ export default function UserInvoicesTab({ uniId, exchange, user }: UserInvoicesT
   const invoices = data ?? []
 
   const billed = invoices.reduce((s, i) => s + i.totalFee, 0)
-  const paid = invoices.filter((i) => i.status === 'paid')
-  const unpaid = invoices.filter((i) => i.status !== 'paid' && i.totalFee > 0)
-  const overdue = unpaid.filter(isOverdue)
+  // By state, not the stored status: a $0 month is stored `paid`, but nothing was.
+  const paid = invoices.filter((i) => i.state === 'paid')
+  const unpaid = invoices.filter((i) => i.state === 'overdue' || i.state === 'outstanding')
+  const overdue = unpaid.filter((i) => i.state === 'overdue')
 
   return (
     <div className="flex flex-col gap-stack">
@@ -169,7 +161,6 @@ export default function UserInvoicesTab({ uniId, exchange, user }: UserInvoicesT
                 </thead>
                 <tbody>
                   {invoices.map((inv) => {
-                    const pill = statusPill(inv)
                     return (
                       <tr key={`${inv.exchange}-${inv.id}`} className="transition-colors hover:bg-surface2">
                         <td className={TD}>
@@ -194,13 +185,13 @@ export default function UserInvoicesTab({ uniId, exchange, user }: UserInvoicesT
                         <td className={`${TD} font-mono font-bold`}>{fmtMoney(inv.totalFee)}</td>
                         <td className={TD}>
                           <span className="inline-flex items-center gap-1.5 flex-wrap">
-                        <span className={`${PILL} ${pill.cls}`}>{pill.label}</span>
-                        {inv.status === 'paid' && inv.totalFee > 0 && (
+                        <span className={`${PILL} ${INVOICE_STATE_PILL[inv.state]}`}>{invoiceLabel(inv)}</span>
+                        {inv.state === 'paid' && (
                           <PaidViaBadge kind={paymentKind(inv.paymentProvider)} />
                         )}
                       </span>
                         </td>
-                        <td className={`${TD} font-mono text-[12px] ${isOverdue(inv) ? 'text-red' : 'text-muted'}`}>
+                        <td className={`${TD} font-mono text-[12px] ${inv.state === 'overdue' ? 'text-red' : 'text-muted'}`}>
                           {inv.dueDate ? fmtMediumDate(inv.dueDate) : '—'}
                         </td>
                         <td className={`${TD} font-mono text-[12px] text-muted`}>

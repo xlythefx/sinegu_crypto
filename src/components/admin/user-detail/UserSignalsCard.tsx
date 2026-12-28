@@ -36,8 +36,9 @@ function outcome(s: CustomerSignal): { label: string; cls: string } {
  * plain words — and a 7-day tally (the admin audit, 2026-11-11). Each line
  * names the strategy that sent it (2026-12-28). Full admins.
  */
-export default function UserSignalsCard({ uniId, name, limit = 30 }: { uniId: string; name: string; limit?: number }) {
-  const fetchSignals = useCallback(() => getAdminUserSignals(uniId, limit), [uniId, limit])
+export default function UserSignalsCard({ uniId, name, version, limit = 30 }: { uniId: string; name: string; version: number; limit?: number }) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` (the page's Refresh) is the re-read trigger
+  const fetchSignals = useCallback(() => getAdminUserSignals(uniId, limit), [uniId, limit, version])
   const { data, loading, error } = useApiData(fetchSignals, [fetchSignals])
   const tally = data?.last_7_days
 

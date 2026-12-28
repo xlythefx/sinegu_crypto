@@ -7,6 +7,8 @@ interface PnlOverviewProps {
   total: number
   /** The closed trades' return in view — the days' % added (the API's). */
   realizedPct: number | null
+  /** What each box covers, when it is not the whole account (a filtered list). */
+  hints?: { realized: string; unrealized: string }
 }
 
 /** The 3 PNL tiles: Realized / Unrealized / Total. Realized carries its
@@ -17,19 +19,20 @@ export default function PnlOverview({
   unrealized,
   total,
   realizedPct,
+  hints,
 }: PnlOverviewProps) {
   const tiles: { label: string; value: number; hint: string; icon: typeof Coins; pct: number | null }[] = [
     {
       label: 'REALIZED PNL',
       value: realized,
-      hint: 'From closed positions',
+      hint: hints?.realized ?? 'From closed positions',
       icon: Coins,
       pct: realizedPct,
     },
     {
       label: 'UNREALIZED PNL',
       value: unrealized,
-      hint: 'From open positions',
+      hint: hints?.unrealized ?? 'From open positions',
       icon: TrendingUp,
       pct: null,
     },

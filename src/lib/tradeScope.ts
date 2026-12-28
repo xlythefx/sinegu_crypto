@@ -8,10 +8,12 @@
  * Rules copied from the API, so the two cannot drift:
  * - a close's DAY is the first 10 characters of `closed_at` (a UTC string),
  *   both ends inclusive, '' = open-ended;
- * - a ticker matches on the trimmed symbol, exactly;
+ * - a ticker matches by `coinKey`, so Binance's LTCUSDT and MEXC's LTC_USDT
+ *   are one coin (compared as written until 2026-12-28, which dropped MEXC);
  * - a trade with no strategy is "Untagged", so it can be picked too;
  * - an empty chip selection passes everything, whatever its mode.
  */
+import { coinKey } from './chart'
 import type { AdminOpenPosition, AdminPastTrade } from '../types/admin'
 import type { ChipMode } from '../types/analytics'
 
@@ -52,6 +54,10 @@ function passes(selected: string[], mode: ChipMode, value: string): boolean {
   return mode === 'include' ? has : !has
 }
 
+function passesCoin(scope: TradeScope, symbol: string | null | undefined): boolean {
+  return passes(scope.symbols.map(coinKey), scope.symbolMode, coinKey(symbol ?? ''))
+}
+
 function inExchange(scope: TradeScope, exchange: string | undefined): boolean {
   return scope.exchange === 'all' || (exchange ?? 'binance') === scope.exchange
 }
@@ -69,7 +75,7 @@ export function tradeInScope(t: ScopedTrade, scope: TradeScope): boolean {
     inExchange(scope, t.exchange) &&
     (scope.from === '' || day >= scope.from) &&
     (scope.to === '' || day <= scope.to) &&
-    passes(scope.symbols, scope.symbolMode, (t.symbol ?? '').trim()) &&
+    passesCoin(scope, t.symbol) &&
     passes(scope.strategies, scope.strategyMode, strategyKey(t.strategy))
   )
 }
@@ -80,7 +86,7 @@ export function tradeInScope(t: ScopedTrade, scope: TradeScope): boolean {
  * closes — the same reason the API leaves unrealized P&L out of a chip view.
  */
 export function positionInScope(p: AdminOpenPosition, scope: TradeScope): boolean {
-  return inExchange(scope, p.exchange) && passes(scope.symbols, scope.symbolMode, (p.symbol ?? '').trim())
+  return inExchange(scope, p.exchange) && passesCoin(scope, p.symbol)
 }
 
 /** A stable string for a scope — a React key, or a "did the view change" test. */
