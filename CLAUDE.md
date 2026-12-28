@@ -371,6 +371,12 @@ wrong); invoice/pause 72 h. Rules:
   then says so: `'team'` = email subject "Paid, but trading is still OFF" + a
   Telegram reminder, and the customer's receipt names support; `'owing'` =
   another bill still holds it. Pinned by `InvoicePaidStillOffTest`.
+- **Switched off by hand survives a reconnect (the user, 2026-12-28).** The
+  same switch stamps `{x}_accounts.switched_off_at`; `store()` reads it over
+  every row the owner has on that venue (disconnected ones included), so the
+  same key or a new one comes back `enabled = 0`. Only an admin's switch-on
+  clears it, on all of them. A billing pause and the suspended sweep never
+  set it. Pinned by `ReconnectKeepsSwitchOffTest`.
 - **A bill under $5 is not sent, it moves on (the user, 2026-12-28).**
   `InvoiceService::withMinimum`, `payments.min_invoice_usd`
   (`BILLING_MIN_INVOICE`, default 5). Such a month is a $0 row (`paid`,

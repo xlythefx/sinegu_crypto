@@ -14,6 +14,26 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'reconnect-keeps-switched-off',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'Exchange accounts',
+    title: 'A customer we switched off can no longer switch themselves back on by reconnecting',
+    summary:
+      'If the team switched an account off, the customer could disconnect it and connect it again, and it came back trading. Now it stays off until one of us switches it on.',
+    howItWorks: [
+      'It works for the same key and for a new key on the same exchange.',
+      'The customer sees that our team has switched trading off, with the support email and Telegram.',
+      'The “connected an exchange” email to the team then says “trading is still OFF”.',
+      'To let them trade again: Admin → API Keys → the account → switch it on.',
+      'Nothing changes for a customer who was only paused for an unpaid bill and has paid it.',
+    ],
+    technical: [
+      '{x}_accounts.switched_off_at, set and cleared by AdminApiKeyController::update, read by ExchangeAccountController::store over every row the owner has on that exchange. Tests: ReconnectKeepsSwitchOffTest.',
+    ],
+    links: [{ label: 'API Keys', href: '/admin/api-keys' }],
+  },
+  {
     id: 'small-bills-move-on',
     date: '2026-12-28',
     kind: 'new',

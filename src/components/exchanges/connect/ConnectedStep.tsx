@@ -3,6 +3,7 @@ import { CheckCircle2, LayoutDashboard, Wallet } from 'lucide-react'
 import type { ExchangeAccount } from '../../../types/exchanges'
 import { EXCHANGE_COPY } from '../exchangeCopy'
 import { exchangeOf } from '../meta'
+import { SUPPORT_EMAIL, SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from '../../../lib/company'
 import { GHOST_BTN, PRIMARY_BTN } from './classes'
 
 interface ConnectedStepProps {
@@ -44,14 +45,31 @@ export default function ConnectedStep({
           history came back with it.
         </p>
       )}
-      <p className="mt-1.5 max-w-[440px] text-[13px] leading-[1.6] text-muted">
-        {account.demo
-          ? `This account trades the ${market} testnet with play money — a safe way to watch the strategy work before committing real funds.`
-          : `The bot will trade this account on ${market} from the next signal.`}
-      </p>
+      {/* Switched off by the team: connecting again does not switch it on. */}
+      {!account.enabled && (
+        <p className="mt-3 max-w-[440px] rounded-field border border-accent-line bg-accent-soft px-3.5 py-2.5 text-[13px] leading-[1.6] text-text">
+          Trading is switched off on this account by our team, so the bot will
+          not trade it yet. To switch it back on, write to{' '}
+          <a className="font-semibold text-accent underline" href={`mailto:${SUPPORT_EMAIL}`}>
+            {SUPPORT_EMAIL}
+          </a>{' '}
+          or{' '}
+          <a className="font-semibold text-accent underline" href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noreferrer">
+            {SUPPORT_TELEGRAM_HANDLE}
+          </a>{' '}
+          on Telegram.
+        </p>
+      )}
+      {account.enabled && (
+        <p className="mt-1.5 max-w-[440px] text-[13px] leading-[1.6] text-muted">
+          {account.demo
+            ? `This account trades the ${market} testnet with play money — a safe way to watch the strategy work before committing real funds.`
+            : `The bot will trade this account on ${market} from the next signal.`}
+        </p>
+      )}
 
       <ul className="mt-5 flex w-full max-w-[460px] flex-col gap-2.5 text-left">
-        {NEXT_STEPS.map((step) => (
+        {(account.enabled ? NEXT_STEPS : NEXT_STEPS.slice(0, 1)).map((step) => (
           <li
             key={step}
             className="flex items-start gap-2.5 rounded-field border border-border bg-surface2 px-3.5 py-2.5 text-[12.5px] leading-[1.55] text-muted"
