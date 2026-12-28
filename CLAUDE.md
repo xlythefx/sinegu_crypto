@@ -1627,7 +1627,10 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
     RUNE stay PAUSED. On arming, V3 sent its latest signals: BNB EXIT_LONG (2433, skipped) and a BTC BUY
     (2434, filled 0.005), so the sub-master holds a V3 BTC long from the start. Label "ANN Strategy V3
     (QL)", no engine change. QuantLab backup `live_alerts.json.20261223-before-v3-btc-bnb-submaster`.
-    The ETH + RUNE asset rows still allow the sub-master feed, but no sub-master rule sends them.
+    The RUNE asset row still allows the sub-master feed, but no sub-master rule sends it.
+  - **ETH back ON on 2026-12-28 07:52 UTC (owner, Dima asked)**: `ANN Strategy V3 ETHUSDT.P 15m - Pixel Alpha
+    Sub-master` re-armed, same settings, flat, nothing sent on arming. V3 runs on BTC, BNB and ETH; RUNE stays
+    PAUSED. QuantLab backup `live_alerts.json.20261228-before-v3-eth-submaster-resume`.
 - **The Grok connector knows it** (2026-12-08): `who=submaster` (closed
   trades, accounts, users — `Props::WHO`; `who=staff` excludes it,
   `Props::NOT_STAFF`), `feed=submaster` on the signal tools, a `submaster`
