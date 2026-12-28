@@ -1,4 +1,5 @@
 import { AlertCircle, Calendar, Clock, DollarSign, Receipt, TrendingUp } from 'lucide-react'
+import { MARK_RULE } from '../../lib/billing'
 
 const SECTIONS = [
   {
@@ -14,7 +15,7 @@ const SECTIONS = [
   {
     icon: TrendingUp,
     title: 'High-Water Mark (HWM)',
-    body: 'Your high-water mark is your account’s best level so far. Each invoice sets it; the next one only charges on gains above it, so you never pay twice on the same profit.',
+    body: `Your high-water mark is your account’s best level so far. ${MARK_RULE}`,
   },
   {
     icon: Clock,

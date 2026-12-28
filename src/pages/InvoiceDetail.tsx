@@ -34,7 +34,7 @@ import { createStripeCheckout, getPaymentMethods } from '../services/payments'
 import { ApiError, getApiErrorMessage } from '../services/api'
 import type { PaymentMethods } from '../types/payments'
 import ConfirmModal from '../components/ui/ConfirmModal'
-import { capitalFlowNote, feeShareLabel, hasFee, type Invoice } from '../lib/billing'
+import { capitalFlowNote, feeShareLabel, hasFee, MARK_RULE, type Invoice } from '../lib/billing'
 import { INVOICE_STATE_LABEL, INVOICE_STATE_PILL } from '../lib/invoiceStatus'
 import { paymentKind } from '../lib/paymentKind'
 import PaidViaBadge from '../components/admin/invoices/PaidViaBadge'
@@ -648,8 +648,7 @@ export default function InvoiceDetail() {
               </p>
             )}
             <p className="text-[12px] text-muted mt-3.5 leading-[1.5]">
-              Future fees are charged only on gains above the new high-water mark —
-              you never pay twice on the same profit.
+              This is your new high-water mark. {MARK_RULE}
             </p>
           </section>
 
@@ -717,7 +716,7 @@ export default function InvoiceDetail() {
             {!fee && (
               <p className="text-[12px] text-muted mt-3.5 pt-3.5 border-t border-hair">
                 {invoice.belowMark
-                  ? 'This month made a profit, but the account is still below its high-water mark (its previous best), so no fee is charged. A fee applies only to profit above that mark.'
+                  ? 'This month made a profit, but the account is still below its high-water mark (its previous best), so no fee is charged. A fee is due only for a month that ends above that mark.'
                   : 'No profit was made this period, so no performance fee is charged.'}
               </p>
             )}

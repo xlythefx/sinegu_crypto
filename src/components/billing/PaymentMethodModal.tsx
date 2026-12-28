@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import CopyState from '../ui/CopyState'
 import { fmtCryptoAmount, fmtMoney, fmtSignedPct, formatDate } from '../../lib/format'
-import { daysUntilDue, feeShareLabel, type Invoice } from '../../lib/billing'
+import { daysUntilDue, feeShareLabel, MARK_RULE, type Invoice } from '../../lib/billing'
 import {
   FALLBACK_CRYPTOCURRENCIES,
   createCoinsbuyDeposit,
@@ -618,8 +618,7 @@ export default function PaymentMethodModal({
             <p className="text-[11.5px] text-muted leading-[1.5] mt-2.5">
               Your high-water mark is now{' '}
               {invoice.hwmAfter != null ? fmtMoney(invoice.hwmAfter) : 'at its new level'}.
-              Future fees are only charged on gains above it, so you never pay
-              twice on the same profit.
+              {MARK_RULE}
             </p>
           </section>
 

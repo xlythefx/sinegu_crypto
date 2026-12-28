@@ -253,7 +253,7 @@ export default function InvoiceWorkings({ invoice: inv }: { invoice: Invoice }) 
                 ? `The higher of the two values above, then moved by the ${fmtMoney(flow)} ${
                     flow < 0 ? 'withdrawn' : 'deposited'
                   }, so next month is measured on the money still in the account.`
-                : 'The higher of the two values above. Next month is billed only on gains above it.'
+                : 'The higher of the two values above. Next month is billed only if the account ends above it.'
             }
             value={fmtMoney(inv.hwmAfter)}
           />

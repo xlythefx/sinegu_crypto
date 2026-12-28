@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { COMPANY, OFFICE, VAT_RATE } from '../../lib/company'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct, fmtMediumDate } from '../../lib/format'
-import { capitalFlowNote, feeShareLabel, hasFee, type Invoice } from '../../lib/billing'
+import { capitalFlowNote, feeShareLabel, hasFee, MARK_RULE, type Invoice } from '../../lib/billing'
 import { EXCHANGE_META } from '../exchanges/meta'
 
 /**
@@ -519,9 +519,9 @@ export default function InvoiceDocumentModal({
               </p>
               <p className="text-[12.5px] leading-[1.65]" style={{ color: INK_SOFT }}>
                 {termDays != null && `Payment terms: Net ${termDays}. `}
-                Fees are charged only on profit above your high-water mark of{' '}
-                {invoice.hwmBefore != null ? fmtMoney(invoice.hwmBefore) : 'your starting capital'}
-                {' '}— you never pay twice on the same gains.{' '}
+                Your high-water mark for this month was{' '}
+                {invoice.hwmBefore != null ? fmtMoney(invoice.hwmBefore) : 'your starting capital'}.{' '}
+                {MARK_RULE}{' '}
                 {flowNote && `${flowNote} `}
                 {paid
                   ? 'This billing period is settled. Thank you.'

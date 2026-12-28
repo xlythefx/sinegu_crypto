@@ -74,7 +74,7 @@ export const TRADING_BOT: LegalDocumentContent = {
         { kind: 'h3', text: '2.4 You watch, and get billed on profit' },
         {
           kind: 'p',
-          text: 'Positions, closed trades, realized and unrealized P&L and your performance history appear in your dashboard as they happen. At the end of the billing period we issue one invoice for 20% of the profit above your previous high-water mark. Nothing to cancel, nothing charged in a flat month.',
+          text: 'Positions, closed trades, realized and unrealized P&L and your performance history appear in your dashboard as they happen. At the end of the billing period we issue one invoice for 20% of the period’s closed profit, only if your account ended it above its high-water mark. Nothing to cancel, nothing charged in a flat month.',
         },
         {
           kind: 'note',
@@ -241,7 +241,7 @@ export const TRADING_BOT: LegalDocumentContent = {
         { kind: 'h3', text: '8.2 The high-water mark' },
         {
           kind: 'p',
-          text: 'Fees are charged above a high-water mark, so a losing period must be recovered before anything is billable again. You are never charged twice for the same profit, and you are never charged for climbing back out of a drawdown.',
+          text: 'The high-water mark is the highest value your account has reached at a previous month end. A month that ends at or below it costs nothing, so after a losing period you pay nothing until the account has made the loss back and gone higher. Once a month ends above the mark, the fee is worked out on that month’s whole closed profit, not only the part above the mark.',
         },
         { kind: 'h3', text: '8.3 How you pay' },
         {
@@ -344,5 +344,5 @@ export const TRADING_BOT: LegalDocumentContent = {
   ],
 
   acknowledgment:
-    'By connecting an exchange account to Pixel Alpha you confirm that you understand the bot trades automatically in your own account, that you keep custody of and responsibility for your funds, that trading futures can result in the loss of your capital, and that you are charged 20% of the profit made above your high-water mark and nothing otherwise.',
+    'By connecting an exchange account to Pixel Alpha you confirm that you understand the bot trades automatically in your own account, that you keep custody of and responsibility for your funds, that trading futures can result in the loss of your capital, and that you are charged 20% of the closed profit of a month that ends above your high-water mark and nothing otherwise.',
 }

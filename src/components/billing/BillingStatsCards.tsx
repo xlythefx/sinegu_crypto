@@ -1,6 +1,6 @@
 import { BarChart3, CheckCircle2, Clock, DollarSign } from 'lucide-react'
 import { fmtMoney } from '../../lib/format'
-import type { BillingStats } from '../../lib/billing'
+import { MARK_RULE, type BillingStats } from '../../lib/billing'
 
 const CARDS = [
   {
@@ -79,8 +79,7 @@ export default function BillingStatsCards({ stats }: { stats: BillingStats }) {
               {fmtMoney(stats.currentHWM)}
             </p>
             <p className="text-[12px] text-muted mt-1.5 max-w-[480px]">
-              Future fees are calculated only on gains above this level — you
-              never pay twice on the same profit.
+              {MARK_RULE}
             </p>
           </div>
         </div>

@@ -231,6 +231,16 @@ export function mapApiInvoice(row: ApiInvoice): Invoice {
 }
 
 /**
+ * How the high-water mark decides a fee, in the one wording every billing
+ * surface prints. The mark decides WHETHER a month is billed, never how much
+ * of it: a month that ends above it is billed on its whole closed profit, the
+ * part that won back an earlier loss included. So never "only the part above
+ * the mark" or "never twice on the same profit" (the user, 2026-12-28).
+ */
+export const MARK_RULE =
+  'You pay no fee until your account ends a month above it. When it does, the fee is worked out on that month’s whole closed profit, not only the part above the mark.'
+
+/**
  * One sentence on the month's deposits / withdrawals, or null when no money
  * moved. Shared by the invoice page, the printable document and the admin
  * view so all three say the same thing.

@@ -8,7 +8,7 @@ const FAQS = [
   },
   {
     q: 'How does the 20% fee actually work?',
-    a: 'We charge 20% of realized profit, measured against a high-water mark. If your account is flat or down for a period, you pay nothing. You’re only ever billed on new profit above your previous peak.',
+    a: 'We charge 20% of realized profit, measured against a high-water mark. If your account is flat or down for a period, you pay nothing. A month is billed only when your account ends it above its previous peak, and then on that month’s whole closed profit.',
   },
   {
     q: 'Which exchanges are supported?',

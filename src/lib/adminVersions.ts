@@ -14,6 +14,24 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'fee-sentence-corrected',
+    date: '2026-12-28',
+    kind: 'fixed',
+    area: 'Billing',
+    title: 'The billing pages now describe the fee exactly as it is charged',
+    summary:
+      'The billing page, the invoice and a few other pages said “you never pay twice on the same profit”. That is not always true, so the sentence is replaced with the real rule. What customers pay does not change.',
+    howItWorks: [
+      'The rule: no fee until the account ends a month above its best level so far. When it does, the fee is worked out on that month’s whole closed profit.',
+      'Example: the best level is $2,300. April loses $50 and ends at $2,250, so there is no fee. May makes $250 and ends at $2,500, so May’s bill is 20% of $250 = $50.',
+      'The FAQ already explained it this way. The “your invoice is ready” email now says “Profit on closed trades, after exchange fees” instead of “New profit above your previous high”.',
+    ],
+    technical: [
+      'One constant, MARK_RULE in lib/billing.ts, feeds the billing sidebar, stat card, invoice page, printed invoice and pay sheet. Also InvoiceWorkings, /v2, /trading-bot and the invoice-issued email.',
+    ],
+    links: [{ label: 'FAQ: fees and billing', href: '/faq' }],
+  },
+  {
     id: 'open-profit-out-of-the-mark',
     date: '2026-12-28',
     kind: 'fixed',

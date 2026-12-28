@@ -60,8 +60,8 @@ export default function PricingV2() {
                 <span className="mb-2 text-[16px] text-muted">of profit only</span>
               </div>
               <p className="mt-4 max-w-md text-[15.5px] text-muted">
-                Billed against a high-water mark, so you’re never charged twice on
-                the same gains. Connect, and start free.
+                Billed only for a month that ends above your account’s best level so
+                far. Connect, and start free.
               </p>
 
               <button
