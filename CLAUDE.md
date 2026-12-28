@@ -344,7 +344,14 @@ wrong); invoice/pause 72 h. Rules:
   regenerated** — a re-run must not overwrite a manual fee. Only an ENDED
   month (UTC) is accepted.
 - A disconnected account that traded in the month is NOT billed but named in
-  the summary ("bill by hand"). Bybit/MEXC are refused until they have a
+  the summary ("bill by hand"). By hand = Sandbox → Invoice Testing, which
+  lists disconnected accounts (`lib/billableAccounts`; `generate` with an
+  `account_id` and `manual` read them, `generate` with a `uni_id` never does);
+  its reminders use `PaymentReminder(disconnected: true)`, never "paused".
+- **A bill made late leaves 3 days to pay (the user, 2026-12-29)**, from P&L
+  as well as typed (`manualDueDate`); a bill already owed keeps its date when
+  it is made again. Making a bill by hand emails nobody. Pinned by
+  `InvoiceByHandTest`. Bybit/MEXC are refused until they have a
   `PnlSource`; `INVOICED_EXCHANGES` grows with them.
 - State `out/invoice_state.json`; first run after a firing time seeds without
   billing; catch-up 72 h, else a "missed" alert; unreachable API retried every

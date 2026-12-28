@@ -14,6 +14,29 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'bills-by-hand-old-months',
+    date: '2026-12-29',
+    kind: 'improved',
+    area: 'Billing',
+    title: 'Bills made by hand: 3 days to pay for an old month, and disconnected accounts can be billed',
+    summary:
+      'A bill you make by hand for an old month now gives the customer 3 days to pay. You can also bill an account that was disconnected.',
+    howItWorks: [
+      'Example: on 29 December you bill October from its profit. It is due on 1 January. Before, it was already past due, and the account was paused the same night.',
+      'A bill for the month that just ended is still due on the 4th. Making a bill again that the customer already owes does not give them extra days.',
+      'Admin → Sandbox → Invoice Testing now lists disconnected Binance accounts, marked “disconnected”. You can bill one from its profit or at a fee you type.',
+      'If that bill goes past due, the customer cannot connect an exchange account again until it is paid. The reminder emails say this instead of “trading is paused”.',
+      'The customer gets no email when you make a bill by hand, so tell them yourself.',
+    ],
+    technical: [
+      'InvoiceService::generateForAccount uses manualDueDate for a new or $0 row and keeps an owed row’s due_date. generate (by account_id) and manual resolve the account withTrashed; generate by uni_id stays connected only. PaymentReminder has a disconnected variant. lib/billableAccounts.ts. Tests: InvoiceByHandTest, billableAccounts.test.ts.',
+    ],
+    links: [
+      { label: 'Invoice Testing', href: '/admin/sandbox' },
+      { label: 'Invoice History', href: '/admin/invoices' },
+    ],
+  },
+  {
     id: 'terms-risk-fee-wording',
     date: '2026-12-29',
     kind: 'fixed',

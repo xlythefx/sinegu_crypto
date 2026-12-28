@@ -12,6 +12,7 @@ import {
 import { createManualInvoice, generateInvoices, updateInvoice } from '../../services/admin'
 import { getApiErrorMessage } from '../../services/api'
 import { fmtMoney, prevMonth } from '../../lib/format'
+import { billableAccountLabel, billableAccounts, defaultBillableAccount } from '../../lib/billableAccounts'
 import { useSessionUser } from '../../hooks/useSessionUser'
 import ConfirmModal from '../ui/ConfirmModal'
 import Tabs, { type TabItem } from '../ui/Tabs'
@@ -42,10 +43,13 @@ const MODES: TabItem<Mode>[] = [
 /**
  * Manual invoice workflow for the admin sandbox. Two modes:
  * - From P&L: pick a user + month, generate from their closed P&L (every
- *   account of theirs), preview the fees/HWM, and settle it by hand.
+ *   connected account of theirs, or the one picked), preview the fees/HWM,
+ *   and settle it by hand.
  * - Manual fee: pick ONE account + month and type the fee — a one-off charge,
  *   or a real payment test at a chosen amount. It replaces that month's unpaid
  *   invoice; the API refuses one that was paid.
+ * Both can bill a disconnected account, named one by one, and a bill for a
+ * month whose 4th has passed leaves 3 days to pay.
  */
 export default function SandboxInvoiceCard({ users }: { users: AdminUser[] }) {
   const me = useSessionUser()
@@ -60,26 +64,20 @@ export default function SandboxInvoiceCard({ users }: { users: AdminUser[] }) {
   const [payingId, setPayingId] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
 
-  // Manual invoices are Binance-only (the API's rule) and never on a
-  // disconnected account.
   const accounts = useMemo(
-    () =>
-      (users.find((u) => u.uni_id === uniId)?.accounts ?? []).filter(
-        (a) => a.exchange === 'binance' && !a.deleted_at,
-      ),
+    () => billableAccounts(users.find((u) => u.uni_id === uniId)?.accounts),
     [users, uniId],
   )
+  const anyConnected = accounts.some((a) => !a.deleted_at)
   const account = accounts.find((a) => String(a.id) === accountId)
   const fee = Number(amount)
   const feeValid = amount.trim() !== '' && Number.isFinite(fee) && fee >= 0.01
 
   const pickUser = (id: string) => {
     setUniId(id)
-    const binance = (users.find((u) => u.uni_id === id)?.accounts ?? []).filter(
-      (a) => a.exchange === 'binance' && !a.deleted_at,
-    )
     // One account is the common case — pick it rather than make them.
-    setAccountId(binance.length === 1 ? String(binance[0].id) : '')
+    const only = defaultBillableAccount(billableAccounts(users.find((u) => u.uni_id === id)?.accounts))
+    setAccountId(only ? String(only.id) : '')
   }
 
   const switchMode = (m: Mode) => {
@@ -93,11 +91,15 @@ export default function SandboxInvoiceCard({ users }: { users: AdminUser[] }) {
       setErr('Pick a user first.')
       return
     }
+    if (!account && !anyConnected && accounts.length > 0) {
+      setErr('Pick the disconnected account to bill.')
+      return
+    }
     setBusy(true)
     setErr(null)
     try {
       const created = await generateInvoices({
-        uni_id: uniId,
+        ...(account ? { account_id: account.id } : { uni_id: uniId }),
         month_year: month,
         invoice_demo: true,
         // Sandbox is the one place the master may be billed (payment rehearsal).
@@ -215,31 +217,30 @@ export default function SandboxInvoiceCard({ users }: { users: AdminUser[] }) {
           </select>
         </label>
 
-        {mode === 'manual' && (
-          <label className="flex flex-col gap-1.5 flex-[1_1_180px] min-w-0">
-            <span className={FIELD_LABEL}>Binance account</span>
-            <select
-              className={SELECT}
-              value={accountId}
-              disabled={!uniId || accounts.length === 0}
-              onChange={(e) => setAccountId(e.target.value)}
-            >
-              <option value="">
-                {!uniId
-                  ? 'Pick a user first'
-                  : accounts.length === 0
-                    ? 'No connected Binance account'
+        <label className="flex flex-col gap-1.5 flex-[1_1_180px] min-w-0">
+          <span className={FIELD_LABEL}>Binance account</span>
+          <select
+            className={SELECT}
+            value={accountId}
+            disabled={!uniId || accounts.length === 0}
+            onChange={(e) => setAccountId(e.target.value)}
+          >
+            <option value="">
+              {!uniId
+                ? 'Pick a user first'
+                : accounts.length === 0
+                  ? 'No Binance account'
+                  : mode === 'pnl' && anyConnected
+                    ? 'All connected accounts'
                     : 'Select an account…'}
+            </option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {billableAccountLabel(a)}
               </option>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · #{a.id}
-                  {a.demo ? ' · demo' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+            ))}
+          </select>
+        </label>
 
         <label className="flex flex-col gap-1.5 flex-[1_1_160px] min-w-0">
           <span className={FIELD_LABEL}>Billing month</span>
@@ -300,13 +301,13 @@ export default function SandboxInvoiceCard({ users }: { users: AdminUser[] }) {
         )}
       </div>
 
-      {mode === 'manual' && (
-        <p className="text-[11.5px] text-faint mt-2.5 leading-[1.5]">
-          Replaces this month's unpaid invoice for the account. Due on the 4th of the
-          next month (or in 3 days, if that 4th has already passed).
-          Paid in crypto, it settles only when the transfer arrives.
-        </p>
-      )}
+      <p className="text-[11.5px] text-faint mt-2.5 leading-[1.5]">
+        {mode === 'manual' && "Replaces this month's unpaid invoice for the account. "}
+        Due on the 4th of the next month, or in 3 days if that 4th has already passed. The customer
+        gets no email when you make a bill here, so tell them yourself.
+        {account?.deleted_at &&
+          ' This account is disconnected. If the bill goes past due, the customer cannot connect an exchange account again until it is paid.'}
+      </p>
 
       {preview && preview.length > 0 && (
         <div className="mt-[18px] flex flex-col gap-2.5 animate-[fadeup_0.35s_ease-out]">
@@ -371,7 +372,7 @@ export default function SandboxInvoiceCard({ users }: { users: AdminUser[] }) {
         title="Create this invoice?"
         message={
           account
-            ? `Bill ${account.name} (#${account.id}) ${fmtMoney(fee)} for ${monthLabel}. ` +
+            ? `Bill ${account.name} (#${account.id}${account.deleted_at ? ', disconnected' : ''}) ${fmtMoney(fee)} for ${monthLabel}. ` +
               `It replaces that month's unpaid invoice for this account, if there is one, ` +
               `and is due on the 4th of the next month (or in 3 days, if that has passed).`
             : ''
