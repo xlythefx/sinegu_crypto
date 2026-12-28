@@ -132,7 +132,7 @@ export default function UserTradesCard({
         className="animate-[fadeup_0.35s_ease-out]"
       >
         {tab === 'active' ? (
-          <ActivePositionsTable rows={active} />
+          <ActivePositionsTable rows={active} showStrategy={positions.some((p) => p.strategy !== undefined)} />
         ) : (
           <>
             {closedBy === 'outside' && closed.length > 0 && (

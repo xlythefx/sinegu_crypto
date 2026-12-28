@@ -2,6 +2,7 @@ import type { AssetSide } from './assets'
 import type { FeeSource, PeriodReturns, TradeStreak } from './dashboard'
 import type { ExchangeKind } from './exchanges'
 import type { SignalFeed } from '../lib/assetFeeds'
+import type { CoinTradingStatus } from '../lib/coinTrading'
 import type { ApiInvoice } from '../lib/billing'
 import type { TradeSide } from '../lib/tradeSide'
 
@@ -205,6 +206,9 @@ export interface AdminOpenPosition {
   /** The exchange's average entry over everything still open in the position. */
   entry_price: number | null
   unrealized_pnl: number
+  /** The strategy that opened it (its entry tag); null = none on record.
+   *  Optional: only the per-user read sends it, from 2026-12-28. */
+  strategy?: string | null
   /** Streak sizing at entry, every figure, read off the position's entry tag;
    *  null = normal size. Optional: an API from before 2026-10-19 omits it. */
   streak?: TradeStreak | null
@@ -737,6 +741,8 @@ export interface CustomerSignal {
   feed: string | null
   action: string
   ticker: string
+  /** The alert's strategy, as the bot named it. Optional on an older API. */
+  strategy?: string | null
   account: string | null
   status: 'filled' | 'skipped' | 'failed' | string
   reason: { key: string; label: string; severity: 'normal' | 'problem' | string } | null
@@ -806,6 +812,120 @@ export interface AdminUserSummary {
       kind: PaymentKind
     } | null
   }
+}
+
+/** What one coin holds open right now, under one strategy. */
+export interface ScoreboardHeld {
+  count: number
+  sides: ('LONG' | 'SHORT')[]
+  unrealized_pnl: number
+}
+
+/** One coin under a strategy on the user page's scoreboard. Plain keys are
+ *  before exchange fees, `*_net` after. */
+export interface ScoreboardCoin {
+  /** Coin key (LTCUSDT = LTC_USDT). */
+  coin: string
+  /** As the exchange spells it. */
+  symbol: string
+  /** Closed trades in view; 0 = it only holds an open position. */
+  trades: number
+  realized_pnl: number
+  realized_pnl_net: number
+  fees: number
+  /** The coin's share of each day, days added; null = nothing measured. */
+  return_pct: number | null
+  return_pct_net: number | null
+  unmeasured_days: number
+  win_rate: number | null
+  win_rate_net: number | null
+  first_close: string | null
+  last_close: string | null
+  /** Absent for a read-only collaborator. */
+  open?: ScoreboardHeld | null
+}
+
+export interface ScoreboardStrategy {
+  /** The strategy's name; "Untagged" = trades with none on record. */
+  strategy: string
+  trades: number
+  realized_pnl: number
+  realized_pnl_net: number
+  fees: number
+  return_pct: number | null
+  return_pct_net: number | null
+  unmeasured_days: number
+  win_rate: number | null
+  win_rate_net: number | null
+  profit_factor: number | null
+  profit_factor_net: number | null
+  /** First / last close among the trades IN VIEW. */
+  first_close: string | null
+  last_close: string | null
+  /** Its first close on these accounts whatever the dates; null = none yet. */
+  first_close_ever: string | null
+  coins: ScoreboardCoin[]
+  /** Positions it holds open now. Absent for a read-only collaborator. */
+  open?: number
+  open_unrealized_pnl?: number
+}
+
+export interface ScoreboardOpenPosition {
+  id: number
+  exchange: ExchangeKind
+  account_id: number | null
+  account_name: string | null
+  coin: string
+  symbol: string
+  side: 'LONG' | 'SHORT'
+  position_amt: number
+  entry_price: number | null
+  /** The mark price (now). */
+  price: number
+  unrealized_pnl: number
+  /** The strategy that opened it; null = none on record. */
+  strategy: string | null
+}
+
+/**
+ * GET /admin/users/{uniId}/scoreboard — the user page's first screen: the
+ * closed trades in view as one line, by strategy and by coin, and what is
+ * open now. The dates narrow closed trades only.
+ */
+export interface AdminUserScoreboard {
+  exchange: AdminExchangeScope
+  from: string | null
+  to: string | null
+  /** Connected accounts in scope. */
+  accounts: number
+  totals: {
+    trades: number
+    wins: number
+    wins_net: number
+    losses: number
+    losses_net: number
+    win_rate: number | null
+    win_rate_net: number | null
+    profit_factor: number | null
+    profit_factor_net: number | null
+    realized_pnl: number
+    realized_pnl_net: number
+    fees: number
+    /** The account's days added over the dates (Total Return on Analytics). */
+    return_pct: number | null
+    return_pct_net: number | null
+    unmeasured_days: number
+    first_close: string | null
+    last_close: string | null
+  }
+  strategies: ScoreboardStrategy[]
+  /** Coin keys this account can trade that never traded and hold nothing. */
+  untraded_coins: string[]
+  /** Which coins take no new trade for this person (lib/coinTrading). */
+  trading: CoinTradingStatus
+  /** Absent for a read-only collaborator, like `open`. */
+  open_positions?: ScoreboardOpenPosition[]
+  open?: { count: number; unrealized_pnl: number }
 }
 
 /** One deposit / withdrawal in AdminUserSummary.capital_flow.transfers. */

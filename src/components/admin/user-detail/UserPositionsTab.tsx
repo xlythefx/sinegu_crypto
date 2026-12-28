@@ -62,7 +62,8 @@ function countOptions(
  * fetched under the same scope) and the lists describe the same money. The
  * coin / strategy / date filters narrow the rows already loaded, with the
  * same rules as Performance Analytics (`lib/tradeScope`), and live in the URL.
- * Dates and strategy narrow CLOSED trades; an open position follows the coin.
+ * Dates narrow CLOSED trades; an open position follows the coin and, since
+ * 2026-12-28, the strategy that opened it (its entry tag).
  */
 export default function UserPositionsTab({
   uniId,
@@ -94,8 +95,14 @@ export default function UserPositionsTab({
   )
 
   const positions = useMemo(
-    () => (data?.positions ?? []).filter((p) => positionInScope(p, scope)),
-    [data, scope],
+    () =>
+      (data?.positions ?? []).filter(
+        (p) =>
+          positionInScope(p, scope) &&
+          // An API that sends no strategy on open rows leaves them all in.
+          (v.strategy === 'all' || p.strategy === undefined || strategyKey(p.strategy) === v.strategy),
+      ),
+    [data, scope, v.strategy],
   )
   const trades = useMemo(
     () => (data?.trades ?? []).filter((t) => tradeInScope(t, scope)),
@@ -111,8 +118,17 @@ export default function UserPositionsTab({
       ),
     [data],
   )
+  // Open positions count too: a strategy whose first trade is still open
+  // has no closed trade to be listed by.
   const strategyOptions = useMemo(
-    () => countOptions((data?.trades ?? []).map((t) => strategyKey(t.strategy)), 'All strategies'),
+    () =>
+      countOptions(
+        [
+          ...(data?.trades ?? []).map((t) => strategyKey(t.strategy)),
+          ...(data?.positions ?? []).filter((p) => p.strategy !== undefined).map((p) => strategyKey(p.strategy)),
+        ],
+        'All strategies',
+      ),
     [data],
   )
 
@@ -198,8 +214,8 @@ export default function UserPositionsTab({
         // A link that arrives with dates is about closed trades.
         initialTab={v.date !== 'all' ? 'closed' : 'active'}
         note={
-          v.date !== 'all' || v.strategy !== 'all'
-            ? 'Dates and strategy narrow closed trades. Open positions follow the coin only: they have not closed yet, and carry no strategy until they do.'
+          v.date !== 'all'
+            ? 'Dates narrow closed trades. Open positions have not closed yet, so they follow the coin and the strategy only.'
             : undefined
         }
       />

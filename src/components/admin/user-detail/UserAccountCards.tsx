@@ -30,8 +30,8 @@ function exchangeLabel(exchange: string): string {
 
 /**
  * Exchange accounts section card (all accounts — demo / disabled /
- * disconnected included, each badged). Shaped like UserPerformanceMetrics /
- * UserCapitalFlow so the three share one row on the overview tab.
+ * disconnected included, each badged). Shaped like UserCapitalFlow, so the
+ * two share one row at the foot of the Overview tab.
  */
 export default function UserAccountCards({
   accounts,

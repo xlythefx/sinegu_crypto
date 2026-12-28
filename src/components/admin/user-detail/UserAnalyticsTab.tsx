@@ -10,7 +10,7 @@ import type { AnalyticsFilters } from '../../../services/analytics'
 import type { Analytics } from '../../../types/analytics'
 import type { AdminPositionsData, AdminUserAccount, TradingVerdict } from '../../../types/admin'
 import type { Invoice } from '../../../lib/billing'
-import type { TradeScope } from '../../../lib/tradeScope'
+import { strategyPageHref } from '../../../lib/userScoreboard'
 
 interface UserAnalyticsTabProps {
   uniId: string
@@ -42,23 +42,6 @@ interface UserAnalyticsTabProps {
  * left out completely, so nothing is promised there.
  */
 const EXITS_STILL_RUN = new Set<string>(['paused_unpaid', 'key_blocked', 'below_min', 'deposit_unknown'])
-
-/**
- * A strategy's admin page narrowed to this person and this view: their
- * trades (`owner=u:<uni_id>`), the exchange, the dates, and picked coins
- * (the strategy page has no "exclude" for coins, so an exclude pick is left).
- */
-function strategyPageHref(uniId: string, key: string, scope: TradeScope): string {
-  const q = new URLSearchParams({ owner: `u:${uniId}` })
-  if (scope.exchange && scope.exchange !== 'all') q.set('exchange', scope.exchange)
-  if (scope.from || scope.to) {
-    q.set('date', 'custom')
-    if (scope.from) q.set('from', scope.from)
-    if (scope.to) q.set('to', scope.to)
-  }
-  if (scope.symbolMode === 'include' && scope.symbols.length > 0) q.set('coins', scope.symbols.join(','))
-  return `/admin/strategies/${encodeURIComponent(key)}?${q.toString()}`
-}
 
 /**
  * A user's Performance Analytics as the admin reads it (2026-11-10): after

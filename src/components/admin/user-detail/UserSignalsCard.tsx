@@ -31,12 +31,13 @@ function outcome(s: CustomerSignal): { label: string; cls: string } {
 }
 
 /**
- * Is the bot trading for this customer? The last signals that reached their
+ * Is the bot trading for this person? The last signals that reached their
  * accounts — filled, or skipped / failed and WHY, in the Signal Log's own
- * plain words — and a 7-day tally (the admin audit, 2026-11-11). Full admins.
+ * plain words — and a 7-day tally (the admin audit, 2026-11-11). Each line
+ * names the strategy that sent it (2026-12-28). Full admins.
  */
-export default function UserSignalsCard({ uniId, name }: { uniId: string; name: string }) {
-  const fetchSignals = useCallback(() => getAdminUserSignals(uniId, 8), [uniId])
+export default function UserSignalsCard({ uniId, name, limit = 30 }: { uniId: string; name: string; limit?: number }) {
+  const fetchSignals = useCallback(() => getAdminUserSignals(uniId, limit), [uniId, limit])
   const { data, loading, error } = useApiData(fetchSignals, [fetchSignals])
   const tally = data?.last_7_days
 
@@ -49,7 +50,7 @@ export default function UserSignalsCard({ uniId, name }: { uniId: string; name: 
           </span>
           <div>
             <div className="font-display text-[15px] font-extrabold">Last signals</div>
-            <div className="mt-px text-[12px] text-muted">What the bot did on this customer’s accounts, and why it skipped</div>
+            <div className="mt-px text-[12px] text-muted">What the bot did on this account, and why it skipped</div>
           </div>
         </div>
         <Link
@@ -77,7 +78,7 @@ export default function UserSignalsCard({ uniId, name }: { uniId: string; name: 
         </p>
       ) : data.signals.length === 0 ? (
         <p className="rounded-row border border-dashed border-border bg-surface2 px-4 py-6 text-center text-[13px] text-muted">
-          No signal has reached this customer’s accounts recently.
+          No signal has reached this account recently.
         </p>
       ) : (
         <ul className="flex flex-col divide-y divide-hair">
@@ -95,6 +96,7 @@ export default function UserSignalsCard({ uniId, name }: { uniId: string; name: 
                     {s.ticker} · {venue}
                     {s.feed === 'test' ? ' · test feed' : s.feed === 'submaster' ? ' · sub-master feed' : ''}
                   </span>
+                  {s.strategy && <span className="block text-[11.5px] text-faint">{s.strategy}</span>}
                   {s.reason && <span className="block text-[11.5px] text-muted">{s.reason.label}</span>}
                 </span>
                 <span className={`${PILL} ${o.cls}`}>{o.label}</span>

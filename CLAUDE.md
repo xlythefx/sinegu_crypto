@@ -397,7 +397,7 @@ payment is told exactly once. Rules:
   `hwm_after`, and the monthly run skips a month that already has a row.
 - **One invoice = one PAGE, `/admin/invoices/:id` (owner, 2026-11-11 — it
   was a pop-up).** `pages/admin/AdminInvoiceDetail.tsx` is opened from
-  Invoice History, a profile's Invoices tab and the analytics month table.
+  Invoice History, a profile's Billing tab and the analytics month table.
   The callers pass `{ backLabel }` in router state; with none, Back goes to
   Invoice History. Invoice History keeps its filters in the URL and user
   detail keeps its tab in `?tab=`, so Back lands on the same view. Never
@@ -484,7 +484,7 @@ paragraph below describes another method, this section wins.
   `UserStatsService::isDollarTransfer` (USDT/USDC/USD/FDUSD/BUSD or blank):
   BNB / MX top-ups stay out of baseline, flows and `flowsByDay`. Analytics
   filters live in the URL (`venue, since, until, coins, coinMode, strats,
-  stratMode` — NOT `from`/`to`/`coin`, which the admin Positions tab owns);
+  stratMode` — NOT `from`/`to`/`coin`, which the admin Trades tab owns);
   the trader page ties the exchange to the top-bar pills.
 - **A new build is announced to open tabs** (`NewVersionPrompt`,
   `hooks/useNewVersion`, `lib/appVersion`): every 5 min and on focus it reads
@@ -645,7 +645,7 @@ From the admin audit ("what would the boss want to see"):
   Best-effort, never a credential in `details`. **A new admin write path on
   a customer or an invoice records itself here** — it is the Timeline and
   the answer to "who did that". Starts 2026-11-11.
-- **Timeline + notes** (`/admin/users/:id?tab=timeline`, full admins):
+- **Timeline + notes** (`/admin/users/:id?tab=activity&section=timeline`, full admins):
   `CustomerTimeline` assembles it from the audit log, accounts, the first
   closed trade, invoices (via `PaymentMethod`) and `user_notes`. Nothing but
   the audit and the notes is recorded for it.
@@ -1027,8 +1027,8 @@ usernames, editable in Settings (`ContactHandlesCard`, `GET|PUT /user/contacts`;
 absent key = unchanged, null = cleared). Every register and successful login
 writes a `user_access_events` row: IP, country (`CF-IPCountry`), device parsed
 from the User-Agent (`App\Services\Auth\AccessLog` + `DeviceInfo`,
-best-effort — never fails a login). Shown on admin user detail → **Sign-up
-info** tab (`GET /admin/users/{uniId}/signup-info`, STAFF group — the owner
+best-effort — never fails a login). Shown on admin user detail → Activity →
+**Sign-up info** (`GET /admin/users/{uniId}/signup-info`, STAFF group — the owner
 wants every admin role to see it, IP included). Rules:
 - **Source slugs are stable** (`SignupSources::SLUGS` ↔ `lib/signupSources.ts`),
   one row per ticked tile in `user_signup_sources` so stats are a GROUP BY.
@@ -1365,7 +1365,7 @@ Admin → Creatives** (2026-11-10): collaborators are the marketing team and
 write there (see "Creatives" above).
 - **The API is the enforcement.** `EnsureStaff` / the `staff` route group holds
   exactly the GETs a collaborator may call (insights overview + platform,
-  users list/detail/summary/daily-pnl/analytics, strategies reads). **New
+  users list/detail/summary/scoreboard/daily-pnl/analytics, strategies reads). **New
   collaborator-visible data = a GET route in the staff group, never widening
   `EnsureAdmin::ROLES`.** `GET /admin/users/{uniId}` omits the fee shares and
   the exchange accounts / key fields for this role, so those are optional in
@@ -1381,7 +1381,7 @@ write there (see "Creatives" above).
 - What a collaborator does not see: dashboard tabs other than Overview; links
   from Needs attention to forbidden pages (rendered as plain rows); New User,
   approve/reject, the role picker (a `RoleBadge` instead) and key hints on
-  Users; the strategy on/off switch; and on user detail the Positions tab plus
+  Users; the strategy on/off switch; and on user detail the Trades and Billing tabs plus
   the account cards, invoices, referrals and settings/fees cards — NOT
   RENDERED, so their requests never fire (they would 403).
 - **User detail has a "Performance Analytics" tab for all staff** — the shared
@@ -1414,6 +1414,53 @@ write there (see "Creatives" above).
   page's exchange pill. **It is posted publicly, so: percentages and counts
   only, no name, no dollar figure** — the `/api/public/*` rule. Fixed
   colours, never theme tokens (it is an image, like the invoice document).
+
+## User page — Admin → Users → one user (2026-12-28)
+
+On 27 Dec Dima opened the Sub-master's page and could not find how its new
+strategies and coins were doing (nothing was broken: it was two tabs deep).
+The user picked: a scoreboard first screen, strategy rows that open to their
+coins, five tabs, no cover picture. `pages/admin/AdminUserDetail.tsx`,
+`components/admin/user-detail/`, `lib/userScoreboard.ts`.
+
+- **Five tabs (`?tab=`): Overview · Trades · Analytics · Billing · Activity.**
+  Older keys still open the right place through `resolveUserTab`:
+  `positions` → trades, `invoices` → billing, `timeline` / `signup` →
+  activity (`?section=signals|timeline|signup`). A new link uses the new
+  keys. Collaborators get Overview, Analytics and Activity (sign-up info
+  only). Billing = fee this month, invoices, fee shares + suspend, referrals.
+- **Overview = `UserOverviewTab`**: `UserScoreStrip` (balance now, profit,
+  return, trades, win rate, open now), `UserStrategyBoard`,
+  `UserOpenPositionsCard`, then the curve, the calendar, accounts and
+  transfers, and a one-line 7-day signals tally. `?period=7d|30d|month|all`
+  (UTC days) narrows CLOSED trades only; balance and open positions are
+  always "now". The period updates the figures in place (no re-keyed reveal),
+  like Performance Analytics.
+- **One read feeds it: `GET /admin/users/{uniId}/scoreboard?exchange=&from=&to=`**
+  (STAFF group, `App\Services\Admin\UserScoreboard`). It loads exactly as
+  Analytics does, so a row equals Analytics → Strategies for the same dates.
+- **Strategy × coin is computed in ONE place:
+  `App\Services\Analytics\StrategyBreakdown::rows`** (also behind
+  `analytics.by_strategy`). With `withCoins` each coin is ReturnCalculator
+  with keep = strategy + coin, so coins add up to their strategy and
+  strategies to the total (each day to 2 dp). The browser never divides.
+- **An open position names its strategy** from its `open_strategies` entry
+  tag (`UserStatsService::openStrategyTags` / `openSlot`: exchange + api_key +
+  coin key + side), on the scoreboard and on `GET /admin/users/{uniId}/positions`
+  (the Trades tab's Strategy column and filter). No tag = `strategy: null`,
+  shown "No strategy on record". A strategy or coin with only an open
+  position still gets a row ("No closed trade yet"). `untraded_coins` = coins
+  `CoinTradingStatus` says can trade for the account, never closed, not held.
+- **"New"** = the strategy's first close EVER is under 14 days old
+  (`first_close_ever`, never the period's), or it holds a position and has
+  never closed one.
+- **A collaborator's scoreboard has no `open_positions`, no `open` and no
+  per-row open counts** (they may not read positions); the page hides the
+  Open column for them. Signals rows carry `strategy` too.
+- The exchange pill shows only for a user with accounts on more than one
+  exchange (a collaborator's payload has no account list, so they keep it).
+- Pinned by `AdminUserScoreboardTest`; the scoreboard is also in
+  `OneReturnTest` and `CollaboratorRoleTest`.
 
 ## Tester role + the test signal feed (2026-10-15)
 

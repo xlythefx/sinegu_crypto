@@ -44,7 +44,7 @@ export default function ActivityList({ items }: { items: ActivityItem[] }) {
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                 {it.subject ? (
                   <Link
-                    to={`/admin/users/${it.subject.uni_id}?tab=timeline`}
+                    to={`/admin/users/${it.subject.uni_id}?tab=activity&section=timeline`}
                     className="max-w-full truncate text-[13px] font-bold text-text hover:text-accent"
                   >
                     {it.subject.name ?? 'Deleted user'}

@@ -21,6 +21,7 @@ import type {
   AdminUser,
   AdminUserCreateInput,
   AdminUserDetail,
+  AdminUserScoreboard,
   AdminUserSummary,
   AdminTronAmountMismatch,
   AdminTronAttributeRequest,
@@ -645,6 +646,40 @@ export async function getAdminUserDailyPnl(
   )
   // PHP serializes an empty map as [] — normalize to an object
   return Array.isArray(res.days) ? {} : res.days
+}
+
+/**
+ * The user page's first screen: closed trades by strategy and coin over the
+ * dates (inclusive UTC days, '' = open-ended), and what is open now.
+ */
+export async function getAdminUserScoreboard(
+  uniId: string,
+  exchange: AdminExchangeScope = 'all',
+  range: { from: string; to: string } = { from: '', to: '' },
+): Promise<AdminUserScoreboard> {
+  const q = new URLSearchParams()
+  if (exchange !== 'all') q.set('exchange', exchange)
+  if (range.from) q.set('from', range.from)
+  if (range.to) q.set('to', range.to)
+  const qs = q.toString()
+  const res = await apiFetch<{ success: boolean; scoreboard: AdminUserScoreboard }>(
+    `/admin/users/${uniId}/scoreboard${qs ? `?${qs}` : ''}`,
+    { auth: true },
+  )
+  const b = res.scoreboard
+  return {
+    exchange: b.exchange,
+    from: b.from ?? null,
+    to: b.to ?? null,
+    accounts: b.accounts ?? 0,
+    totals: b.totals,
+    // PHP serializes an empty list as [] either way; a missing key is an older API.
+    strategies: (b.strategies ?? []).map((s) => ({ ...s, coins: s.coins ?? [] })),
+    untraded_coins: b.untraded_coins ?? [],
+    trading: normalizeCoinTrading({ ...b.trading, rows: [] }),
+    open_positions: b.open_positions,
+    open: b.open,
+  }
 }
 
 export async function getAdminUserPositions(

@@ -497,7 +497,8 @@ function buildProfile() {
         id: tradeId++, exchange: 'binance', account_id: 11, account_name: 'Main', account_balance: r2(balance),
         symbol, price, entry_price: r2(price * (long ? 0.99 : 1.01)),
         realized_pnl: r2(x.net / x.trades), exchange_fee: r2(x.fee / x.trades), fee_source: 'actual',
-        position_side: long ? 'LONG' : 'SHORT', side: long ? 'SELL' : 'BUY', strategy: 'ABCD-v1',
+        position_side: long ? 'LONG' : 'SHORT', side: long ? 'SELL' : 'BUY',
+        strategy: symbol === 'SOLUSDT' ? STRATEGIES[2] : tradeId % 3 === 0 ? STRATEGIES[1] : STRATEGIES[0],
         closed_at: `${x.day} ${String(6 + k * 5).padStart(2, '0')}:15:00`, position_amt: symbol === 'LTCUSDT' ? 14 : 120,
         close_source: 'bot', pct: null, pct_gross: null, streak: null, broker: 'Binance',
       })
@@ -508,14 +509,97 @@ function buildProfile() {
     positions: [{
       id: 70, exchange: 'binance', account_id: 11, account_name: 'Main', account_balance: r2(balance),
       symbol: 'LTCUSDT', position_side: 'LONG', position_amt: 14, price: 93.1, entry_price: 92.2,
-      unrealized_pnl: unrealized, broker: 'Binance',
+      unrealized_pnl: r2(unrealized - 3.1), broker: 'Binance', strategy: STRATEGIES[0],
+    }, {
+      id: 71, exchange: 'binance', account_id: 11, account_name: 'Main', account_balance: r2(balance),
+      symbol: 'COTIUSDT', position_side: 'LONG', position_amt: 1200, price: 0.0866, entry_price: 0.084,
+      unrealized_pnl: 3.1, broker: 'Binance', strategy: STRATEGIES[2],
     }],
     trades: pastTrades,
   }
 
-  return { analytics, invoices, dailyPnl, detail, summary, positions }
+  // The first screen: the same closes by strategy and coin, and what is open.
+  // (A sample: each % is the profit over the $3,000 put in, not the day walk.)
+  const pctOf = (v) => r2((v / 3000) * 100)
+  const tally = (rows) => {
+    const netSum = r2(rows.reduce((a, t) => a + t.realized_pnl, 0))
+    const feeSum = r2(rows.reduce((a, t) => a + t.exchange_fee, 0))
+    const wins = rows.filter((t) => t.realized_pnl > 0).length
+    const losses = rows.filter((t) => t.realized_pnl < 0).length
+    const closes = rows.map((t) => t.closed_at).sort()
+    const rate = wins + losses > 0 ? r2((wins / (wins + losses)) * 100) : null
+    return {
+      trades: rows.length, realized_pnl: r2(netSum + feeSum), realized_pnl_net: netSum, fees: feeSum,
+      return_pct: rows.length ? pctOf(netSum + feeSum) : null, return_pct_net: rows.length ? pctOf(netSum) : null,
+      unmeasured_days: 0, win_rate: rate, win_rate_net: rate, wins, losses,
+      first_close: closes[0] ?? null, last_close: closes[closes.length - 1] ?? null,
+    }
+  }
+  const heldOn = (strategy, symbol) => {
+    const rows = positions.positions.filter((x) => x.strategy === strategy && x.symbol === symbol)
+    return rows.length
+      ? { count: rows.length, sides: [...new Set(rows.map((x) => x.position_side))], unrealized_pnl: r2(rows.reduce((a, x) => a + x.unrealized_pnl, 0)) }
+      : null
+  }
+  const boardRows = STRATEGIES.map((strategy) => {
+    const mine = pastTrades.filter((t) => t.strategy === strategy)
+    const symbols = [...new Set([...mine.map((t) => t.symbol), ...positions.positions.filter((x) => x.strategy === strategy).map((x) => x.symbol)])]
+    const coins = symbols.map((symbol) => {
+      const { wins: _w, losses: _l, ...c } = tally(mine.filter((t) => t.symbol === symbol))
+      return { coin: symbol, symbol, ...c, open: heldOn(strategy, symbol) }
+    })
+    const { wins: _w, losses: _l, ...t } = tally(mine)
+    const held = coins.filter((c) => c.open)
+    return {
+      strategy, ...t, profit_factor: 1.6, profit_factor_net: 1.4, first_close_ever: t.first_close, coins,
+      open: held.reduce((a, c) => a + c.open.count, 0), open_unrealized_pnl: r2(held.reduce((a, c) => a + c.open.unrealized_pnl, 0)),
+    }
+  })
+  // A strategy that started this week: three closes on one coin.
+  const soon = (d, h) => new Date(Date.now() - d * 86400000 - h * 3600000).toISOString().slice(0, 19).replace('T', ' ')
+  const fresh = {
+    trades: 3, realized_pnl: 14.9, realized_pnl_net: 11.1, fees: 3.8, return_pct: 0.5, return_pct_net: 0.37, unmeasured_days: 0,
+    win_rate: 100, win_rate_net: 100, first_close: soon(5, 3), last_close: soon(1, 2),
+  }
+  boardRows.push({
+    strategy: 'ATR Reversion V1 (QL)', ...fresh, profit_factor: null, profit_factor_net: null, first_close_ever: fresh.first_close,
+    coins: [{ coin: 'AAVEUSDT', symbol: 'AAVEUSDT', ...fresh, open: null }], open: 0, open_unrealized_pnl: 0,
+  })
+  const all = tally(pastTrades)
+  const scoreboard = {
+    exchange: 'all', from: null, to: null, accounts: 1,
+    totals: {
+      trades: all.trades + fresh.trades, wins: all.wins + 3, wins_net: all.wins + 3, losses: all.losses, losses_net: all.losses,
+      win_rate: r2(((all.wins + 3) / (all.wins + 3 + all.losses)) * 100), win_rate_net: r2(((all.wins + 3) / (all.wins + 3 + all.losses)) * 100),
+      profit_factor: 1.6, profit_factor_net: 1.4,
+      realized_pnl: r2(all.realized_pnl + fresh.realized_pnl), realized_pnl_net: r2(all.realized_pnl_net + fresh.realized_pnl_net),
+      fees: r2(all.fees + fresh.fees), return_pct: pctOf(all.realized_pnl + fresh.realized_pnl),
+      return_pct_net: pctOf(all.realized_pnl_net + fresh.realized_pnl_net), unmeasured_days: 0,
+      first_close: all.first_close, last_close: fresh.last_close,
+    },
+    strategies: boardRows,
+    untraded_coins: ['EGLDUSDT', 'IOTXUSDT'],
+    open_positions: positions.positions.map((x) => ({
+      id: x.id, exchange: x.exchange, account_id: x.account_id, account_name: x.account_name, coin: x.symbol, symbol: x.symbol,
+      side: x.position_side, position_amt: x.position_amt, entry_price: x.entry_price, price: x.price,
+      unrealized_pnl: x.unrealized_pnl, strategy: x.strategy,
+    })),
+    open: { count: positions.positions.length, unrealized_pnl: unrealized },
+  }
+
+  return { analytics, invoices, dailyPnl, detail, summary, positions, scoreboard }
 }
 const PROFILE = buildProfile()
+
+// Which of the sample user's coins take no new trade: the Trading Assets
+// sample, plus the coins only this page lists (all trading).
+const tradingCoin = { trading: true, state: 'trading', only_feeds: null, killed_reason: null, venues: [{ exchange: 'binance', state: 'trading' }] }
+const USER_COIN_TRADING = {
+  feed: 'main', venues: ['binance'], engine_venues: ['binance'],
+  get coins() {
+    return { ...COIN_TRADING_STATUS.coins, COTIUSDT: tradingCoin, AAVEUSDT: tradingCoin, EGLDUSDT: tradingCoin, IOTXUSDT: tradingCoin }
+  },
+}
 
 /** /admin/users/{id}[/part] — every part of the profile page. */
 function userProfile(path) {
@@ -527,6 +611,7 @@ function userProfile(path) {
     case 'analytics': return { success: true, analytics: PROFILE.analytics }
     case 'invoices': return { success: true, invoices: PROFILE.invoices }
     case 'positions': return { success: true, ...PROFILE.positions }
+    case 'scoreboard': return { success: true, scoreboard: { ...PROFILE.scoreboard, trading: USER_COIN_TRADING } }
     case 'timeline': return { success: true, events: sampleTimeline() }
     case 'signals': return { success: true, ...sampleSignals() }
     default: return undefined
@@ -580,7 +665,8 @@ function sampleTimeline() {
 }
 function sampleSignals() {
   const row = (i, action, ticker, status, reason) => ({
-    log_id: 900 - i, at: ago(i * 0.6, 3), exchange: 'binance', feed: 'main', action, ticker, account: 'Main', status, reason,
+    log_id: 900 - i, at: ago(i * 0.6, 3), exchange: 'binance', feed: 'main', action, ticker,
+    strategy: ticker === 'SOLUSDT' ? STRATEGIES[2] : STRATEGIES[0], account: 'Main', status, reason,
   })
   const normal = (key, label) => ({ key, label, severity: 'normal' })
   return {

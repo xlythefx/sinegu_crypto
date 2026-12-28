@@ -23,6 +23,9 @@ export interface ActivePosition {
   exchange: Exchange
   unrealizedPnl: number
   pnlPct: number
+  /** The strategy that opened it; null = none on record. Only the admin's
+   *  per-user list sends it (and shows the column). */
+  strategy?: string | null
 }
 
 export interface ClosedTrade {

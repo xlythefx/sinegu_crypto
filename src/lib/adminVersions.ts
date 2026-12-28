@@ -14,6 +14,30 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'user-page-scoreboard',
+    date: '2026-12-28',
+    kind: 'improved',
+    area: 'User Management',
+    title: 'A user’s page opens on each strategy and coin’s results',
+    summary:
+      'Opening a user now shows, on the first screen, how each strategy and each coin did on their account and what is open right now. Before, that was two tabs deep, and a coin whose first trade was still open showed under no strategy at all.',
+    howItWorks: [
+      'The top of the page is six numbers: balance now, profit, return, trades, win rate and open positions. A switch beside the tabs picks 7 days, 30 days, this month or all time for the profit, return, trades and win rate. Balance and open positions are always “now”.',
+      'Under them is one line per strategy, with its trades, profit after exchange fees, return, win rate, last trade and what it holds open. Click a line to see its coins. Example: “ICT Asia” opens to EGLD, IOTX and COTI, and a coin that has only an open trade reads “No closed trade yet”.',
+      'A strategy whose first closed trade is under 14 days old carries a green “New” tag. Coins the account can trade but never has are listed under the table as “Set up, no trade yet”.',
+      'Open positions now say which strategy opened them, here and on the Trades tab. Each signal in the list names its strategy too.',
+      'The tabs are regrouped into five: Overview, Trades, Analytics, Billing and Activity. Billing holds the fee this month, the invoices, the fee percentages and the referrals. Activity holds the signals, the timeline and the sign-up info. Old links still open the right place.',
+      'The cover picture at the top is gone. The figures are the same ones Performance Analytics shows for the same dates, so the two pages always agree.',
+    ],
+    technical: [
+      'GET /admin/users/{uniId}/scoreboard?exchange=&from=&to= (staff group) → Admin\\UserScoreboard. Analytics\\StrategyBreakdown::rows is the one strategy computation, shared with analytics.by_strategy; with coins it runs ReturnCalculator per strategy + coin, so coins add up to their strategy and strategies to the total (each day to 2 dp).',
+      'Open positions take their strategy from the open_strategies entry tag (UserStatsService::openStrategyTags); a strategy or coin with only an open position gets a zero row. A read-only collaborator’s payload has no open positions.',
+      'Website: UserOverviewTab (UserScoreStrip, UserStrategyBoard, UserOpenPositionsCard), UserBillingTab, UserActivityTab; lib/userScoreboard.ts holds the period, sort, “New” rule and resolveUserTab (positions → trades, invoices → billing, timeline / signup → activity). ?period=7d|30d|month|all, UTC days. The exchange pill shows only for a user with accounts on more than one exchange.',
+      'Tests: AdminUserScoreboardTest; the scoreboard also joined OneReturnTest and CollaboratorRoleTest.',
+    ],
+    links: [{ label: 'User Management', href: '/admin/users' }],
+  },
+  {
     id: 'fee-sentence-corrected',
     date: '2026-12-28',
     kind: 'fixed',

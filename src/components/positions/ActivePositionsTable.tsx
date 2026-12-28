@@ -14,13 +14,21 @@ function tickerInitials(ticker: string) {
  *  There was an "Increments" column that printed 1 for every position, a 3/3
  *  stack included: the count was never sent (it needs the staff-only sizing),
  *  so the column is gone rather than wrong. */
-export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] }) {
+export default function ActivePositionsTable({
+  rows,
+  showStrategy = false,
+}: {
+  rows: ActivePosition[]
+  /** Admin's per-user list: a Strategy column from each position's entry tag. */
+  showStrategy?: boolean
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr>
             <th className={TH}>Ticker</th>
+            {showStrategy && <th className={TH}>Strategy</th>}
             <th className={TH}>Entry / Now</th>
             <th className={TH}>Exchange</th>
             <th className={TH}>Unrealized P&L</th>
@@ -29,7 +37,7 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={4} className="py-7 px-3">
+              <td colSpan={showStrategy ? 5 : 4} className="py-7 px-3">
                 {/* The table is wider than a phone; centred in it, this
                     sentence was cut off ("…matching the s"). Pinned to the
                     visible edge and limited to the screen's width instead. */}
@@ -44,7 +52,7 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
             const tone = positive ? 'text-green' : 'text-red'
             return (
               <tr
-                key={`${row.ticker}-${row.exchange}-${row.side ?? ''}`}
+                key={`${row.ticker}-${row.exchange}-${row.side ?? ''}-${row.strategy ?? ''}`}
                 className="transition-colors hover:bg-surface2"
               >
                 <td className={TD}>
@@ -58,6 +66,15 @@ export default function ActivePositionsTable({ rows }: { rows: ActivePosition[] 
                     </span>
                   </div>
                 </td>
+                {showStrategy && (
+                  <td className={TD}>
+                    {row.strategy ? (
+                      <span className="text-[12.5px] font-semibold">{row.strategy}</span>
+                    ) : (
+                      <span className="text-[12.5px] text-muted">None on record</span>
+                    )}
+                  </td>
+                )}
                 <td className={TD}>
                   <EntryExitCell
                     entry={row.entryPrice}
