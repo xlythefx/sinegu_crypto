@@ -25,6 +25,7 @@ export const ADMIN_CHANGES: AdminChange[] = [
       'Click LTC and every figure, chart and trade on the page is about LTC. Click SOL too and it shows both.',
       '“Show all” goes back to every coin.',
       'A coin traded on two exchanges is now one row in the coin table. Before, LTC from Binance and LTC from MEXC were two rows.',
+      'The Win / Loss ring now matches its numbers. Before, 4 wins and 4 losses showed a quarter green instead of half.',
     ],
     technical: [
       'pages/StrategyDetail.tsx keeps the picked coins; lib/strategyStats coinsLeftOut is the one rule, shared with strategyCardStats. lib/strategyDetail groups byAsset by coinKey. Frontend only.',

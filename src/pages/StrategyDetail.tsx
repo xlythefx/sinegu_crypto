@@ -104,7 +104,8 @@ function WinLossDonut({ wins, losses }: { wins: number; losses: number }) {
           stroke="var(--green)"
           strokeWidth="16"
           strokeDasharray={`${(winFrac * C).toFixed(1)} ${C.toFixed(1)}`}
-          strokeDashoffset={(C * 0.25).toFixed(1)}
+          // The rotation alone starts it at 12 o'clock. An offset on top of it
+          // cut a quarter turn off the green: 4 wins, 4 losses read 25%.
           transform="rotate(-90 70 70)"
         />
       </svg>
