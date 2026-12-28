@@ -16,7 +16,7 @@ import type { LegalDocumentContent } from '../types/legal'
  */
 export const RISK_DISCLOSURE: LegalDocumentContent = {
   title: 'Risk Disclosure',
-  updatedAt: 'September 17, 2026',
+  updatedAt: 'December 29, 2026',
   lede: 'Pixel Alpha places leveraged cryptocurrency futures trades on an exchange account that you own and fund. This document explains, in plain language, what can go wrong and what that would mean for your money. Please read all of it before connecting an exchange account.',
 
   sections: [
@@ -112,7 +112,7 @@ export const RISK_DISCLOSURE: LegalDocumentContent = {
       blocks: [
         {
           kind: 'p',
-          text: 'Our success-based usage fee is charged on profit above your account\'s previous high-water mark, so we charge nothing in a losing month. However, a fee already paid on an earlier profitable month is not refunded if a later month loses money. Exchange trading fees and funding payments are charged by the exchange on every trade regardless of outcome and are separate from our fee.',
+          text: 'Our success-based usage fee is charged only for a month that your account ends above its high-water mark, the highest value it has reached at a previous month end, so we charge nothing in a losing month. When a month does end above the mark, the fee is worked out on that month\'s whole closed profit, including the part that won back an earlier loss, not only the part above the mark. However, a fee already paid on an earlier profitable month is not refunded if a later month loses money. Exchange trading fees and funding payments are charged by the exchange on every trade regardless of outcome and are separate from our fee.',
         },
         {
           kind: 'p',

@@ -14,7 +14,7 @@ const INCLUDED = [
 const POINTS = [
   { k: 'No subscription', v: 'Nothing to pay up front — ever.' },
   { k: 'No profit, no fee', v: 'Down month? You pay $0.' },
-  { k: 'High-water mark', v: 'You’re only billed on new profit.' },
+  { k: 'High-water mark', v: 'Billed only for a month that ends at a new high.' },
 ]
 
 export default function PricingV2() {

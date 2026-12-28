@@ -15,7 +15,7 @@ import type { LegalDocumentContent } from '../types/legal'
  */
 export const TERMS: LegalDocumentContent = {
   title: 'Terms and Conditions',
-  updatedAt: 'December 28, 2026',
+  updatedAt: 'December 29, 2026',
   lede: 'Please read these Terms and Conditions carefully before using Pixel Alpha. By accessing or using our platform, you agree to be bound by these terms. If you do not agree to these terms, please do not use our services.',
 
   sections: [
@@ -164,7 +164,11 @@ export const TERMS: LegalDocumentContent = {
         },
         {
           kind: 'p',
-          text: 'The calculation mechanism is designed to avoid duplicate charges and applies only to incremental positive outcomes compared to the previous reference period. If no new positive outcome is achieved, no fee is applied.',
+          text: 'A fee applies only to a billing period that your account ends above its high-water mark. The high-water mark is the highest value your account has reached at the end of a previous billing period, starting from the money in the account when it was connected. Deposits raise it and withdrawals lower it by the same amount, because neither is profit or loss. If your account ends the billing period at or below its high-water mark, no fee is applied.',
+        },
+        {
+          kind: 'p',
+          text: 'When your account ends a billing period above its high-water mark, the fee is calculated on the whole realized net profit of that billing period, not only on the part above the mark. This includes profit that recovered an earlier loss. For example, if the mark is 2,300 US dollars and the account goes from 2,250 to 2,500 US dollars through 250 US dollars of realized net profit, the fee is 20% of 250 US dollars, which is 50 US dollars.',
         },
         {
           kind: 'p',

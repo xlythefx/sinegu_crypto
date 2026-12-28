@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'terms-risk-fee-wording',
+    date: '2026-12-29',
+    kind: 'fixed',
+    area: 'Billing',
+    title: 'Terms and Risk Disclosure now describe the fee the way we bill it',
+    summary:
+      'Both pages suggested we charge only on the profit above the account’s best level so far. The bills charge on the whole month’s closed profit once the account ends the month above that level. The pages now say so.',
+    howItWorks: [
+      'Example, now in the Terms: the best level is $2,300, and the account goes from $2,250 to $2,500 by making $250. The fee is 20% of $250 = $50, not 20% of the $200 above the best level.',
+      'A month that ends at or below the best level still costs nothing.',
+      'Only the wording changed. How bills are worked out is the same as before.',
+    ],
+    technical: [
+      'lib/terms.ts section 05, lib/riskDisclosure.ts section 06 and the /v2 pricing point. Same rule as MARK_RULE in lib/billing.ts and InvoiceService::applyHighWaterMark.',
+    ],
+    links: [
+      { label: 'Terms', href: '/terms' },
+      { label: 'Risk Disclosure', href: '/risk' },
+    ],
+  },
+  {
     id: 'small-bills-ten-dollars',
     date: '2026-12-28',
     kind: 'improved',
