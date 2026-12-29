@@ -61,7 +61,9 @@ export function filteredPositionStats(
   const losses = closed.filter((t) => t.pnl < 0)
   const won = wins.reduce((s, t) => s + t.pnl, 0)
   const lost = Math.abs(losses.reduce((s, t) => s + t.pnl, 0))
-  const n = closed.length
+  // A close whose result is not in yet is a trade, but no result: counted in a
+  // ratio, it pulled the win rate down until the figure arrived (the API's rule).
+  const n = closed.filter((t) => !t.pending).length
 
   return {
     realized: round2(realized),
@@ -82,7 +84,7 @@ export function filteredPositionStats(
       // first — the API's ReturnCalculator::maxDrawdown on the same rows.
       max_drawdown: -maxDrawdownOfPcts(chronological(closed).map((t) => t.pnlPct)) || 0,
       sharpe: null,
-      trades: n,
+      trades: closed.length,
     },
   }
 }

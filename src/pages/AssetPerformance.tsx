@@ -9,6 +9,7 @@ import { useApiData } from '../hooks/useApiData'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { useFeeBasis } from '../context/FeeBasisContext'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
+import Refreshing from '../components/ui/Refreshing'
 import type { AssetPerformanceRow } from '../types/dashboard'
 import { getAssetPerformance } from '../services/dashboard'
 import { getTradableAssets } from '../services/assets'
@@ -41,7 +42,7 @@ const PAG_BTN =
 export default function AssetPerformance() {
   // Per-asset figures follow the top-bar exchange scope like the dashboard.
   const { exchange } = useExchangeFilter()
-  const { data, loading, error, reload } = useApiData(
+  const { data, loading, stale, error, reload } = useApiData(
     () => getAssetPerformance(exchange),
     [exchange],
   )
@@ -49,7 +50,7 @@ export default function AssetPerformance() {
   const catalog = useApiData(getTradableAssets)
 
   const [search, setSearch] = useState('')
-  const [assetFilter, setAssetFilter] = useState('all')
+  const [pickedAsset, setAssetFilter] = useState('all')
   const [page, setPage] = useState(1)
 
   // Ranked by P&L on the basis in view: after fees can reorder two coins
@@ -61,6 +62,10 @@ export default function AssetPerformance() {
         .sort((a, b) => b.total_pnl - a.total_pnl),
     [data, afterFees],
   )
+
+  // A coin the exchange in view does not have reads as "All assets": it used
+  // to go on filtering while the dropdown said "All assets" (2026-12-29).
+  const assetFilter = assets.some((a) => a.ticker === pickedAsset) ? pickedAsset : 'all'
 
   /** Tickers with closed trades — marks the showcase tiles already traded. */
   const tradedTickers = useMemo(
@@ -147,15 +152,17 @@ export default function AssetPerformance() {
           label="asset performance"
         />
       ) : assets.length === 0 ? (
-        <div
-          className="rounded-card border border-dashed border-border bg-surface py-12 px-6 text-center text-muted text-[14px]"
-          data-aos="fade-up"
-        >
-          No closed trades by asset yet. Trade on your connected brokers to see
-          performance here.
-        </div>
+        <Refreshing on={stale}>
+          <div
+            className="rounded-card border border-dashed border-border bg-surface py-12 px-6 text-center text-muted text-[14px]"
+            data-aos="fade-up"
+          >
+            No closed trades by asset yet. Trade on your connected brokers to see
+            performance here.
+          </div>
+        </Refreshing>
       ) : (
-        <>
+        <Refreshing on={stale}>
           <div
             className="rounded-card border border-border bg-surface flex flex-wrap gap-3 items-center justify-between py-3.5 px-[18px] mb-[22px]"
             data-aos="fade-up"
@@ -247,7 +254,7 @@ export default function AssetPerformance() {
               )}
             </div>
           )}
-        </>
+        </Refreshing>
       )}
     </DashboardLayout>
   )

@@ -3,6 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export interface ApiDataState<T> {
   data: T | null
   loading: boolean
+  /**
+   * What is on screen was fetched for OTHER deps (the last filter) and its
+   * replacement is still loading. Not set by a reload or a poll, which ask for
+   * the same thing again. Wrap the figures in `ui/Refreshing` while it is on.
+   */
+  stale: boolean
   error: unknown
   reload: () => void
 }
@@ -69,5 +75,5 @@ export function useApiData<T>(
 
   const reload = useCallback(() => setTick((t) => t + 1), [])
 
-  return { data, loading, error, reload }
+  return { data, loading, stale: data !== null && dataDeps.current !== depsKey, error, reload }
 }

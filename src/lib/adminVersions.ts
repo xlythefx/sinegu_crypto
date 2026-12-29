@@ -14,6 +14,29 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'customer-pages-twelve-fixes',
+    date: '2026-12-29',
+    kind: 'fixed',
+    area: 'Customer dashboard',
+    title: 'Customer pages: 12 fixes to filters and figures',
+    summary:
+      'Filters on the customer’s pages now do what they say, and a trade that just closed no longer looks like a $0 loss. Nothing about trading or billing changed.',
+    howItWorks: [
+      'Positions: the strategy filter now covers open trades too, not only closed ones. There is one exchange choice instead of two that could cancel each other out. The tab, strategy and exchange stay after a reload.',
+      'Dashboard: the “1W” chart now covers 7 days, the same 7 as “Weekly P&L”. It covered 8.',
+      'A strategy’s page: a trade whose result has not arrived yet says “Result pending” and does not count in the win rate. Before, it showed +$0.00 and pulled the win rate down for a few minutes. Cheap coins show their real exit price, for example $0.00512 instead of $0.01.',
+      'Performance Analytics: “Details” on a strategy keeps the coin and dates you picked. “Unrealized P&L by Exchange” lists only the exchange you picked, not the others at $0.',
+      'Invoices: with an exchange picked that has no bill, the page no longer says everything is paid when another exchange still has one. It names that bill and has a “Show all exchanges” button.',
+      'Asset Performance: changing the exchange no longer leaves a hidden coin filter on.',
+      'The exchange buttons at the top are gone from Invoices, Referrals, Settings and Connect an exchange, where they did nothing.',
+      'When you switch exchange, the old figures fade and say “Updating…” until the new ones arrive.',
+    ],
+    technical: [
+      'API: GET /binance/positions rows carry strategy (openStrategyTags); UserStatsService::tradeRatios drops NULL P&L. Site: lib/equityRange, lib/strategyStats isPending, lib/billing emptyInvoicesText, lib/tradeScope strategyPageQuery, useApiData.stale + ui/Refreshing, useDashboardCoins.clearWith. The pending rule also applies to the admin’s strategy pages. Tests: DashboardExchangeFilterTest, equityRange / strategyStats / positionFilterStats / billing / tradeScope tests.',
+    ],
+    links: [{ label: 'Positions', href: '/dashboard/positions' }],
+  },
+  {
     id: 'bills-by-hand-old-months',
     date: '2026-12-29',
     kind: 'improved',

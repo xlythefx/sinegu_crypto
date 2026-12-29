@@ -2166,6 +2166,25 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
   date goes through `formatDateInput` (local midnight, not UTC).
 - **The trader's strategy page follows the top-bar exchange pill** and keeps
   its dates in `?since=&until=` (the Analytics card's link carries them).
+- **Customer page filters (2026-12-29, 12 fixes):**
+  - **One exchange setting per page.** Positions' dropdown IS the top-bar pill
+    (`useExchangeFilter`); never a second exchange filter beside it. A page
+    the pill cannot change passes `exchangeFilter={false}` to
+    `DashboardLayout` (Invoices, invoice detail, Referrals, Settings, Connect).
+  - **A pick the exchange in view does not have reads as "All"**, in the
+    dropdown AND in the figures. Positions keeps `tab` and `strategy` in the
+    URL, a strategy's page keeps `coins` (`strategyPageQuery` carries them
+    from Analytics).
+  - **A close with no result yet (`realized_pnl` NULL) counts in no ratio**,
+    in the API (`tradeRatios`) or the browser (`isPending` in
+    `lib/strategyStats`, admin pages included). It still counts as a trade.
+  - **Old figures under a new filter are faded with "Updating…"**:
+    `useApiData().stale` + `components/ui/Refreshing`.
+  - The dashboard's 1W / 1M / 3M are 7 / 30 / 90 whole UTC days ending today
+    (`lib/equityRange`), the same days as "Weekly P&L".
+  - Open positions carry `strategy` for the trader too (null = none on record).
+  - "Nothing to pay" on Invoices comes from `emptyInvoicesText`: it never says
+    all is paid while another exchange has an unpaid bill.
 
 ## Owner to-do list — Admin → To be Done (`/admin/todo`, 2026-09-21)
 

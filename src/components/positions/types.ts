@@ -3,12 +3,6 @@ import type { CloseSource } from '../../types/admin'
 import type { TradeSide } from '../../lib/tradeSide'
 
 export type Exchange = 'Binance' | 'Bybit' | 'MEXC'
-export type ExchangeFilter = 'all' | Exchange
-
-export const EXCHANGES: Exchange[] = ['Binance', 'Bybit', 'MEXC']
-
-/** Venues with tables behind them. All three since 2026-09-24. */
-export const AVAILABLE_EXCHANGES: Exchange[] = ['Binance', 'Bybit', 'MEXC']
 
 export interface ActivePosition {
   ticker: string
@@ -23,8 +17,8 @@ export interface ActivePosition {
   exchange: Exchange
   unrealizedPnl: number
   pnlPct: number
-  /** The strategy that opened it; null = none on record. Only the admin's
-   *  per-user list sends it (and shows the column). */
+  /** The strategy that opened it; null = none on record. Both pages filter on
+   *  it; only the admin's per-user list shows the column. */
   strategy?: string | null
 }
 

@@ -137,7 +137,7 @@ export default function ConnectExchange() {
   if (!canConnectExchanges(sessionUser?.status)) {
     const suspended = sessionUser?.status === 'suspended'
     return (
-      <DashboardLayout title="Connect an exchange">
+      <DashboardLayout title="Connect an exchange" exchangeFilter={false}>
         <div
           className={`${CARD} mx-auto max-w-[560px] text-center animate-[fadeup_0.35s_ease-out]`}
         >
@@ -184,7 +184,7 @@ export default function ConnectExchange() {
         ? 'Telegram username'
         : 'WhatsApp number'
     return (
-      <DashboardLayout title="Connect an exchange">
+      <DashboardLayout title="Connect an exchange" exchangeFilter={false}>
         <div
           className={`${CARD} mx-auto max-w-[560px] text-center animate-[fadeup_0.35s_ease-out]`}
         >
@@ -286,7 +286,7 @@ export default function ConnectExchange() {
 
   if (!data) {
     return (
-      <DashboardLayout title="Connect an exchange">
+      <DashboardLayout title="Connect an exchange" exchangeFilter={false}>
         <DataState
           loading={loading}
           error={error}
@@ -299,7 +299,7 @@ export default function ConnectExchange() {
 
   if (connected) {
     return (
-      <DashboardLayout title="Exchange connected">
+      <DashboardLayout title="Exchange connected" exchangeFilter={false}>
         <div className={`${CARD} mx-auto max-w-[720px] animate-[fadeup_0.35s_ease-out]`}>
           <ConnectedStep
             account={connected.account}
@@ -315,7 +315,7 @@ export default function ConnectExchange() {
   if (openKinds.length === 0) {
     const names = accounts.map((a) => `${a.name} (${EXCHANGE_META[exchangeOf(a)].label})`)
     return (
-      <DashboardLayout title="Connect an exchange">
+      <DashboardLayout title="Connect an exchange" exchangeFilter={false}>
         <div
           className={`${CARD} mx-auto max-w-[560px] text-center animate-[fadeup_0.35s_ease-out]`}
         >
@@ -339,7 +339,7 @@ export default function ConnectExchange() {
   }
 
   return (
-    <DashboardLayout title="Connect an exchange">
+    <DashboardLayout title="Connect an exchange" exchangeFilter={false}>
       <div className="mx-auto max-w-[900px]">
         <div
           className="mb-5 flex flex-wrap items-start justify-between gap-3"

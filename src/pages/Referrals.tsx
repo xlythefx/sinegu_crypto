@@ -130,7 +130,7 @@ export default function Referrals() {
 
   if (!data) {
     return (
-      <DashboardLayout title="Referrals">
+      <DashboardLayout title="Referrals" exchangeFilter={false}>
         <DataState loading={loading} error={error} onRetry={reload} label="referrals" />
       </DashboardLayout>
     )
@@ -213,7 +213,7 @@ export default function Referrals() {
     )
 
   return (
-    <DashboardLayout title="Referrals">
+    <DashboardLayout title="Referrals" exchangeFilter={false}>
       {/* Header */}
       <div
         className="flex items-start justify-between flex-wrap gap-4 mb-[22px]"

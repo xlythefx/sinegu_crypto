@@ -7,6 +7,8 @@ import CardHeader from './CardHeader'
 interface UnrealizedByExchangeCardProps {
   byExchange: ExchangeStat[]
   totalUnrealized: number
+  /** 'all', or the one exchange the page is narrowed to. */
+  exchange?: string
 }
 
 /** "Unrealized P&L by Exchange" — open exposure per connected exchange.
@@ -14,15 +16,21 @@ interface UnrealizedByExchangeCardProps {
  * Driven by the payload's `by_exchange`, never by a hardcoded row: until
  * 2026-09-24 this card printed Binance's figure and a fixed "Soon" beside
  * Bybit AND MEXC, so a MEXC position had been invisible here since MEXC went
- * live. A venue is "Soon" only when `meta.ts` says it is not wired. */
+ * live. A venue is "Soon" only when `meta.ts` says it is not wired.
+ *
+ * With ONE exchange picked the payload holds that exchange alone, so the card
+ * lists it alone: the others read "+$0.00" while they had open profit
+ * (2026-12-29) — not asked is not zero. */
 export default function UnrealizedByExchangeCard({
   byExchange,
   totalUnrealized,
+  exchange = 'all',
 }: UnrealizedByExchangeCardProps) {
   const figures = new Map(
     byExchange.map((e) => [e.exchange.toLowerCase(), e.unrealized]),
   )
-  const rows = EXCHANGE_ORDER.map((kind) => {
+  const one = EXCHANGE_ORDER.find((kind) => kind === exchange)
+  const rows = (one ? [one] : EXCHANGE_ORDER).map((kind) => {
     const meta = EXCHANGE_META[kind]
     return {
       kind,
@@ -39,7 +47,7 @@ export default function UnrealizedByExchangeCard({
       data-aos="fade-up"
       data-aos-delay="150"
     >
-      <CardHeader icon={TrendingUp} title="Unrealized P&L by Exchange" subtitle="Open exposure across all your connected exchanges" />
+      <CardHeader icon={TrendingUp} title="Unrealized P&L by Exchange" subtitle={one ? `Open exposure on ${EXCHANGE_META[one].label} only, the exchange you picked` : 'Open exposure across all your connected exchanges'} />
 
       <div className="flex flex-col">
         {rows.map((row) => (

@@ -233,7 +233,7 @@ export default function InvoiceDetail() {
   // Missing / unknown invoice — friendly not-found.
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <DashboardLayout title="Invoice">
+      <DashboardLayout title="Invoice" exchangeFilter={false}>
         <div
           className="rounded-card border border-dashed border-border bg-surface flex flex-col items-center text-center py-14 px-6"
           data-aos="fade-up"
@@ -256,7 +256,7 @@ export default function InvoiceDetail() {
 
   if (!invoice) {
     return (
-      <DashboardLayout title="Invoice">
+      <DashboardLayout title="Invoice" exchangeFilter={false}>
         <DataState loading={loading} error={error} onRetry={load} label="invoice" />
       </DashboardLayout>
     )
@@ -277,7 +277,7 @@ export default function InvoiceDetail() {
   const statusClass = INVOICE_STATE_PILL[invoice.state]
 
   return (
-    <DashboardLayout title={`Invoice ${invoice.formattedId}`}>
+    <DashboardLayout title={`Invoice ${invoice.formattedId}`} exchangeFilter={false}>
       {/* header */}
       <div
         className="flex items-start justify-between gap-[14px] flex-wrap mb-[22px]"

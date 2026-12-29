@@ -15,11 +15,12 @@ import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { returnOnBasis } from '../../lib/periodReturn'
 import { otherBasisTitle } from '../../lib/feeBasis'
+import { equityInRange, type RangeKey } from '../../lib/equityRange'
 
 const VB_W = 1200
 const VB_H = 190
 
-export type RangeKey = '1W' | '1M' | '3M' | 'YTD' | 'All'
+export type { RangeKey }
 
 /** What money the card shows: real (gold), demo / testnet only (silver), or
  *  real pooled with a demo balance under "All" (gold, and flagged). */
@@ -39,12 +40,6 @@ const SILVER_PILL =
   'inline-flex items-center gap-[5px] font-mono text-[10px] text-silver border border-[color-mix(in_srgb,var(--silver)_40%,transparent)] bg-[color-mix(in_srgb,var(--silver)_10%,transparent)] py-[2px] px-2 rounded-pill'
 
 const RANGES: RangeKey[] = ['1W', '1M', '3M', 'YTD', 'All']
-
-const RANGE_START: Record<Exclude<RangeKey, 'All' | 'YTD'>, number> = {
-  '1W': 7,
-  '1M': 30,
-  '3M': 90,
-}
 
 /** A plotted point plus everything the hover readout shows for it. */
 interface Mark {
@@ -214,20 +209,7 @@ export default function EquityHeroCard({
   const plotRef = useRef<HTMLDivElement>(null)
 
   const { path, axisLabels, marks } = useMemo(() => {
-    let points = curve
-    if (range !== 'All' && curve.length > 0) {
-      const start = new Date()
-      if (range === 'YTD') {
-        start.setMonth(0, 1)
-      } else {
-        start.setDate(start.getDate() - RANGE_START[range])
-      }
-      const iso = start.toISOString().slice(0, 10)
-      points = curve.filter((p) => p.date >= iso)
-      // Keep the last point before the window as the baseline
-      const before = curve.filter((p) => p.date < iso)
-      if (before.length > 0) points = [before[before.length - 1], ...points]
-    }
+    const { points, fromOpening } = equityInRange(curve, range)
     const values = points.map((p) => levelOf(p, afterFees))
     if (values.length === 0)
       return { path: '', axisLabels: [] as string[], marks: [] as Mark[] }
@@ -237,8 +219,7 @@ export default function EquityHeroCard({
     // point is already that day's CLOSE, so measuring from it left the first
     // trading day out (+50 then +20 read "+20 since start"). The API sends
     // the level the curve opened at for exactly that.
-    const startsAtFirstPoint = points[0] === curve[0]
-    const base = startsAtFirstPoint && equityOpen !== undefined ? equityOpen : values[0]
+    const base = fromOpening && equityOpen !== undefined ? equityOpen : values[0]
 
     // X by TIME, not by array index. The points are events — a deposit, a closed
     // trade — so index spacing gave a day with four trades four times the width

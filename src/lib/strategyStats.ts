@@ -23,8 +23,9 @@ import { parseUtc } from './format'
 export interface StrategyTrade {
   strategy: string
   symbol: string
-  /** As stored: net of exchange fees from the cutoff on, gross before. */
-  realized_pnl: number | string
+  /** As stored: net of exchange fees from the cutoff on, gross before. Null =
+   *  the exchange has not reported this close's result yet ({@link isPending}). */
+  realized_pnl: number | string | null
   /** The fee already taken out of `realized_pnl`; null/absent when none is recorded. */
   exchange_fee?: number | string | null
   closed_at: string
@@ -46,6 +47,12 @@ export interface StrategyTrade {
 /** True when the trade was the MASTER account's — the strategy's own result. */
 export function isMasterTrade(t: StrategyTrade): boolean {
   return t.owner_role === 'master'
+}
+
+/** A close whose result is not in yet: a trade, but neither a win nor a loss,
+ *  and left out of every ratio (UserStatsService::tradeRatios does the same). */
+export function isPending(t: StrategyTrade): boolean {
+  return t.realized_pnl === null
 }
 
 /** 'net' = after exchange fees (what landed), 'gross' = before them. */
@@ -200,7 +207,8 @@ export function computeStrategyStats(
   const lossPnls: number[] = []
   const pnlValues: number[] = []
 
-  trades.forEach((t, idx) => {
+  const settled = trades.filter((t) => !isPending(t))
+  settled.forEach((t, idx) => {
     const pnl = tradePnlOn(t, basis)
     pnlValues.push(pnl)
     cumulative += tradePnl(t)
@@ -210,8 +218,8 @@ export function computeStrategyStats(
     equitySeries.push({ index: idx + 1, date: t.closed_at, cumulative, cumulativeGross })
     peak = Math.max(peak, running)
     maxDrawdown = Math.max(maxDrawdown, peak - running)
-    // A win is above zero and a loss below it; a close at exactly $0 (or one
-    // whose P&L is not in yet) is neither — the API's own rule
+    // A win is above zero and a loss below it; a close at exactly $0 is
+    // neither — the API's own rule
     // (UserStatsService::tradeRatios). `>= 0` counted those as wins, so a
     // strategy card's win rate sat above the Analytics tile beside it.
     if (pnl > 0) winPnls.push(pnl)
@@ -231,7 +239,7 @@ export function computeStrategyStats(
     totalTrades,
     wins: winPnls.length,
     losses: lossPnls.length,
-    winrate: totalTrades > 0 ? (winPnls.length / totalTrades) * 100 : 0,
+    winrate: settled.length > 0 ? (winPnls.length / settled.length) * 100 : 0,
     totalPnl: cumulative,
     totalPnlGross: cumulativeGross,
     fees,
@@ -311,6 +319,8 @@ export interface DetailTrade {
   exchange: string
   /** Closed quantity in coins; null when the payload carries none. */
   size: number | null
+  /** The exchange has not reported its result yet: `pnl` is a 0 that means "unknown". */
+  pending?: boolean
 }
 
 /** The closed quantity as a plain unsigned number, or null when unknown. */
@@ -497,20 +507,24 @@ export function computeStrategyDetail(
     label, pnl: 0, trades: 0,
   }))
 
-  sorted.forEach((t, idx) => {
+  sorted.forEach((t) => {
     const pnl = tradePnl(t)
+    // Listed on its day, but in no ratio: the same rule as computeStrategyStats.
+    const pending = isPending(t)
     // One coin across venues (Binance LTCUSDT = MEXC LTC_USDT).
     const symbol = coinKey(t.symbol)
-    pnlValues.push(pnl)
-    pnlDates.push(t.closed_at)
-    cumulative += pnl
-    cumulativeGross += tradePnlGross(t)
-    fees += tradeFee(t)
-    equitySeries.push({ index: idx + 1, date: t.closed_at, cumulative, cumulativeGross })
-    peak = Math.max(peak, cumulative)
-    maxDrawdown = Math.max(maxDrawdown, peak - cumulative)
-    bestTrade = Math.max(bestTrade, pnl)
-    worstTrade = Math.min(worstTrade, pnl)
+    if (!pending) {
+      pnlValues.push(pnl)
+      pnlDates.push(t.closed_at)
+      cumulative += pnl
+      cumulativeGross += tradePnlGross(t)
+      fees += tradeFee(t)
+      equitySeries.push({ index: equitySeries.length + 1, date: t.closed_at, cumulative, cumulativeGross })
+      peak = Math.max(peak, cumulative)
+      maxDrawdown = Math.max(maxDrawdown, peak - cumulative)
+      bestTrade = Math.max(bestTrade, pnl)
+      worstTrade = Math.min(worstTrade, pnl)
+    }
 
     if (pnl > 0) {
       winPnls.push(pnl)
@@ -522,7 +536,7 @@ export function computeStrategyDetail(
       curLoss += 1
       curWin = 0
       maxLossStreak = Math.max(maxLossStreak, curLoss)
-    } else {
+    } else if (!pending) {
       // Flat: neither a win nor a loss, and it ends a run of either.
       curWin = 0
       curLoss = 0
@@ -541,6 +555,7 @@ export function computeStrategyDetail(
       side: t.side ?? null,
       exchange: t.exchange ?? 'binance',
       size: tradeSize(t.position_amt),
+      pending,
     }
     detailTrades.push(row)
     const list = assetMap.get(symbol)
@@ -576,6 +591,7 @@ export function computeStrategyDetail(
       const losses = list.filter((t) => t.pnl < 0)
       const gWin = wins.reduce((s, t) => s + t.pnl, 0)
       const gLoss = losses.reduce((s, t) => s + Math.abs(t.pnl), 0)
+      const settled = list.filter((t) => !t.pending).length
       const totalPnl = list.reduce((s, t) => s + t.pnl, 0)
       const totalPnlGross = list.reduce((s, t) => s + t.pnlGross, 0)
       return {
@@ -585,7 +601,7 @@ export function computeStrategyDetail(
         trades: list.length,
         wins: wins.length,
         losses: losses.length,
-        winrate: list.length ? (wins.length / list.length) * 100 : 0,
+        winrate: settled ? (wins.length / settled) * 100 : 0,
         totalPnl,
         totalPnlGross,
         avgPnl: list.length ? totalPnl / list.length : 0,
@@ -615,7 +631,7 @@ export function computeStrategyDetail(
     totalTrades,
     wins: winPnls.length,
     losses: lossPnls.length,
-    winrate: totalTrades > 0 ? (winPnls.length / totalTrades) * 100 : 0,
+    winrate: pnlValues.length > 0 ? (winPnls.length / pnlValues.length) * 100 : 0,
     totalPnl: cumulative,
     totalPnlGross: cumulativeGross,
     fees,

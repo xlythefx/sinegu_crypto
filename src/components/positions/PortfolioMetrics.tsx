@@ -13,6 +13,8 @@ interface PortfolioMetricsProps {
   metrics: DashboardMetrics
   trades: ClosedTrade[]
   balance: number
+  /** What the balance covers: every exchange, or the one in view. */
+  balanceHint: string
   /** The closed trades' return in view — the days' % added (the API's). */
   returnPct: number | null
 }
@@ -22,6 +24,7 @@ export default function PortfolioMetrics({
   metrics,
   trades,
   balance,
+  balanceHint,
   returnPct,
 }: PortfolioMetricsProps) {
   const wins = trades.filter((t) => t.pnl > 0)
@@ -102,7 +105,7 @@ export default function PortfolioMetrics({
     {
       label: 'Balance',
       value: fmtMoney(balance),
-      hint: 'Total across exchanges',
+      hint: balanceHint,
     },
   ]
 

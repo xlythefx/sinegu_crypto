@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OPEN_SCOPE, positionInScope, scopeKey, strategyKey, tradeInScope, type TradeScope } from './tradeScope'
+import { OPEN_SCOPE, positionInScope, scopeKey, strategyKey, strategyPageQuery, tradeInScope, type TradeScope } from './tradeScope'
 import type { AdminOpenPosition, AdminPastTrade } from '../types/admin'
 
 function trade(patch: Partial<AdminPastTrade> = {}): AdminPastTrade {
@@ -94,5 +94,21 @@ describe('one coin whatever the exchange spells it', () => {
     const without = scope({ symbols: ['LTCUSDT'], symbolMode: 'exclude' })
     expect(tradeInScope(trade({ symbol: 'LTC_USDT' }), without)).toBe(false)
     expect(tradeInScope(trade({ symbol: 'SOLUSDT' }), without)).toBe(true)
+  })
+})
+
+describe('the link from a strategy card to its page (2026-12-29)', () => {
+  it('carries nothing when nothing is filtered', () => {
+    expect(strategyPageQuery(OPEN_SCOPE, ['LTCUSDT', 'RENDERUSDT'])).toBe('')
+  })
+
+  it('carries the dates and the coins the card was measured on', () => {
+    const scope = { ...OPEN_SCOPE, from: '2026-11-01', to: '2026-11-30', symbols: ['LTC_USDT'] }
+    expect(strategyPageQuery(scope, ['LTCUSDT'])).toBe('?since=2026-11-01&until=2026-11-30&coins=LTCUSDT')
+  })
+
+  it('carries what is LEFT when coins were excluded', () => {
+    const scope: TradeScope = { ...OPEN_SCOPE, symbols: ['LTCUSDT'], symbolMode: 'exclude' }
+    expect(new URLSearchParams(strategyPageQuery(scope, ['RENDERUSDT', 'SOLUSDT'])).get('coins')).toBe('RENDERUSDT,SOLUSDT')
   })
 })

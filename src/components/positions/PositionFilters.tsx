@@ -1,7 +1,9 @@
 import { Building2, Layers, X } from 'lucide-react'
-import { AVAILABLE_EXCHANGES, EXCHANGES, type ExchangeFilter } from './types'
+import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
+import type { ExchangeFilter } from '../../context/ExchangeFilterContext'
 
 interface Props {
+  /** The top bar's exchange pill: the same setting, not a second one. */
   exchange: ExchangeFilter
   setExchange: (v: ExchangeFilter) => void
   strategy: string
@@ -44,14 +46,14 @@ export default function PositionFilters({
           <option className="bg-surface text-text" value="all">
             All Exchanges
           </option>
-          {EXCHANGES.map((x) => (
+          {EXCHANGE_ORDER.map((x) => (
             <option
               key={x}
               className="bg-surface text-text"
               value={x}
-              disabled={!AVAILABLE_EXCHANGES.includes(x)}
+              disabled={!EXCHANGE_META[x].available}
             >
-              {AVAILABLE_EXCHANGES.includes(x) ? x : `${x} (soon)`}
+              {EXCHANGE_META[x].available ? EXCHANGE_META[x].label : `${EXCHANGE_META[x].label} (soon)`}
             </option>
           ))}
         </select>

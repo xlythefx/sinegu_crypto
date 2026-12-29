@@ -48,6 +48,15 @@ describe('Positions tiles are after fees, like the rows under them', () => {
     expect(filteredPositionStats([...rows].reverse(), []).metrics.max_drawdown).toBe(-3)
   })
 
+  it('leaves a close still waiting for its result out of the ratios, but counts the trade', () => {
+    const waiting = { ...trade(0, null), pending: true }
+    const { metrics } = filteredPositionStats([trade(30, 1), trade(10, 1), waiting], [])
+    expect(metrics.trades).toBe(3)
+    expect(metrics.win_rate).toBe(100)
+    expect(metrics.expectancy).toBe(20)
+    expect(filteredPositionStats([waiting], []).metrics.win_rate).toBeNull()
+  })
+
   it('has nothing to say about an empty view', () => {
     const { metrics } = filteredPositionStats([], [])
     expect(metrics.win_rate).toBeNull()

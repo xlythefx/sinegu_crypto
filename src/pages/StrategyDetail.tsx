@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import DashboardLayout from '../components/dashboard/DashboardLayout'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
+import Refreshing from '../components/ui/Refreshing'
 import { useFeeBasis } from '../context/FeeBasisContext'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { basisLabel } from '../lib/feeBasis'
@@ -27,7 +28,8 @@ import {
 } from '../lib/strategyDetail'
 import { coinsLeftOut } from '../lib/strategyStats'
 import { strategyKey } from '../lib/tradeScope'
-import { fmtMediumDate, fmtMoney, fmtSignedMoney } from '../lib/format'
+import { fmtMediumDate, fmtMoney, fmtPrice, fmtSignedMoney } from '../lib/format'
+import { parseCoins, serializeCoins, toggleCoin } from '../lib/dashboardCoins'
 import { coinKey, displaySymbol } from '../lib/chart'
 import type { PastPosition } from '../types/dashboard'
 import EquityCurveCard from '../components/admin/strategy-detail/EquityCurveCard'
@@ -129,7 +131,7 @@ export default function StrategyDetail() {
   // strategy traded only on a demo venue read "No trades" (the API leaves a
   // demo account out of "All" when real money exists).
   const { exchange } = useExchangeFilter()
-  const { data, loading, error, reload } = useApiData(() => getPastPositions(exchange), [exchange])
+  const { data, loading, stale, error, reload } = useApiData(() => getPastPositions(exchange), [exchange])
 
   // The date range lives in the address (`?since=&until=`), so it arrives with
   // the link from Performance Analytics — that card showed "12 trades" for
@@ -139,26 +141,31 @@ export default function StrategyDetail() {
   const isDay = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
   const dateFrom = isDay(params.get('since'))
   const dateTo = isDay(params.get('until'))
-  const setDates = (from: string, to: string) =>
+  const setQuery = (patch: Record<string, string | null>) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        if (from) next.set('since', from)
-        else next.delete('since')
-        if (to) next.set('until', to)
-        else next.delete('until')
+        for (const [key, value] of Object.entries(patch)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
         return next
       },
       { replace: true, state: location.state },
     )
+  const setDates = (from: string, to: string) => setQuery({ since: from, until: to })
   const setDateFrom = (v: string) => setDates(v, dateTo)
   const setDateTo = (v: string) => setDates(dateFrom, v)
   // Back to the Analytics view this page was opened from, filters included.
   const cameFrom = (location.state as { back?: string } | null)?.back
   const backTo = cameFrom && cameFrom.startsWith('/dashboard/analytics') ? cameFrom : '/dashboard/analytics'
 
-  // Coins clicked above the figures; none = every coin counts.
-  const [picked, setPicked] = useState<Set<string>>(new Set())
+  // Coins clicked above the figures; none = every coin counts. In the address
+  // too (`?coins=`): the coin picked in Performance Analytics arrives with the
+  // link — its card said +$4 for one coin and this page +$116 for all of them.
+  const coinsRaw = params.get('coins')
+  const picked = useMemo(() => new Set(parseCoins(coinsRaw)), [coinsRaw])
+  const setPicked = (coins: string[]) => setQuery({ coins: serializeCoins(coins) })
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('closed_at')
   const [sortDesc, setSortDesc] = useState(true)
@@ -232,12 +239,7 @@ export default function StrategyDetail() {
   }
 
   const toggleTicker = (t: string) => {
-    setPicked((prev) => {
-      const next = new Set(prev)
-      if (next.has(t)) next.delete(t)
-      else next.add(t)
-      return next
-    })
+    setPicked(toggleCoin([...picked], t))
     setPage(1)
   }
 
@@ -277,7 +279,7 @@ export default function StrategyDetail() {
 
   return (
     <DashboardLayout title="Strategy Analysis">
-      <div className="flex flex-col gap-stack">
+      <Refreshing on={stale} className="flex flex-col gap-stack">
         <FeeBasisSwitch className="-mb-1" />
         {/* header */}
         <div className="flex items-center justify-between gap-stack flex-wrap" data-aos="fade-up">
@@ -405,7 +407,7 @@ export default function StrategyDetail() {
                   type="button"
                   className={CLEAR}
                   onClick={() => {
-                    setPicked(new Set())
+                    setPicked([])
                     setPage(1)
                   }}
                 >
@@ -648,12 +650,12 @@ export default function StrategyDetail() {
                         />
                       </div>
                       <div className="font-mono text-[11px] text-muted whitespace-nowrap max-[560px]:hidden">
-                        {a.trades}t · {a.winrate.toFixed(0)}% WR
+                        {a.trades}t · {a.settled > 0 ? `${a.winrate.toFixed(0)}% WR` : 'no result yet'}
                       </div>
                       <div
-                        className={`font-mono text-[12.5px] font-extrabold text-right min-w-[78px] ${pos ? 'text-green' : 'text-red'}`}
+                        className={`font-mono text-[12.5px] font-extrabold text-right min-w-[78px] ${a.settled === 0 ? 'text-faint' : pos ? 'text-green' : 'text-red'}`}
                       >
-                        {fmtSignedMoney(a.totalPnl)}
+                        {a.settled === 0 ? '—' : fmtSignedMoney(a.totalPnl)}
                       </div>
                     </div>
                   )
@@ -717,6 +719,7 @@ export default function StrategyDetail() {
                   <tbody>
                     {pageRows.map((r, i) => {
                       const pnl = rowPnl(r)
+                      const pending = r.realized_pnl === null
                       const short = r.position_side === 'SHORT'
                       return (
                         <tr
@@ -739,12 +742,21 @@ export default function StrategyDetail() {
                             </span>
                           </td>
                           <td
-                            className={`${TD} text-right font-mono ${pnl < 0 ? 'text-red' : 'text-green'}`}
+                            className={`${TD} text-right font-mono ${pending ? 'text-faint' : pnl < 0 ? 'text-red' : 'text-green'}`}
                           >
-                            {fmtSignedMoney(pnl)}
+                            {pending ? (
+                              <span
+                                className="font-body text-[12px] font-semibold"
+                                title="The exchange has not reported this trade's result yet. It fills in within a few minutes."
+                              >
+                                Result pending
+                              </span>
+                            ) : (
+                              fmtSignedMoney(pnl)
+                            )}
                           </td>
                           <td className={`${TD} text-right font-mono text-muted`}>
-                            {r.exit_price ? fmtMoney(num(r.exit_price)) : '—'}
+                            {r.exit_price ? fmtPrice(num(r.exit_price)) : '—'}
                           </td>
                           <td className={`${TD} text-right font-mono text-muted`}>
                             {fmtMediumDate(r.closed_at)}
@@ -784,7 +796,7 @@ export default function StrategyDetail() {
             </section>
           </>
         )}
-      </div>
+      </Refreshing>
     </DashboardLayout>
   )
 }

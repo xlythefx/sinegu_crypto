@@ -203,3 +203,45 @@ describe("the customer's strategy page: a coin click shows only that coin (2026-
     expect(detail('BTCUSDT').totalPnl).toBe(115)
   })
 })
+
+describe('a close still waiting for its result (2026-12-29)', () => {
+  const row = (id: number, realized_pnl: string | null, symbol = 'LTCUSDT') =>
+    ({ id, strategy: 'A', symbol, realized_pnl, exchange_fee: null, closed_at: `2026-12-0${id} 10:00:00`, exchange: 'binance' }) as unknown as PastPosition
+  const trades = pastPositionsToStrategyTrades([row(1, '10'), row(2, '4'), row(3, null), row(4, '6')])
+
+  it('is listed as a trade but moves no ratio', () => {
+    const s = computeStrategyStats('A', trades, new Set())
+    expect(s.totalTrades).toBe(4)
+    expect([s.wins, s.losses]).toEqual([3, 0])
+    expect(s.winrate).toBe(100)
+    expect(s.totalPnl).toBe(20)
+    // The same Sharpe as without it.
+    expect(s.sharpe).toBe(computeStrategyStats('A', trades.filter((t) => t.realized_pnl !== null), new Set()).sharpe)
+    // ...and no flat step on the curve.
+    expect(s.equitySeries).toHaveLength(3)
+  })
+
+  it('is not the worst trade, does not end a winning run, and leaves the coin’s win rate alone', () => {
+    const d = computeStrategyDetail('A', trades, new Set())
+    expect(d.worstTrade).toBe(4)
+    expect(d.maxWinStreak).toBe(3)
+    expect(d.expectancy).toBeCloseTo(20 / 3)
+    expect(d.byAsset[0]).toMatchObject({ trades: 4, winrate: 100 })
+  })
+
+  it('reads the same on the admin’s strategy page as on its card', () => {
+    const card = computeStrategyStats('A', trades, new Set())
+    const page = computeAdminDetail('A', trades)
+    expect([page.totalTrades, page.winrate, page.sharpe]).toEqual([card.totalTrades, card.winrate, card.sharpe])
+    expect([page.worstTrade, page.maxWinStreak]).toEqual([4, 3])
+    expect(page.byAsset[0]).toMatchObject({ trades: 4, winrate: 100 })
+    expect(page.trades).toHaveLength(4) // still listed on its day
+  })
+
+  it('reads 0, never NaN, when it is the only trade', () => {
+    const d = computeStrategyDetail('A', pastPositionsToStrategyTrades([row(1, null)]), new Set())
+    expect([d.totalTrades, d.winrate, d.sharpe, d.expectancy, d.bestTrade, d.byAsset[0].winrate]).toEqual([1, 0, 0, 0, 0, 0])
+    // So the page can say "no result yet" instead of a green +$0.00.
+    expect(d.byAsset[0].settled).toBe(0)
+  })
+})

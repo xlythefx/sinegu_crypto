@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateBillingStats, feeShareLabel, invoiceLabel, mapApiInvoice, movedNote, type ApiInvoice } from './billing'
+import { calculateBillingStats, emptyInvoicesText, feeShareLabel, invoiceLabel, mapApiInvoice, movedNote, type ApiInvoice } from './billing'
 
 const row = (over: Partial<ApiInvoice> = {}): ApiInvoice => ({
   id: '1',
@@ -168,5 +168,42 @@ describe('a fee too small to bill moves to the next bill', () => {
   it('reads an API that does not send it as nothing moved', () => {
     const inv = mapApiInvoice(row())
     expect([inv.carriedIn, inv.carriedOut, inv.minimumBill]).toEqual([0, 0, null])
+  })
+})
+
+describe('an empty invoice list never says more than it knows (2026-12-29)', () => {
+  const owed = mapApiInvoice(row({ exchange: 'binance', state: 'outstanding' }))
+  const late = mapApiInvoice(row({ exchange: 'binance', state: 'overdue', is_overdue: true }))
+  const paid = mapApiInvoice(row({ exchange: 'binance', status: 'paid', state: 'paid' }))
+
+  it('does not say all is paid while another exchange has a bill due', () => {
+    const t = emptyInvoicesText('outstanding', 'mexc', [owed, paid])
+    expect(t.title).toBe('Nothing to pay on MEXC')
+    expect(t.text).toBe('You still have 1 unpaid invoice on Binance.')
+    expect(t.allClear).toBe(false)
+    expect(t.showAll).toBe(true)
+  })
+
+  it('counts them, overdue ones included', () => {
+    expect(emptyInvoicesText('outstanding', 'mexc', [owed, late]).text).toBe('You still have 2 unpaid invoices on Binance.')
+  })
+
+  it('says all is paid when it is, with or without an exchange picked', () => {
+    expect(emptyInvoicesText('outstanding', 'all', [paid])).toMatchObject({ title: 'No outstanding invoices', text: 'All your billing periods have been paid.', allClear: true, showAll: false })
+    expect(emptyInvoicesText('outstanding', 'binance', [paid]).text).toBe('All your billing periods have been paid.')
+  })
+
+  it('keeps the first-invoice sentence for an account with none', () => {
+    expect(emptyInvoicesText('outstanding', 'all', []).text).toContain('You have no invoices yet')
+    expect(emptyInvoicesText('outstanding', 'mexc', []).text).toContain('You have no invoices yet')
+  })
+
+  it('does not say nothing was ever paid when the history is on another exchange', () => {
+    const t = emptyInvoicesText('history', 'mexc', [paid])
+    expect(t.title).toBe('No history on MEXC')
+    expect(t.text).toBe('Your past invoices are on Binance.')
+    expect(t.showAll).toBe(true)
+    expect(emptyInvoicesText('history', 'all', [owed]).text).toBe("You haven't paid any billing periods yet.")
+    expect(emptyInvoicesText('history', 'mexc', [owed])).toMatchObject({ text: "You haven't paid any billing periods yet.", showAll: false })
   })
 })

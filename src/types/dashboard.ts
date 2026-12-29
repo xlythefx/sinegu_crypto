@@ -293,6 +293,8 @@ export interface OpenPosition {
   unrealized_profit: string | null
   notional: string | null
   update_time: number | null
+  /** The strategy that opened it; null = none on record. */
+  strategy?: string | null
 }
 
 /** Whether streak sizing set a closed trade's size, recorded at entry (from

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { AlertTriangle, BarChart3, ChevronDown } from 'lucide-react'
 import DashboardLayout from '../components/dashboard/DashboardLayout'
@@ -17,14 +17,13 @@ import ActivePositionsTable from '../components/positions/ActivePositionsTable'
 import ClosedPositionsTable from '../components/positions/ClosedPositionsTable'
 import { toActivePosition, toClosedTrade } from '../components/positions/adapters'
 import { sumTradePcts } from '../lib/periodReturn'
-import type { ExchangeFilter } from '../components/positions/types'
+import Refreshing from '../components/ui/Refreshing'
+import { EXCHANGE_META } from '../components/exchanges/meta'
 import { useApiData } from '../hooks/useApiData'
+import { useUrlFilters } from '../hooks/useUrlFilters'
 import { useSessionUser } from '../hooks/useSessionUser'
 import { isTester } from '../lib/roles'
-import {
-  useExchangeFilter,
-  type ExchangeFilter as ExchangeScope,
-} from '../context/ExchangeFilterContext'
+import { useExchangeFilter, type ExchangeFilter } from '../context/ExchangeFilterContext'
 import {
   getDashboardSummary,
   getOpenPositions,
@@ -32,12 +31,13 @@ import {
 } from '../services/dashboard'
 import { ApiError } from '../services/api'
 import { afterFeeMetrics, filteredPositionStats } from '../lib/positionFilterStats'
+import { strategyKey } from '../lib/tradeScope'
 
 type Tab = 'active' | 'closed'
 
 /** Everything the positions page needs, in one parallel fetch, under the
  *  top-bar exchange scope (the API reads that venue's tables, or all). */
-async function fetchPositionsData(scope: ExchangeScope) {
+async function fetchPositionsData(scope: ExchangeFilter) {
   const [summary, open, closed] = await Promise.all([
     getDashboardSummary(scope),
     getOpenPositions(scope),
@@ -47,21 +47,19 @@ async function fetchPositionsData(scope: ExchangeScope) {
 }
 
 export default function Positions() {
-  // Two exchange controls, two jobs: the top bar decides what the API
-  // returns; the facet below narrows what is already on the page.
-  const { exchange: scope } = useExchangeFilter()
-  const { data, loading, error, reload } = useApiData(
-    () => fetchPositionsData(scope),
-    [scope],
+  // ONE exchange setting (2026-12-29): the top bar's pills and the dropdown
+  // below both read and write it. They were two filters, so MEXC on top with
+  // Binance in the dropdown showed $0 everywhere.
+  const { exchange, setExchange } = useExchangeFilter()
+  const { data, loading, stale, error, reload } = useApiData(
+    () => fetchPositionsData(exchange),
+    [exchange],
   )
 
-  const [tab, setTab] = useState<Tab>('active')
-  const [exchange, setExchange] = useState<ExchangeFilter>('all')
   // The coin pick is the Dashboard's (`?coins=`, remembered per tab), so it
   // carries between the two pages; here it narrows the rows already loaded.
-  const { coins, toggle: toggleCoin, clear: clearCoins } = useDashboardCoins()
+  const { coins, toggle: toggleCoin, clear: clearCoins, clearWith } = useDashboardCoins()
   const coinsKey = coins.join(',')
-  const [strategy, setStrategy] = useState('all')
   const [showAnalytics, setShowAnalytics] = useState(false)
   const [page, setPage] = useState(1)
   // Testers drive the test feed and need a position on screen the moment a
@@ -85,34 +83,49 @@ export default function Positions() {
     return (ticker: string) => set.size === 0 || set.has(coinKey(ticker))
   }, [coins])
   const strategies = useMemo(
-    () => Array.from(new Set(closed.map((t) => t.strategy))).sort(),
-    [closed]
+    () =>
+      Array.from(
+        new Set([...closed.map((t) => t.strategy), ...active.map((p) => strategyKey(p.strategy))]),
+      ).sort(),
+    [closed, active]
   )
+  // Kept in the address, so a reload lands on the same list. A strategy the
+  // exchange in view does not have reads as "All Strategies" — it used to go
+  // on filtering while the dropdown said "All".
+  const { filters, set: setFilter } = useUrlFilters(
+    { tab: 'active', strategy: 'all' },
+    { allowed: { tab: ['active', 'closed'], strategy: data ? ['all', ...strategies] : undefined } },
+  )
+  const tab = filters.tab as Tab
+  const strategy = filters.strategy
+
+  // Any filter starts the closed list back on its first page.
+  useEffect(() => setPage(1), [exchange, coinsKey, strategy])
 
   const activeFiltered = useMemo(
     () =>
       active.filter(
         (p) =>
-          (exchange === 'all' || p.exchange === exchange) &&
-          coinOk(p.ticker)
+          coinOk(p.ticker) &&
+          (strategy === 'all' || strategyKey(p.strategy) === strategy)
       ),
-    [active, exchange, coinOk]
+    [active, coinOk, strategy]
   )
 
   const closedFiltered = useMemo(
     () =>
       closed.filter(
         (t) =>
-          (exchange === 'all' || t.exchange === exchange) &&
           coinOk(t.ticker) &&
           (strategy === 'all' || t.strategy === strategy)
       ),
-    [closed, exchange, coinOk, strategy]
+    [closed, coinOk, strategy]
   )
 
   // With a chip on, the cards describe the rows the tables list — not the
-  // whole account the summary was computed over.
-  const filtered = exchange !== 'all' || coins.length > 0 || strategy !== 'all'
+  // whole account the summary was computed over. The exchange is not a chip:
+  // the API already answered for it alone.
+  const filtered = coins.length > 0 || strategy !== 'all'
   const stats = useMemo(() => {
     if (!data) return null
     const s = data.summary
@@ -134,26 +147,9 @@ export default function Positions() {
     return <Navigate to="/auth" replace />
   }
 
-  const applyFilter = <T,>(setter: (v: T) => void) => (v: T) => {
-    setter(v)
-    setPage(1)
-  }
-
-  // A new pick starts the closed list back on its first page, like any filter.
-  const pickCoin = (key: string) => {
-    toggleCoin(key)
-    setPage(1)
-  }
-  const clearPicked = () => {
-    clearCoins()
-    setPage(1)
-  }
-
   const clearFilters = () => {
     setExchange('all')
-    clearCoins()
-    setStrategy('all')
-    setPage(1)
+    clearWith(['strategy'])
   }
 
   if (!data || !stats) {
@@ -189,9 +185,9 @@ export default function Positions() {
         <div className="flex items-center justify-end gap-2 flex-wrap ml-auto max-[640px]:w-full max-[640px]:justify-start max-[640px]:ml-0">
           <PositionFilters
             exchange={exchange}
-            setExchange={applyFilter(setExchange)}
+            setExchange={setExchange}
             strategy={strategy}
-            setStrategy={applyFilter(setStrategy)}
+            setStrategy={(v) => setFilter('strategy', v)}
             onClear={clearFilters}
             coinsPicked={coins.length > 0}
             strategies={strategies}
@@ -216,14 +212,14 @@ export default function Positions() {
           on the right edge (a button bottom-right on a phone). */}
       {coins.length > 0 && (
         <div className="mb-3">
-          <CoinChips coins={coins} onToggle={pickCoin} onClear={clearPicked} />
+          <CoinChips coins={coins} onToggle={toggleCoin} onClear={clearCoins} />
         </div>
       )}
       <CoinFilterCloud
         list={data.summary.coin_list ?? []}
         coins={coins}
-        onToggle={pickCoin}
-        onClear={clearPicked}
+        onToggle={toggleCoin}
+        onClear={clearCoins}
         note="Every card and table on this page follows the coins picked. The pick carries over to your Trading Dashboard."
       />
 
@@ -231,6 +227,7 @@ export default function Positions() {
         <NoticeStrip icon={<AlertTriangle size={16} />} message={fetchError} tone="danger" />
       )}
 
+      <Refreshing on={stale}>
       <PnlOverview
         realized={stats.realized}
         unrealized={stats.unrealized}
@@ -243,6 +240,7 @@ export default function Positions() {
           metrics={stats.metrics}
           trades={closedFiltered}
           balance={data.summary.equity}
+          balanceHint={exchange === 'all' ? 'Total across exchanges' : `On ${EXCHANGE_META[exchange].label}`}
           returnPct={realizedPct}
         />
       )}
@@ -268,7 +266,7 @@ export default function Positions() {
                     ? 'bg-surface border-border text-text font-bold'
                     : 'border-transparent bg-transparent text-muted font-semibold'
                 }`}
-                onClick={() => setTab(key)}
+                onClick={() => setFilter('tab', key)}
               >
                 {label}
                 <span className="inline-flex items-center justify-center min-w-5 h-[18px] ml-2 px-[5px] rounded-pill bg-accent-soft border border-accent-line text-accent text-[10.5px] font-semibold font-mono">
@@ -280,9 +278,11 @@ export default function Positions() {
         </div>
 
         {/* key on the filter/tab signature re-mounts the table so it replays the
-            fade-slide reveal every time the category or filters change. */}
+            fade-slide reveal every time the category or filters change. The
+            exchange is the one the figures on screen ARE for, so the reveal
+            plays when the new rows arrive, not over the old ones. */}
         <div
-          key={`${tab}-${exchange}-${coinsKey}-${strategy}-${page}`}
+          key={`${tab}-${data.summary.exchange}-${coinsKey}-${strategy}-${page}`}
           className="animate-[fadeup_0.35s_ease-out]"
         >
           {tab === 'active' ? (
@@ -296,6 +296,7 @@ export default function Positions() {
           )}
         </div>
       </div>
+      </Refreshing>
       <CoinFilterSpacer />
     </DashboardLayout>
   )

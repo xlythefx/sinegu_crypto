@@ -22,7 +22,7 @@ export default function Settings() {
     : null
 
   return (
-    <DashboardLayout title="Settings">
+    <DashboardLayout title="Settings" exchangeFilter={false}>
       <div className="mb-[18px]" data-aos="fade-up">
         <p className="font-mono text-[11px] tracking-[0.12em] text-accent">
           ACCOUNT

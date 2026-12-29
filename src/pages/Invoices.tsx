@@ -10,7 +10,7 @@ import { EXCHANGE_META, EXCHANGE_ORDER } from '../components/exchanges/meta'
 import { useApiData } from '../hooks/useApiData'
 import { getInvoices } from '../services/billing'
 import { ApiError } from '../services/api'
-import { calculateBillingStats } from '../lib/billing'
+import { calculateBillingStats, emptyInvoicesText } from '../lib/billing'
 import type { ExchangeKind } from '../types/exchanges'
 
 type Tab = 'outstanding' | 'history'
@@ -36,6 +36,7 @@ export default function Invoices() {
   const outstanding = filtered.filter((i) => i.state === 'outstanding' || i.state === 'overdue')
   const history = filtered.filter((i) => i.state === 'paid' || i.state === 'noFee')
   const rows = tab === 'outstanding' ? outstanding : history
+  const empty = emptyInvoicesText(tab, filter, invoices)
 
   const countFor = (f: Filter) =>
     f === 'all' ? invoices.length : invoices.filter((i) => i.exchange === f).length
@@ -46,14 +47,14 @@ export default function Invoices() {
 
   if (!data) {
     return (
-      <DashboardLayout title="Billing & Invoices">
+      <DashboardLayout title="Billing & Invoices" exchangeFilter={false}>
         <DataState loading={loading} error={error} onRetry={reload} label="invoices" />
       </DashboardLayout>
     )
   }
 
   return (
-    <DashboardLayout title="Billing & Invoices">
+    <DashboardLayout title="Billing & Invoices" exchangeFilter={false}>
       <div className="mb-[22px]" data-aos="fade-up">
         <p className="font-mono text-[11px] tracking-[0.16em] text-accent mb-1.5">
           BILLING &amp; INVOICES
@@ -145,26 +146,21 @@ export default function Invoices() {
               </div>
             ) : (
               <div className="rounded-card border border-dashed border-border bg-surface flex flex-col items-center text-center py-12 px-6">
-                {tab === 'outstanding' ? (
-                  <>
-                    <CheckCircle2 size={44} className="text-green mb-3.5" />
-                    <h3 className="text-[17px] font-bold mb-1.5">
-                      No outstanding invoices
-                    </h3>
-                    <p className="text-[13px] text-muted">
-                      {invoices.length === 0
-                        ? 'You have no invoices yet. They are generated monthly from your trading profit.'
-                        : 'All your billing periods have been paid.'}
-                    </p>
-                  </>
+                {empty.allClear ? (
+                  <CheckCircle2 size={44} className="text-green mb-3.5" />
                 ) : (
-                  <>
-                    <FileText size={44} className="text-faint mb-3.5" />
-                    <h3 className="text-[17px] font-bold mb-1.5">No payment history</h3>
-                    <p className="text-[13px] text-muted">
-                      You haven't paid any billing periods yet.
-                    </p>
-                  </>
+                  <FileText size={44} className="text-faint mb-3.5" />
+                )}
+                <h3 className="text-[17px] font-bold mb-1.5">{empty.title}</h3>
+                <p className="text-[13px] text-muted">{empty.text}</p>
+                {empty.showAll && (
+                  <button
+                    type="button"
+                    className="mt-4 inline-flex items-center border border-border rounded-pill bg-surface2 py-2 px-4 text-[12.5px] font-semibold text-text cursor-pointer transition-[border-color] duration-150 hover:border-accent"
+                    onClick={() => setFilter('all')}
+                  >
+                    Show all exchanges
+                  </button>
                 )}
               </div>
             )}

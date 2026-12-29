@@ -19,6 +19,7 @@ import AnalyticsSkeleton from './AnalyticsSkeleton'
 import Dimmable from './Dimmable'
 import Capturable from '../ui/Capturable'
 import FeeBasisSwitch from '../ui/FeeBasisSwitch'
+import Refreshing from '../ui/Refreshing'
 import Tabs from '../ui/Tabs'
 import AnalyticsFiguresStrip from './AnalyticsFiguresStrip'
 import CoinsNotTradingStrip from './CoinsNotTradingStrip'
@@ -450,6 +451,7 @@ export default function AnalyticsView({
           <UnrealizedByExchangeCard
             byExchange={data.by_exchange}
             totalUnrealized={data.total_unrealized}
+            exchange={filters.exchange}
           />,
         ),
       }
@@ -537,18 +539,7 @@ export default function AnalyticsView({
       {data ? (
         // Deliberately not re-keyed or animated on a filter change: the
         // figures update in place, so clicking a filter never replays a reveal.
-        <div
-          className={`relative flex flex-col gap-stack transition-opacity duration-200 ${
-            refreshing ? 'opacity-60' : ''
-          }`}
-          aria-busy={refreshing || undefined}
-        >
-          {refreshing && (
-            <span className="pointer-events-none absolute left-1/2 -top-2 z-10 -translate-x-1/2 inline-flex items-center gap-2 rounded-pill border border-accent-line bg-surface px-3 py-1 text-[11.5px] font-bold text-accent shadow-[0_6px_20px_rgba(0,0,0,0.35)]">
-              <span className="h-3 w-3 rounded-full border-2 border-accent-line border-t-accent animate-spin" />
-              Updating…
-            </span>
-          )}
+        <Refreshing on={refreshing} className="flex flex-col gap-stack">
           {noAccountsInScope ? (
             <p className="rounded-card border border-border bg-surface2 px-4 py-3 text-[13px] text-muted">
               {filters.exchange === 'all'
@@ -657,7 +648,7 @@ export default function AnalyticsView({
               </>
             )
           )}
-        </div>
+        </Refreshing>
       ) : loading ? (
         <AnalyticsSkeleton />
       ) : (

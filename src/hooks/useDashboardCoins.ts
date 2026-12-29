@@ -45,12 +45,13 @@ export function useDashboardCoins() {
   const coins = useMemo(() => parseCoins(source), [source])
 
   const write = useCallback(
-    (value: string | null) => {
+    (value: string | null, alsoDrop: readonly string[] = []) => {
       setParams(
         (prev) => {
           const p = new URLSearchParams(prev)
           if (value === null) p.delete('coins')
           else p.set('coins', value)
+          for (const key of alsoDrop) p.delete(key)
           return p
         },
         { replace: true },
@@ -80,6 +81,15 @@ export function useDashboardCoins() {
 
   const toggle = useCallback((key: string) => setCoins(toggleCoin(coins, key)), [coins, setCoins])
   const clear = useCallback(() => setCoins([]), [setCoins])
+  /** Every coin AND these other query keys, in ONE write: two writes in a row
+   *  would each start from the old address and undo the other. */
+  const clearWith = useCallback(
+    (keys: readonly string[]) => {
+      save(null)
+      write(null, keys)
+    },
+    [write],
+  )
 
-  return { coins, setCoins, toggle, clear }
+  return { coins, setCoins, toggle, clear, clearWith }
 }

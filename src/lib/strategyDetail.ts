@@ -12,6 +12,7 @@ import { coinKey } from './chart'
 import { strategyKey } from './tradeScope'
 import {
   computeStrategyStats,
+  isPending,
   tradePnlOn,
   type PnlBasis,
   type StrategyStats,
@@ -21,6 +22,8 @@ import {
 export interface AssetBreakdown {
   ticker: string
   trades: number
+  /** Trades with a result in; 0 = every one is still waiting for its result. */
+  settled: number
   wins: number
   losses: number
   winrate: number
@@ -76,7 +79,8 @@ export function pastPositionsToStrategyTrades(
       // "Untagged", the filter chips' word for it (it said "Manual").
       strategy: strategyKey(r.strategy),
       symbol: r.symbol,
-      realized_pnl: r.realized_pnl ?? 0,
+      // Null stays null: "no result yet" is not a $0 trade.
+      realized_pnl: r.realized_pnl,
       exchange_fee: r.exchange_fee,
       closed_at: r.closed_at,
       // The venue the row came from: without it every trade read as Binance
@@ -111,9 +115,12 @@ export function computeStrategyDetail(
   let curLoss = 0
   let maxWinStreak = 0
   let maxLossStreak = 0
+  let settled = 0
 
   interface AssetAcc {
     trades: number
+    /** The trades with a result: what the win rate is measured on. */
+    settled: number
     wins: number
     losses: number
     grossWin: number
@@ -136,8 +143,13 @@ export function computeStrategyDetail(
     // rule as computeStrategyStats and the API.
     const win = pnl > 0
     const loss = pnl < 0
-    bestTrade = Math.max(bestTrade, pnl)
-    worstTrade = Math.min(worstTrade, pnl)
+    // Waiting for its result: not the worst trade, and it ends no run.
+    const pending = isPending(t)
+    if (!pending) {
+      settled += 1
+      bestTrade = Math.max(bestTrade, pnl)
+      worstTrade = Math.min(worstTrade, pnl)
+    }
 
     if (win) {
       curWin += 1
@@ -147,7 +159,7 @@ export function computeStrategyDetail(
       curLoss += 1
       curWin = 0
       maxLossStreak = Math.max(maxLossStreak, curLoss)
-    } else {
+    } else if (!pending) {
       curWin = 0
       curLoss = 0
     }
@@ -156,8 +168,9 @@ export function computeStrategyDetail(
     const ticker = coinKey(t.symbol)
     const acc =
       assetMap.get(ticker) ??
-      { trades: 0, wins: 0, losses: 0, grossWin: 0, grossLoss: 0, totalPnl: 0 }
+      { trades: 0, settled: 0, wins: 0, losses: 0, grossWin: 0, grossLoss: 0, totalPnl: 0 }
     acc.trades += 1
+    if (!isPending(t)) acc.settled += 1
     acc.totalPnl += pnl
     if (win) {
       acc.wins += 1
@@ -188,9 +201,10 @@ export function computeStrategyDetail(
     .map(([ticker, a]) => ({
       ticker,
       trades: a.trades,
+      settled: a.settled,
       wins: a.wins,
       losses: a.losses,
-      winrate: a.trades > 0 ? (a.wins / a.trades) * 100 : 0,
+      winrate: a.settled > 0 ? (a.wins / a.settled) * 100 : 0,
       totalPnl: a.totalPnl,
       profitFactor: a.grossLoss > 0 ? a.grossWin / a.grossLoss : null,
     }))
@@ -206,7 +220,7 @@ export function computeStrategyDetail(
     worstTrade: worstTrade === Infinity ? 0 : worstTrade,
     maxWinStreak,
     maxLossStreak,
-    expectancy: base.totalTrades > 0 ? basisTotal / base.totalTrades : 0,
+    expectancy: settled > 0 ? basisTotal / settled : 0,
     byAsset,
     byDayOfWeek: dow,
     byMonth,

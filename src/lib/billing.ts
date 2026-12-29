@@ -4,6 +4,7 @@
  * mirror what `sinegutrade-api` returns from `/invoices`.
  */
 
+import { venueLabel } from '../components/exchanges/meta'
 import type { ExchangeKind } from '../types/exchanges'
 import { fmtMoney, fmtSignedMoney } from './format'
 import { INVOICE_STATE_LABEL, invoiceState, type InvoiceState } from './invoiceStatus'
@@ -314,6 +315,60 @@ export function daysUntilDue(inv: Invoice): number | null {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   return Math.round((due.getTime() - today.getTime()) / 86_400_000)
+}
+
+export interface EmptyInvoices {
+  title: string
+  text: string
+  /** Really nothing to pay anywhere: the green tick. */
+  allClear: boolean
+  /** The rest is on another exchange: offer the way to it. */
+  showAll: boolean
+}
+
+/**
+ * What an empty list on the invoices page says. With an exchange chip on, the
+ * list is empty for THAT exchange only: until 2026-12-29 it still read "All
+ * your billing periods have been paid." while another exchange had a bill due.
+ */
+export function emptyInvoicesText(
+  tab: 'outstanding' | 'history',
+  exchange: 'all' | ExchangeKind,
+  invoices: Invoice[],
+): EmptyInvoices {
+  const owed = (i: Invoice) => i.state === 'outstanding' || i.state === 'overdue'
+  const elsewhere = invoices.filter(
+    (i) => exchange !== 'all' && i.exchange !== exchange && owed(i) === (tab === 'outstanding'),
+  )
+  if (elsewhere.length > 0) {
+    const here = venueLabel([exchange])
+    const there = venueLabel([...new Set(elsewhere.map((i) => i.exchange))])
+    return tab === 'outstanding'
+      ? {
+          title: `Nothing to pay on ${here}`,
+          text: `You still have ${elsewhere.length} unpaid invoice${elsewhere.length === 1 ? '' : 's'} on ${there}.`,
+          allClear: false,
+          showAll: true,
+        }
+      : { title: `No history on ${here}`, text: `Your past invoices are on ${there}.`, allClear: false, showAll: true }
+  }
+  if (tab === 'history') {
+    return {
+      title: 'No payment history',
+      text: "You haven't paid any billing periods yet.",
+      allClear: false,
+      showAll: false,
+    }
+  }
+  return {
+    title: 'No outstanding invoices',
+    text:
+      invoices.length === 0
+        ? 'You have no invoices yet. They are generated monthly from your trading profit.'
+        : 'All your billing periods have been paid.',
+    allClear: true,
+    showAll: false,
+  }
 }
 
 export interface BillingStats {

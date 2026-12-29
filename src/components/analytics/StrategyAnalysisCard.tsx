@@ -15,7 +15,7 @@ import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import type { ExchangeFilter } from '../../context/ExchangeFilterContext'
 import { basisLabel } from '../../lib/feeBasis'
-import { OPEN_SCOPE, tradeInScope, type TradeScope } from '../../lib/tradeScope'
+import { OPEN_SCOPE, strategyPageQuery, tradeInScope, type TradeScope } from '../../lib/tradeScope'
 import CardHeader from './CardHeader'
 
 const NO_EXCLUDE = new Set<string>()
@@ -78,13 +78,6 @@ export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: T
   const { data, loading, error } = useApiData(() => getPastPositions(venue), [venue])
   const [filter, setFilter] = useState<string>('all')
   const location = useLocation()
-  const detailQuery = useMemo(() => {
-    const q = new URLSearchParams()
-    if (scope.from) q.set('since', scope.from)
-    if (scope.to) q.set('until', scope.to)
-    const text = q.toString()
-    return text ? `?${text}` : ''
-  }, [scope.from, scope.to])
   const { basis, afterFees, label } = useFeeBasis()
 
   const strategies = useMemo(() => {
@@ -153,10 +146,10 @@ export default function StrategyAnalysisCard({ scope = OPEN_SCOPE }: { scope?: T
             {visible.map((s) => (
               <Link
                 key={s.key}
-                // The page's date range goes with the link, and where to come
+                // The page's dates and coins go with the link, and where to come
                 // back to: the card showed "12 trades" for November and the
                 // detail page then opened on every trade ever.
-                to={`/dashboard/strategies/${encodeURIComponent(s.key)}${detailQuery}`}
+                to={`/dashboard/strategies/${encodeURIComponent(s.key)}${strategyPageQuery(scope, s.tickers)}`}
                 state={{ back: `${location.pathname}${location.search}` }}
                 className="flex items-center gap-stack py-[13px] px-[15px] border border-hair rounded-strip bg-surface2 no-underline text-inherit transition-[border-color,transform] duration-150 hover:border-accent-line hover:-translate-y-px max-[560px]:gap-2.5"
               >

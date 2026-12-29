@@ -36,6 +36,7 @@ export function toActivePosition(p: OpenPosition): ActivePosition {
     exchange: exchangeLabel(p.exchange),
     unrealizedPnl: upnl,
     pnlPct: notional > 0 ? (upnl / notional) * 100 : 0,
+    strategy: p.strategy ?? null,
   }
 }
 

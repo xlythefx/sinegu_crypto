@@ -101,3 +101,18 @@ export function scopeKey(scope: TradeScope): string {
     [...scope.strategies].sort().join(','),
   ].join('|')
 }
+
+/**
+ * The query a strategy card's link carries to that strategy's own page, so the
+ * page opens on what the card showed: the dates, and — with a ticker filter on —
+ * the coins the card was measured on (`coins`, its own; so an EXCLUDE filter
+ * arrives as the coins that were left). The coins were dropped until
+ * 2026-12-29: a card reading +$4 for one coin opened on +$116 for all of them.
+ */
+export function strategyPageQuery(scope: TradeScope, coins: string[]): string {
+  const q: string[] = []
+  if (scope.from) q.push(`since=${scope.from}`)
+  if (scope.to) q.push(`until=${scope.to}`)
+  if (scope.symbols.length > 0 && coins.length > 0) q.push(`coins=${coins.map(encodeURIComponent).join(',')}`)
+  return q.length > 0 ? `?${q.join('&')}` : ''
+}
