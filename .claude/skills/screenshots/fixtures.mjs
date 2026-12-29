@@ -479,7 +479,7 @@ function buildProfile() {
       this_month: 0, all_time: r2(invoices.reduce((s, x) => s + x.total_fee, 0)),
       all_time_paid: r2(invoices.reduce((s, x) => s + x.total_fee, 0)),
       month_estimate: 8.25,
-      month_estimate_note: 'If the month ended now: 20% of the profit after fees, only above the high-water mark.',
+      month_estimate_note: 'If the month ended now: 20% of the profit after fees, only if the account is above its high-water mark.',
       last_invoice: { id: 22, month_year: '2026-10', total_fee: invoices[2].total_fee, status: 'paid', paid_at: '2026-11-10T08:43:50Z', kind: 'card' },
     },
   }
@@ -1839,7 +1839,7 @@ function dashboardSummary(query) {
       month: ISO(new Date()).slice(0, 7),
       rows: [{ exchange: 'Binance', amount: r2(Math.max(0, pnlNet.monthly) * 0.2) }],
       estimate: true,
-      note: 'If the month ended now: 20% of the profit after fees, only above the high-water mark.',
+      note: 'If the month ended now: 20% of the profit after fees, only if the account is above its high-water mark.',
     },
     pnl_breakdown: pnl, pnl_breakdown_net: pnlNet,
     pnl_breakdown_fees: { daily: r2(pnl.daily - pnlNet.daily), weekly: r2(pnl.weekly - pnlNet.weekly), monthly: fees },

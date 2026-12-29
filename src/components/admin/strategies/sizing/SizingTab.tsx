@@ -161,7 +161,7 @@ export default function SizingTab() {
             </FilterGroup>
           )}
           <FilterGroup label="Dates (UTC)">
-            <DateRangeFilter preset={f.range} from={f.from} to={f.to} onChange={f.setRange} presets={MONTH_DATE_PRESETS} />
+            <DateRangeFilter preset={f.range} from={f.typed.from} to={f.typed.to} onChange={f.setRange} presets={MONTH_DATE_PRESETS} />
           </FilterGroup>
         </FilterPanel>
         <ActiveFilters items={chips} onClearAll={clearAll} />

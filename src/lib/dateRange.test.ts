@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rangeFor, utcToday } from './dateRange'
+import { dateRangeLabel, datesReversed, orderedDates, rangeFor, utcToday } from './dateRange'
 
 const NONE = { from: '', to: '' }
 
@@ -23,5 +23,37 @@ describe('rangeFor — UTC days on every admin date filter', () => {
       to: '2026-11-09',
     })
     expect(rangeFor('all', { from: '2026-11-03', to: '2026-11-09' }, manilaMorning)).toEqual(NONE)
+  })
+})
+
+describe('orderedDates — From later than To (2026-12-29)', () => {
+  it('means the days between the two, whichever box each is in', () => {
+    expect(orderedDates('2026-12-15', '2026-12-10')).toEqual({ from: '2026-12-10', to: '2026-12-15' })
+    expect(orderedDates('2026-12-10', '2026-12-15')).toEqual({ from: '2026-12-10', to: '2026-12-15' })
+    expect(rangeFor('custom', { from: '2026-12-15', to: '2026-12-10' })).toEqual({
+      from: '2026-12-10',
+      to: '2026-12-15',
+    })
+    expect(dateRangeLabel('custom', '2026-12-15', '2026-12-10')).toBe(dateRangeLabel('custom', '2026-12-10', '2026-12-15'))
+  })
+
+  it('says so only when both dates are in and the wrong way round', () => {
+    expect(datesReversed('2026-12-15', '2026-12-10')).toBe(true)
+    expect(datesReversed('2026-12-10', '2026-12-10')).toBe(false)
+    expect(datesReversed('2026-12-15', '')).toBe(false)
+    expect(datesReversed('', '2026-12-10')).toBe(false)
+  })
+
+  it('leaves an open end open', () => {
+    expect(orderedDates('2026-12-15', '')).toEqual({ from: '2026-12-15', to: '' })
+    expect(orderedDates('', '2026-12-10')).toEqual({ from: '', to: '2026-12-10' })
+  })
+
+  // Chrome hands over 0002-, 0020- and 0202- while "2026" is being typed.
+  it('waits for a year typed digit by digit', () => {
+    for (const half of ['0002-12-10', '0020-12-10', '0202-12-10']) {
+      expect(orderedDates('2026-12-05', half)).toEqual({ from: '2026-12-05', to: '' })
+      expect(datesReversed('2026-12-05', half)).toBe(false)
+    }
   })
 })

@@ -63,7 +63,12 @@ export function computeAdminPositionMetrics(
   const winPnls: number[] = []
   const lossPnls: number[] = []
 
+  let settled = 0
+
   for (const t of sorted) {
+    // Still waiting for its result: a closed trade, but in no ratio.
+    if (t.result_pending) continue
+    settled += 1
     const pnl = t.realized_pnl
     cumulative += pnl
     peak = Math.max(peak, cumulative)
@@ -79,7 +84,7 @@ export function computeAdminPositionMetrics(
   const grossLoss = lossPnls.reduce((s, v) => s + v, 0)
   const avgWin = winPnls.length ? grossWin / winPnls.length : 0
   const avgLoss = lossPnls.length ? grossLoss / lossPnls.length : 0
-  const winFrac = totalTrades ? winPnls.length / totalTrades : 0
+  const winFrac = settled ? winPnls.length / settled : 0
 
   const realized = trades.reduce((s, t) => s + t.realized_pnl, 0)
   const unrealized = positions.reduce((s, p) => s + p.unrealized_pnl, 0)
@@ -88,7 +93,7 @@ export function computeAdminPositionMetrics(
     totalTrades,
     wins: winPnls.length,
     losses: lossPnls.length,
-    winRate: totalTrades ? winFrac * 100 : null,
+    winRate: settled ? winFrac * 100 : null,
     grossWin,
     grossLoss,
     netPnl: grossWin - grossLoss,
@@ -98,7 +103,7 @@ export function computeAdminPositionMetrics(
     largestWin: winPnls.length ? Math.max(...winPnls) : 0,
     largestLoss: lossPnls.length ? Math.max(...lossPnls) : 0,
     avgRr: avgLoss > 0 ? avgWin / avgLoss : null,
-    expectancy: totalTrades ? winFrac * avgWin - (1 - winFrac) * avgLoss : null,
+    expectancy: settled ? winFrac * avgWin - (1 - winFrac) * avgLoss : null,
     maxDrawdown,
     realized,
     unrealized,

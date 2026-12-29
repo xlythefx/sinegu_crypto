@@ -17,6 +17,7 @@ import type {
   DayOfWeekStat,
   MonthlyStat,
   SymbolStat,
+  TradeQuality,
   Weekday,
 } from '../types/analytics'
 
@@ -384,6 +385,11 @@ export function twelveMonths(monthly: MonthlyStat[], afterFees: boolean, nowKey:
  *  after fees, to the cent. */
 export function monthFee(pnl: number, pnlNet: number): number {
   return Math.round((pnl - pnlNet) * 100) / 100
+}
+
+/** Closed trades whose result is in — what a win rate is worked out over. */
+export function settledTrades(q: TradeQuality): number {
+  return (q.trades ?? q.wins + q.losses) - (q.pending ?? 0)
 }
 
 // ---------------------------------------------------------------- coins

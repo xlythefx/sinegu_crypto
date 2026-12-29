@@ -65,6 +65,13 @@ describe('strategySizing', () => {
     expect(sizeFactor(trade({}), null)).toBe(1)
   })
 
+  it('leaves a close still waiting for its result out of the win rate', () => {
+    const s = summarize([trade({ pnl: 10 }), trade({ pnl: -4 }), trade({ pnl: null, share: null })])
+    expect(s.trades).toBe(3)
+    expect(s.winRate).toBe(50)
+    expect(summarize([trade({ pnl: null, share: null })]).winRate).toBeNull()
+  })
+
   it('adds days rounded to 2 dp, like every other screen', () => {
     const s = summarize([
       trade({ share: 0.004, pnl: 1 }),

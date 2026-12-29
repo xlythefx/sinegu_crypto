@@ -23,6 +23,8 @@ export interface SizingFilters {
   /** The window in UTC days ('' = open end). */
   from: string
   to: string
+  /** The two date boxes exactly as typed; `from` / `to` are the days they mean. */
+  typed: { from: string; to: string }
   ifsize: string
   rangeActive: boolean
   setCoin: (v: string) => void
@@ -47,6 +49,7 @@ export function useSizingFilters(): SizingFilters {
       range,
       from: window.from,
       to: window.to,
+      typed: { from: f.since, to: f.until },
       ifsize: f.ifsize,
       rangeActive: range !== 'all',
       // A new coin has its own strategies and sizes: those choices go back.

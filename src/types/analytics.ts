@@ -121,6 +121,8 @@ export interface TradeQuality {
   losses: number
   /** Trades that closed at exactly $0; absent on an older API. */
   even?: number
+  /** Closed trades still waiting for their result: in no figure below. */
+  pending?: number
   win_rate: number
   profit_factor: number | null
   avg_win: number

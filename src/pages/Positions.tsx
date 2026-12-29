@@ -220,7 +220,7 @@ export default function Positions() {
         coins={coins}
         onToggle={toggleCoin}
         onClear={clearCoins}
-        note="Every card and table on this page follows the coins picked. The pick carries over to your Trading Dashboard."
+        note="Every trade figure and list on this page follows the coins picked. Your balance always shows the whole account. The pick carries over to your Trading Dashboard."
       />
 
       {fetchError && (

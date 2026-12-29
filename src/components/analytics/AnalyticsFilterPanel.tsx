@@ -3,6 +3,7 @@ import { CalendarRange, ChevronDown, Layers, SlidersHorizontal, X } from 'lucide
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
 import ChipFilterPanel, { type ChipOption } from './ChipFilterPanel'
 import OpenDateInput from '../ui/OpenDateInput'
+import DateOrderNote from '../ui/DateOrderNote'
 import { fmtMediumDate } from '../../lib/format'
 import type { ChipMode } from '../../types/analytics'
 
@@ -15,7 +16,10 @@ export interface AnalyticsFilters {
 type Tab = 'scope' | 'tickers' | 'strategies'
 
 interface AnalyticsFilterPanelProps {
+  /** What the page shows: `from` is never later than `to`. */
   filters: AnalyticsFilters
+  /** The two date boxes exactly as typed. */
+  typedDates: { from: string; to: string }
   onExchange: (exchange: string) => void
   onFrom: (value: string) => void
   onTo: (value: string) => void
@@ -112,6 +116,7 @@ function SummaryPill({
  */
 export default function AnalyticsFilterPanel({
   filters,
+  typedDates,
   onExchange,
   onFrom,
   onTo,
@@ -143,8 +148,8 @@ export default function AnalyticsFilterPanel({
     }
   }
 
-  const hasDates = filters.from !== '' || filters.to !== ''
-  const dateLabel = !hasDates
+  const hasDates = typedDates.from !== '' || typedDates.to !== ''
+  const dateLabel = !filters.from && !filters.to
     ? ''
     : filters.from && filters.to
       ? `${fmtMediumDate(filters.from)} → ${fmtMediumDate(filters.to)}`
@@ -352,8 +357,8 @@ export default function AnalyticsFilterPanel({
                   <CalendarRange size={12} /> From
                 </span>
                 <OpenDateInput
-                  value={filters.from}
-                  max={filters.to || undefined}
+                  value={typedDates.from}
+                  max={typedDates.to || undefined}
                   onChange={onFrom}
                   emptyLabel="From the start"
                   className={DATE_INPUT}
@@ -365,8 +370,8 @@ export default function AnalyticsFilterPanel({
                   To
                 </span>
                 <OpenDateInput
-                  value={filters.to}
-                  min={filters.from || undefined}
+                  value={typedDates.to}
+                  min={typedDates.from || undefined}
                   onChange={onTo}
                   emptyLabel="Up to today"
                   className={DATE_INPUT}
@@ -383,6 +388,7 @@ export default function AnalyticsFilterPanel({
                 Clear
               </button>
             </div>
+            <DateOrderNote from={typedDates.from} to={typedDates.to} className="basis-full xl:text-right" />
           </div>
         )}
 

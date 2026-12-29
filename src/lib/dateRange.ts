@@ -64,6 +64,26 @@ export function utcToday(now: Date = new Date()): string {
   return utcIso(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
 }
 
+/** A date somebody finished typing: a year typed digit by digit reads 0002,
+ *  0020, 0202 on its way to 2026, and none of those is a date to filter by. */
+const typedDate = (v: string) => (/^[2-9]\d{3}-\d{2}-\d{2}$/.test(v) ? v : '')
+
+/** Both boxes hold a date and From is the later one. */
+export function datesReversed(from: string, to: string): boolean {
+  return typedDate(from) !== '' && typedDate(to) !== '' && from > to
+}
+
+/**
+ * The days a From / To pair means, earliest first. From later than To used to
+ * empty the page without a word (2026-12-29); the two dates now mean the days
+ * between them, whichever box each is in. The boxes keep what was typed and
+ * `ui/DateOrderNote` says what is shown.
+ */
+export function orderedDates(from: string, to: string): DateRange {
+  if (datesReversed(from, to)) return { from: to, to: from }
+  return { from: typedDate(from), to: typedDate(to) }
+}
+
 /**
  * The window a preset covers, in UTC days, both ends inclusive. "Last 24 h"
  * spans yesterday and today because the API filters whole days.
@@ -86,7 +106,7 @@ export function rangeFor(preset: DatePreset, custom: DateRange, now: Date = new 
     case 'last_month':
       return { from: utcIso(y, m - 1, 1), to: utcIso(y, m, 0) }
     case 'custom':
-      return { from: custom.from, to: custom.to }
+      return orderedDates(custom.from, custom.to)
     case 'all':
     default:
       return { from: '', to: '' }
@@ -101,6 +121,9 @@ export function dateRangeLabel(preset: DatePreset, from: string, to: string): st
   if (preset !== 'custom') {
     return MONTH_DATE_PRESETS.concat(DATE_PRESETS).find((p) => p.value === preset)?.label ?? 'All time'
   }
+  const days = orderedDates(from, to)
+  from = days.from
+  to = days.to
   if (from && to) return from === to ? fmtMediumDate(from) : `${fmtMediumDate(from)} – ${fmtMediumDate(to)}`
   if (from) return `From ${fmtMediumDate(from)}`
   if (to) return `Until ${fmtMediumDate(to)}`

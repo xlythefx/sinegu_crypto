@@ -85,6 +85,8 @@ export interface PositionRow {
    *  when none recorded it. Open positions: the exchange's average entry. */
   entryPrice: number | null
   pnl: number
+  /** A single closed trade whose result is not in yet (`pnl` is 0 for it). */
+  pending?: boolean
   /** Closed trades only: exchange fee already out of `pnl` (summed on a
    *  merged line; null when no row carries one). Open positions: null. */
   fee: number | null
@@ -322,6 +324,7 @@ export function buildTradeRows(
         price: t.price,
         entryPrice: t.entry_price ?? null,
         pnl: t.realized_pnl,
+        pending: t.result_pending === true,
         fee: t.exchange_fee,
         feeSource: t.fee_source,
         side: closedTradeSide(t.position_side, t.side),

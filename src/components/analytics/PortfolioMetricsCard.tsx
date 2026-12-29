@@ -2,6 +2,7 @@ import { BarChart3 } from 'lucide-react'
 import CardHeader from './CardHeader'
 import MetricTile from './MetricTile'
 import { fmtSignedMoney, fmtSignedPct } from '../../lib/format'
+import { settledTrades } from '../../lib/analyticsFigures'
 import type { RiskStats, TradeQuality } from '../../types/analytics'
 
 interface PortfolioMetricsCardProps {
@@ -36,6 +37,8 @@ export default function PortfolioMetricsCard({
   // exactly $0 (284 here against 289 everywhere else for the master).
   const totalTrades = quality.trades ?? quality.wins + quality.losses
   const even = quality.even ?? 0
+  const pending = quality.pending ?? 0
+  const settled = settledTrades(quality)
   const pnlShown = afterFees ? totalReturnAbsNet : totalReturnAbs
   const pctShown = afterFees ? totalReturnPctNet : totalReturnPct
 
@@ -51,9 +54,9 @@ export default function PortfolioMetricsCard({
         <MetricTile
           layout="row"
           label="Winrate"
-          value={totalTrades > 0 ? `${quality.win_rate.toFixed(1)}%` : '—'}
-          tone={totalTrades > 0 ? 'pos' : ''}
-          sub={`${quality.wins}W / ${quality.losses}L${even > 0 ? ` / ${even} at $0` : ''}`}
+          value={settled > 0 ? `${quality.win_rate.toFixed(1)}%` : '—'}
+          tone={settled > 0 ? 'pos' : ''}
+          sub={`${quality.wins}W / ${quality.losses}L${even > 0 ? ` / ${even} at $0` : ''}${pending > 0 ? ` / ${pending} pending` : ''}`}
         />
         <MetricTile
           layout="row"

@@ -239,6 +239,9 @@ export interface AdminPastTrade {
   entry_price?: number | null
   /** NET of `exchange_fee` — matches the trade in the exchange's own app. */
   realized_pnl: number
+  /** The exchange has not reported the result yet: `realized_pnl` is 0 for
+   *  "unknown", and it counts in no win rate. Absent on an older API. */
+  result_pending?: boolean
   /** This trade's own %, after / before fees (its P&L over the balance it was
    *  sized on). Null = no balance on record; absent on an older API. */
   pct?: number | null

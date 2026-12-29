@@ -1,5 +1,6 @@
 import Segmented from './Segmented'
 import { FILTER_FIELD } from './FilterSelect'
+import DateOrderNote from '../DateOrderNote'
 import { DATE_PRESETS, rangeFor, type DatePreset } from '../../../lib/dateRange'
 
 export interface DateRangeValue {
@@ -47,7 +48,7 @@ export default function DateRangeFilter({
       <Segmented size="sm" value={preset} onChange={pick} options={presets} ariaLabel="Date range" />
 
       {preset === 'custom' && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           <label className="flex items-center gap-2.5 text-[12px] font-semibold text-muted">
             <span className="w-9 flex-none sm:w-auto">From</span>
             <input
@@ -68,6 +69,7 @@ export default function DateRangeFilter({
               className={DATE_INPUT}
             />
           </label>
+          <DateOrderNote from={from} to={to} className="sm:basis-full" />
         </div>
       )}
     </div>

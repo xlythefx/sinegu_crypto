@@ -14,6 +14,30 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'waiting-trades-date-order-wording',
+    date: '2026-12-29',
+    kind: 'fixed',
+    area: 'Customer dashboard',
+    title: 'Win rates skip trades still waiting for a result, and dates work in either order',
+    summary:
+      'A trade that closed a moment ago no longer pulls the win rate down while its result is on the way. Picking a From date later than the To date no longer empties the page. Two sentences were reworded. Nothing about trading or billing changed.',
+    howItWorks: [
+      'Example: 2 wins, 1 loss and 1 trade still waiting is now a 66.7% win rate, shown as “2W / 1L / 1 pending”. Before, it was 50%. This covers Performance Analytics, Asset Performance, Customers vs Master, a user’s page, Trading Positions and the Sizing tab.',
+      'In the admin’s trade lists, such a trade says “Result pending” instead of $0.00.',
+      'Dates: From 28 December and To 25 December now shows 25 to 28 December, and a line under the boxes says so. It works the same on Performance Analytics, a strategy’s page and the admin pages with From and To boxes.',
+      'Dashboard: trades with no strategy name are called “Untagged”, as on the other pages. They were called “Manual” there.',
+      'Dashboard: the High-Water Mark card now says what the Terms say. No fee until the account ends a month above its best level, then the fee is on that month’s whole closed profit. The old line, “Fees apply only on new highs”, could be read as a fee on the part above the mark only.',
+      'Positions: the coin panel now says the balance is always the whole account.',
+    ],
+    technical: [
+      'API: AnalyticsController::quality (new `pending`) and monthly, DashboardController::assetStats, MasterComparison, AdminInsights::tradeStats and AdminUserController::summary divide by closes with a result; admin trade rows carry result_pending; by_strategy groups by StrategyBreakdown::key. Site: lib/dateRange orderedDates / datesReversed, ui/DateOrderNote, analyticsFigures.settledTrades, MARK_RULE on HighWaterMarkCard. Tests: PendingResultTest, dateRange / adminPositionsStats / strategySizing / analyticsFigures tests.',
+    ],
+    links: [
+      { label: 'Performance Analytics', href: '/dashboard/analytics' },
+      { label: 'Trading Positions', href: '/admin/positions' },
+    ],
+  },
+  {
     id: 'customer-pages-twelve-fixes',
     date: '2026-12-29',
     kind: 'fixed',

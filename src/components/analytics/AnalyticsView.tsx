@@ -32,6 +32,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters'
 import type { AnalyticsFilters as AnalyticsQuery } from '../../services/analytics'
 import { ApiError } from '../../services/api'
 import { displaySymbol } from '../../lib/chart'
+import { orderedDates } from '../../lib/dateRange'
 import { EXCHANGE_META, EXCHANGE_ORDER } from '../exchanges/meta'
 import type { Analytics, ChipMode } from '../../types/analytics'
 import type { Invoice } from '../../lib/billing'
@@ -192,8 +193,10 @@ export default function AnalyticsView({
   const exchange = pageExchange ?? u.venue
   const setExchange = (next: string) =>
     onExchangeChange ? onExchangeChange(next) : url.set('venue', next)
+  // The boxes keep what was typed; everything else reads the days it means.
+  const typedDates = { from: day(u.since), to: day(u.until) }
   const filters = useMemo<AnalyticsFilters>(
-    () => ({ exchange, from: day(u.since), to: day(u.until) }),
+    () => ({ exchange, ...orderedDates(day(u.since), day(u.until)) }),
     [exchange, u.since, u.until],
   )
   // Both chip filters open on INCLUDE: picking a ticker reads as "show me
@@ -351,6 +354,7 @@ export default function AnalyticsView({
             feesSince={data.fees.trades_without_fee > 0 ? data.fees.since : null}
             from={filters.from}
             to={filters.to}
+            typedDates={typedDates}
             onRangeChange={setDates}
           />,
         ),
@@ -516,9 +520,10 @@ export default function AnalyticsView({
       <FeeBasisSwitch className="-mb-1" />
       <AnalyticsFilterPanel
         filters={filters}
+        typedDates={typedDates}
         onExchange={setExchange}
-        onFrom={(from) => setDates(from, filters.to)}
-        onTo={(to) => setDates(filters.from, to)}
+        onFrom={(from) => setDates(from, typedDates.to)}
+        onTo={(to) => setDates(typedDates.from, to)}
         onClearDates={() => setDates('', '')}
         symbolOptions={symbolOptions}
         symbols={symbols}

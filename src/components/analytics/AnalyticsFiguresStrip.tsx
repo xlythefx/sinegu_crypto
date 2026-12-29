@@ -1,5 +1,6 @@
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { fmtMoney, fmtSignedMoney, fmtSignedPct } from '../../lib/format'
+import { settledTrades } from '../../lib/analyticsFigures'
 import type { RiskStats, TradeQuality } from '../../types/analytics'
 import type { FeeSummary } from '../../types/dashboard'
 
@@ -70,7 +71,7 @@ export default function AnalyticsFiguresStrip({
       </div>
       <div className={CELL}>
         <span className={LABEL}>Win rate</span>
-        <span className={VALUE}>{trades > 0 ? `${quality.win_rate.toFixed(1)}%` : '—'}</span>
+        <span className={VALUE}>{settledTrades(quality) > 0 ? `${quality.win_rate.toFixed(1)}%` : '—'}</span>
       </div>
       <div className={CELL}>
         <span className={LABEL}>Max drawdown</span>

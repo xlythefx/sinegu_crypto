@@ -46,6 +46,7 @@ export function toClosedRow(t: AdminPastTrade): ClosedTrade {
     strategy: strategyKey(t.strategy),
     exchange: brokerToExchange(t.broker),
     pnl: t.realized_pnl,
+    pending: t.result_pending === true,
     // What the trade added to its day's % (the API's; null = no balance on record).
     pnlPct: t.pct ?? null,
     pnlPctGross: t.pct_gross ?? null,

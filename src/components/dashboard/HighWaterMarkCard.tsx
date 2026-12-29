@@ -1,5 +1,6 @@
 import { Award } from 'lucide-react'
 import { fmtNum } from '../../lib/format'
+import { MARK_RULE } from '../../lib/billing'
 
 interface HighWaterMarkCardProps {
   value: number
@@ -7,7 +8,9 @@ interface HighWaterMarkCardProps {
   wholeAccount?: boolean
 }
 
-/** High-Water Mark card — peak equity reached this period (gradient surface). */
+/** High-Water Mark card (gradient surface). The rule is the billing pages' own
+ *  sentence: "Fees apply only on new highs" read as a fee on the part above
+ *  the mark (2026-12-29). */
 export default function HighWaterMarkCard({ value, wholeAccount = false }: HighWaterMarkCardProps) {
   return (
     <section
@@ -33,7 +36,7 @@ export default function HighWaterMarkCard({ value, wholeAccount = false }: HighW
         ${fmtNum(value)}
       </div>
       <p className="mt-2 text-[11.5px] leading-normal text-muted">
-        Peak equity reached this period. Fees apply only on new highs.
+        Your account’s best level so far. {MARK_RULE}
       </p>
     </section>
   )

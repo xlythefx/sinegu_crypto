@@ -14,6 +14,7 @@ import {
 import DashboardLayout from '../components/dashboard/DashboardLayout'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
 import Refreshing from '../components/ui/Refreshing'
+import DateOrderNote from '../components/ui/DateOrderNote'
 import { useFeeBasis } from '../context/FeeBasisContext'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
 import { basisLabel } from '../lib/feeBasis'
@@ -27,6 +28,7 @@ import {
   pastPositionsToStrategyTrades,
 } from '../lib/strategyDetail'
 import { coinsLeftOut } from '../lib/strategyStats'
+import { orderedDates } from '../lib/dateRange'
 import { strategyKey } from '../lib/tradeScope'
 import { fmtMediumDate, fmtMoney, fmtPrice, fmtSignedMoney } from '../lib/format'
 import { parseCoins, serializeCoins, toggleCoin } from '../lib/dashboardCoins'
@@ -178,16 +180,15 @@ export default function StrategyDetail() {
   )
 
   // Date-scoped rows feed both stats and the table.
-  const scopedRows = useMemo(
-    () =>
-      strategyRows.filter((r) => {
-        const day = r.closed_at.slice(0, 10)
-        if (dateFrom && day < dateFrom) return false
-        if (dateTo && day > dateTo) return false
-        return true
-      }),
-    [strategyRows, dateFrom, dateTo],
-  )
+  const scopedRows = useMemo(() => {
+    const days = orderedDates(dateFrom, dateTo)
+    return strategyRows.filter((r) => {
+      const day = r.closed_at.slice(0, 10)
+      if (days.from && day < days.from) return false
+      if (days.to && day > days.to) return false
+      return true
+    })
+  }, [strategyRows, dateFrom, dateTo])
 
   const leftOut = useMemo(
     () => coinsLeftOut([...new Set(scopedRows.map((r) => coinKey(r.symbol)))], picked),
@@ -377,6 +378,7 @@ export default function StrategyDetail() {
                 Clear dates
               </button>
             )}
+            <DateOrderNote from={dateFrom} to={dateTo} className="basis-full" />
           </div>
           {detail.tickers.length > 0 && (
             <div className="flex items-center flex-wrap gap-[7px]">

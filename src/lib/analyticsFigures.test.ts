@@ -11,12 +11,13 @@ import {
   netExtremes,
   rangeFigures,
   recoveryFactor,
+  settledTrades,
   transfersInWindow,
   twelveMonths,
   weekdayFigures,
   type RangeInput,
 } from './analyticsFigures'
-import type { DailyReturn, DayOfWeekStat, MonthlyStat, SymbolStat, Weekday } from '../types/analytics'
+import type { DailyReturn, DayOfWeekStat, MonthlyStat, SymbolStat, TradeQuality, Weekday } from '../types/analytics'
 
 // Every expected figure below is worked out by hand from the rules, never
 // copied from the code under test.
@@ -277,5 +278,17 @@ describe('small cards', () => {
     const plain = [row('A', 1, 1, 1, 0)]
     expect(mergeByCoin(plain)).toEqual(plain)
     expect(mergeByCoin(plain)[0]).not.toBe(plain[0])
+  })
+})
+
+describe('settledTrades — what a win rate is worked out over', () => {
+  const q = (over: Partial<TradeQuality>) => ({ wins: 2, losses: 1, ...over }) as TradeQuality
+  it('leaves out the closes still waiting for their result', () => {
+    expect(settledTrades(q({ trades: 4, pending: 1 }))).toBe(3)
+    expect(settledTrades(q({ trades: 1, wins: 0, losses: 0, pending: 1 }))).toBe(0)
+  })
+  it('reads an older API that does not say', () => {
+    expect(settledTrades(q({ trades: 3 }))).toBe(3)
+    expect(settledTrades(q({}))).toBe(3)
   })
 })

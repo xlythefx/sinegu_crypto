@@ -11,6 +11,7 @@ import {
 import PnlBreakdown from '../ui/PnlBreakdown'
 import CardHeader from './CardHeader'
 import OpenDateInput from '../ui/OpenDateInput'
+import DateOrderNote from '../ui/DateOrderNote'
 import RangePresetMenu from './RangePresetMenu'
 import TransferSegmentsModal from './TransferSegmentsModal'
 import PeriodReturnModal from './PeriodReturnModal'
@@ -197,6 +198,8 @@ interface PerformanceChartCardProps {
   /** The PAGE's date filter ('YYYY-MM-DD', '' = open-ended)… */
   from: string
   to: string
+  /** The two date boxes exactly as typed: From may be later than To there. */
+  typedDates: { from: string; to: string }
   /** …and the way to change it: the Date Range tab's dates ARE the page's. */
   onRangeChange: (from: string, to: string) => void
 }
@@ -229,6 +232,7 @@ export default function PerformanceChartCard({
   feesSince,
   from,
   to,
+  typedDates,
   onRangeChange,
 }: PerformanceChartCardProps) {
   const [tab, setTab] = useState<Tab>('cumulative')
@@ -756,7 +760,7 @@ export default function PerformanceChartCard({
               activeId={presets.quick.find(isActive)?.id ?? null}
               onPick={applyPreset}
             />
-            {(from !== '' || to !== '') && (
+            {(typedDates.from !== '' || typedDates.to !== '') && (
               <button
                 type="button"
                 aria-label="Clear the date range"
@@ -984,9 +988,9 @@ export default function PerformanceChartCard({
                 From date
               </span>
               <OpenDateInput
-                value={from}
-                max={to || undefined}
-                onChange={(next) => onRangeChange(next, to)}
+                value={typedDates.from}
+                max={typedDates.to || undefined}
+                onChange={(next) => onRangeChange(next, typedDates.to)}
                 emptyLabel={firstDay ? `From the start (${fmtMediumDate(firstDay)})` : 'From the start'}
                 className={RANGE_DATE_INPUT}
               />
@@ -996,14 +1000,15 @@ export default function PerformanceChartCard({
                 To date
               </span>
               <OpenDateInput
-                value={to}
-                min={from || undefined}
-                onChange={(next) => onRangeChange(from, next)}
+                value={typedDates.to}
+                min={typedDates.from || undefined}
+                onChange={(next) => onRangeChange(typedDates.from, next)}
                 emptyLabel="Up to today"
                 className={RANGE_DATE_INPUT}
               />
             </label>
           </div>
+          <DateOrderNote from={typedDates.from} to={typedDates.to} className="-mt-1.5" />
           {/* Say it once, plainly: these are the page's dates. */}
           <p className="-mt-1.5 text-[11.5px] text-muted">
             These dates filter the whole page — every card follows them.

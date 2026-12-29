@@ -67,7 +67,17 @@ function SizeCell({ row }: { row: PositionRow }) {
 }
 
 /** P&L value + percentage of the account balance. */
-function PnlCell({ pnl, balance }: { pnl: number; balance: number }) {
+function PnlCell({ pnl, balance, pending }: { pnl: number; balance: number; pending?: boolean }) {
+  if (pending) {
+    return (
+      <span
+        className="text-[12px] font-semibold text-faint"
+        title="The exchange has not reported this trade's result yet. It fills in within a few minutes."
+      >
+        Result pending
+      </span>
+    )
+  }
   const pos = pnl >= 0
   const pct = balance > 0 ? (pnl / balance) * 100 : null
   return (
@@ -217,7 +227,7 @@ export default function PositionsTable({
                   />
                 </td>
                 <td className={TD_R}>
-                  <PnlCell pnl={r.pnl} balance={r.accountBalance} />
+                  <PnlCell pnl={r.pnl} balance={r.accountBalance} pending={r.pending} />
                 </td>
                 {closed && (
                   <td className={`${TD_R} max-[900px]:hidden`}>

@@ -50,7 +50,7 @@ export function sizeFactor(t: SizingTrade, size: number | null): number {
 export interface SizingSummary {
   trades: number
   wins: number
-  /** 0–100, null with no trades. */
+  /** 0–100 over the closes whose result is in; null with none. */
   winRate: number | null
   /** After fees. */
   pnl: number
@@ -71,12 +71,14 @@ export function summarize(trades: SizingTrade[], whatIfSize: number | null = nul
   let pnl = 0
   let whatIfPnl = 0
   let wins = 0
+  let settled = 0
   let measured = 0
   let unmeasured = 0
   for (const t of trades) {
     const k = sizeFactor(t, whatIfSize)
     pnl += t.pnl ?? 0
     whatIfPnl += (t.pnl ?? 0) * k
+    if (t.pnl !== null) settled++
     if ((t.pnl ?? 0) > 0) wins++
     if (t.share === null) {
       if (t.pnl !== null) unmeasured++
@@ -98,7 +100,7 @@ export function summarize(trades: SizingTrade[], whatIfSize: number | null = nul
   return {
     trades: n,
     wins,
-    winRate: n ? (wins / n) * 100 : null,
+    winRate: settled ? (wins / settled) * 100 : null,
     pnl: round2(pnl),
     pct: measured ? round2(pct) : null,
     perTrade: measured ? pct / measured : null,

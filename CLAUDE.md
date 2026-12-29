@@ -2178,6 +2178,17 @@ four phases). No IDOR, injection or role hole was found. The rules it added:
   - **A close with no result yet (`realized_pnl` NULL) counts in no ratio**,
     in the API (`tradeRatios`) or the browser (`isPending` in
     `lib/strategyStats`, admin pages included). It still counts as a trade.
+    Same day, second round: Analytics (`quality.pending`), Asset Performance,
+    Customers vs Master, the user summary and the Sizing tab follow it too.
+    Admin trade rows send `realized_pnl: 0` for it WITH `result_pending:
+    true`: read the flag, never the 0. Pinned by `PendingResultTest`.
+  - **From later than To means the days between them** (`orderedDates` in
+    `lib/dateRange`, also inside `rangeFor`'s custom case). The boxes keep
+    what was typed (never swap or blank them while someone types) and
+    `ui/DateOrderNote` says what is shown, so a hook that returns the ordered
+    window hands the boxes the raw values apart (`useSizingFilters().typed`).
+  - A trade with no strategy is "Untagged" everywhere (`StrategyBreakdown::key`),
+    never "Manual". The mark is explained with `MARK_RULE` only.
   - **Old figures under a new filter are faded with "Updating…"**:
     `useApiData().stale` + `components/ui/Refreshing`.
   - The dashboard's 1W / 1M / 3M are 7 / 30 / 90 whole UTC days ending today

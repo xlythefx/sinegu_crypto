@@ -22,4 +22,18 @@ describe('Admin → Trading Positions counts wins like every other page', () => 
     expect(m.totalTrades).toBe(3)
     expect(m.winRate).toBeCloseTo(33.33, 1)
   })
+
+  it('leaves a close still waiting for its result out of the win rate', () => {
+    const waiting = { ...trade(0, '2026-12-04 10:00:00'), result_pending: true }
+    const m = computeAdminPositionMetrics(
+      [],
+      [trade(10, '2026-12-01 10:00:00'), trade(-4, '2026-12-03 10:00:00'), waiting],
+    )
+    expect(m.totalTrades).toBe(3)
+    expect(m.winRate).toBe(50)
+    expect(m.expectancy).toBeCloseTo(3, 6) // half of 10, less half of 4
+    // Nothing settled yet: no win rate, not 0%.
+    expect(computeAdminPositionMetrics([], [waiting]).winRate).toBeNull()
+    expect(computeAdminPositionMetrics([], [waiting]).expectancy).toBeNull()
+  })
 })

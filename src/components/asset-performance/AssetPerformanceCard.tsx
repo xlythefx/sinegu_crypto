@@ -65,6 +65,9 @@ export default function AssetPerformanceCard({
 }: AssetPerformanceCardProps) {
   const medal = MEDAL[rank]
   const pf = asset.profit_factor
+  // No win and no loss yet (its only trade is still waiting for its result):
+  // "0.0%" and "Perfect" would both be claims about nothing.
+  const judged = asset.wins + asset.losses > 0
   const { label } = useFeeBasis()
 
   return (
@@ -88,8 +91,8 @@ export default function AssetPerformanceCard({
               {displaySymbol(asset.ticker)}
             </div>
             <div className="text-[12.5px] text-muted mt-[3px]">
-              #{rank} by P&L · Winrate {asset.winrate.toFixed(1)}% · PF{' '}
-              {pf === null ? '∞' : pf.toFixed(2)}
+              #{rank} by P&L · Winrate {judged ? `${asset.winrate.toFixed(1)}%` : '—'} · PF{' '}
+              {!judged ? '—' : pf === null ? '∞' : pf.toFixed(2)}
             </div>
           </div>
         </div>
@@ -104,10 +107,12 @@ export default function AssetPerformanceCard({
       <div className="grid grid-cols-2 gap-2">
         <MetricTile
           label="Winrate"
-          value={`${asset.winrate.toFixed(1)}%`}
-          tone={asset.winrate >= 50 ? 'pos' : 'neg'}
+          value={judged ? `${asset.winrate.toFixed(1)}%` : '—'}
+          tone={!judged ? undefined : asset.winrate >= 50 ? 'pos' : 'neg'}
         />
-        {pf === null ? (
+        {!judged ? (
+          <MetricTile label="Profit factor" value="—" sub="No result yet" />
+        ) : pf === null ? (
           <MetricTile label="Profit factor" value="Perfect" sub="No losses" tone="pos" />
         ) : (
           <MetricTile
