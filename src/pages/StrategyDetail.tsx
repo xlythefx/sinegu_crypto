@@ -14,6 +14,7 @@ import {
 import DashboardLayout from '../components/dashboard/DashboardLayout'
 import FeeBasisSwitch from '../components/ui/FeeBasisSwitch'
 import Refreshing from '../components/ui/Refreshing'
+import DateInput from '../components/ui/DateInput'
 import DateOrderNote from '../components/ui/DateOrderNote'
 import { useFeeBasis } from '../context/FeeBasisContext'
 import { useExchangeFilter } from '../context/ExchangeFilterContext'
@@ -350,10 +351,9 @@ export default function StrategyDetail() {
               <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
                 From
               </span>
-              <input
-                type="date"
+              <DateInput
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={setDateFrom}
                 className="h-10 border border-border rounded-field bg-surface2 text-text px-3 font-mono text-[12.5px] [color-scheme:light] dark:[color-scheme:dark]"
               />
             </label>
@@ -361,10 +361,9 @@ export default function StrategyDetail() {
               <span className="text-[10px] font-extrabold tracking-[0.5px] text-faint uppercase">
                 To
               </span>
-              <input
-                type="date"
+              <DateInput
                 value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
+                onChange={setDateTo}
                 className="h-10 border border-border rounded-field bg-surface2 text-text px-3 font-mono text-[12.5px] [color-scheme:light] dark:[color-scheme:dark]"
               />
             </label>

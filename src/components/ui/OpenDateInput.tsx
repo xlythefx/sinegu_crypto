@@ -1,10 +1,6 @@
-import type { InputHTMLAttributes } from 'react'
+import DateInput, { type DateInputProps } from './DateInput'
 
-interface OpenDateInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange'> {
-  /** 'YYYY-MM-DD', or '' for "no date picked". */
-  value: string
-  onChange: (value: string) => void
+interface OpenDateInputProps extends DateInputProps {
   /** What an empty box MEANS, e.g. "From the start" / "Up to today". */
   emptyLabel: string
   /** Classes for the wrapper (width, min-width). */
@@ -17,7 +13,8 @@ interface OpenDateInputProps
  * "today only" (Dima, 2026-12-02); Chrome draws "mm/dd/yyyy", which says
  * nothing either. While the box is empty and not focused the browser's own
  * text is hidden and `emptyLabel` shows instead; focusing it hands the box
- * back to the browser's editor, and a picked date shows as usual.
+ * back to the browser's editor, and a picked date shows as usual. Typing is
+ * `DateInput`'s job.
  */
 export default function OpenDateInput({
   value,
@@ -30,11 +27,10 @@ export default function OpenDateInput({
   const empty = value === ''
   return (
     <span className={`relative flex min-w-0 ${wrapperClassName}`}>
-      <input
+      <DateInput
         {...rest}
-        type="date"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         className={`peer w-full ${className} ${
           empty
             ? 'text-transparent! focus:text-text! [&:not(:focus)::-webkit-datetime-edit]:opacity-0'

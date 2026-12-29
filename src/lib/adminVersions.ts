@@ -14,6 +14,29 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'type-dates-forecast-wording-zero-trades',
+    date: '2026-12-29',
+    kind: 'fixed',
+    area: 'Filters',
+    title: 'Dates can be typed by hand on every page with From and To boxes',
+    summary:
+      'Typing a date with the keyboard used to empty the box halfway through the year, so only the calendar worked. Typing now works everywhere. The fee forecast explains the fee the way the Terms do, and the Grok assistant no longer counts a trade that closed at exactly $0 as a loss. Nothing about trading or billing changed.',
+    howItWorks: [
+      'Type 12 26 2026 in a From box: the date stays, and the page changes once it is complete. While the year is half typed, the page keeps showing what it showed before.',
+      'If you leave the box with the year unfinished, it goes back to the date the page is using.',
+      'This covers Performance Analytics, a user’s page, a strategy’s page, the Signal Log, Visitors, Activity, Execution quality, Customers vs Master and the Sizing tab.',
+      'Fee forecast (Dashboard → Money): no fee until the account is above its high-water mark. Once it is, the fee is on the month’s whole closed profit. The old line could be read as a fee on the part above the mark only.',
+      'Grok: 2 wins, 1 loss and 1 trade at exactly $0 is a 66.7% win rate, as on the website. Before, Grok said 50%.',
+    ],
+    technical: [
+      'Site: components/ui/DateInput keeps the typed text while the box has focus and reports only finished dates (lib/dateRange isFinishedDate); used by OpenDateInput, filters/DateRangeFilter and StrategyDetail. FutureInvoiceCard wording. API: TradeTools rows carry `result` (win / loss / even / pending, judged on the stored figure) and totals carry `even` and `pending`. Test: AiAccessTest.',
+    ],
+    links: [
+      { label: 'Performance Analytics', href: '/dashboard/analytics' },
+      { label: 'Signal Log', href: '/admin/trade-logs' },
+    ],
+  },
+  {
     id: 'waiting-trades-date-order-wording',
     date: '2026-12-29',
     kind: 'fixed',

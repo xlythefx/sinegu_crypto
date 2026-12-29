@@ -94,7 +94,9 @@ export default function FutureInvoiceCard({ forecast }: { forecast: InvoiceForec
 
       <p className="mt-3 text-[11.5px] leading-relaxed text-faint">
         An estimate that changes with every closed trade until month end. Realized fees only — open positions are
-        not counted. Same rules as the real invoice: only equity above the high-water mark is billed, and an amount too small to bill moves to the next month.
+        not counted. Same rules as the real invoice: an account pays nothing until it is above its high-water mark.
+        Once it is, the fee is worked out on the month's whole closed profit, not only the part above the mark. An
+        amount too small to bill moves to the next month.
         {forecast.not_supported.map((n) => (
           <span key={n.exchange}>
             {' '}

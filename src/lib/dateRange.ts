@@ -66,7 +66,10 @@ export function utcToday(now: Date = new Date()): string {
 
 /** A date somebody finished typing: a year typed digit by digit reads 0002,
  *  0020, 0202 on its way to 2026, and none of those is a date to filter by. */
-const typedDate = (v: string) => (/^[2-9]\d{3}-\d{2}-\d{2}$/.test(v) ? v : '')
+export function isFinishedDate(v: string): boolean {
+  return /^[2-9]\d{3}-\d{2}-\d{2}$/.test(v)
+}
+const typedDate = (v: string) => (isFinishedDate(v) ? v : '')
 
 /** Both boxes hold a date and From is the later one. */
 export function datesReversed(from: string, to: string): boolean {

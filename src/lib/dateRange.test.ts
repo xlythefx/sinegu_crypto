@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateRangeLabel, datesReversed, orderedDates, rangeFor, utcToday } from './dateRange'
+import { dateRangeLabel, datesReversed, isFinishedDate, orderedDates, rangeFor, utcToday } from './dateRange'
 
 const NONE = { from: '', to: '' }
 
@@ -23,6 +23,13 @@ describe('rangeFor — UTC days on every admin date filter', () => {
       to: '2026-11-09',
     })
     expect(rangeFor('all', { from: '2026-11-03', to: '2026-11-09' }, manilaMorning)).toEqual(NONE)
+  })
+})
+
+describe('isFinishedDate — what the date boxes report while someone types', () => {
+  it('waits for the whole year', () => {
+    expect(['', '0002-12-26', '0020-12-26', '0202-12-26'].filter(isFinishedDate)).toEqual([])
+    expect(isFinishedDate('2026-12-26')).toBe(true)
   })
 })
 

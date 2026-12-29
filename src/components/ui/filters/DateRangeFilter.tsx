@@ -1,5 +1,6 @@
 import Segmented from './Segmented'
 import { FILTER_FIELD } from './FilterSelect'
+import DateInput from '../DateInput'
 import DateOrderNote from '../DateOrderNote'
 import { DATE_PRESETS, rangeFor, type DatePreset } from '../../../lib/dateRange'
 
@@ -51,21 +52,19 @@ export default function DateRangeFilter({
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           <label className="flex items-center gap-2.5 text-[12px] font-semibold text-muted">
             <span className="w-9 flex-none sm:w-auto">From</span>
-            <input
-              type="date"
+            <DateInput
               value={from}
               max={to || undefined}
-              onChange={(e) => onChange({ preset, from: e.target.value, to })}
+              onChange={(next) => onChange({ preset, from: next, to })}
               className={DATE_INPUT}
             />
           </label>
           <label className="flex items-center gap-2.5 text-[12px] font-semibold text-muted">
             <span className="w-9 flex-none sm:w-auto">To</span>
-            <input
-              type="date"
+            <DateInput
               value={to}
               min={from || undefined}
-              onChange={(e) => onChange({ preset, from, to: e.target.value })}
+              onChange={(next) => onChange({ preset, from, to: next })}
               className={DATE_INPUT}
             />
           </label>
