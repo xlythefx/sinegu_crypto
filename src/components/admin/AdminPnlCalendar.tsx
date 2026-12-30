@@ -7,6 +7,8 @@ import {
   X,
 } from 'lucide-react'
 import { useApiData } from '../../hooks/useApiData'
+import { useCalendarView } from '../../hooks/useCalendarView'
+import { calendarWeeks, summarisePeriod } from '../../lib/calendarPeriods'
 import { useCalendarUnit } from '../../hooks/useCalendarUnit'
 import { getAdminDailyPnl } from '../../services/admin'
 import { displaySymbol } from '../../lib/chart'
@@ -15,6 +17,7 @@ import { STRONG_TINT, cellFigures, cellTints, tintBackground } from '../../lib/p
 import type { DailyPnlDay, DailyPnlMap } from '../../types/admin'
 import FeeLine from '../positions/FeeLine'
 import CalendarUnitSwitch from '../ui/CalendarUnitSwitch'
+import CalendarPeriods, { CalendarMonthTotal, CalendarViewSwitch } from '../ui/CalendarPeriods'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 
@@ -67,7 +70,8 @@ interface AdminPnlCalendarProps {
    * arrow here would make the calendar refetch in a loop.
    */
   fetchDays?: () => Promise<DailyPnlMap>
-  /** Replaces the default "n green / n red days" subtitle line. */
+  /** Replaces the default "n green / n red days" subtitle line. The "click a
+   *  day" hint is added after it, in the daily view only. */
   subtitle?: string
   /** AOS reveal delay in ms (matches the admin-dashboard stagger by default). */
   aosDelay?: number
@@ -92,6 +96,7 @@ export default function AdminPnlCalendar({
   )
   const [selected, setSelected] = useState<string | null>(null)
   const { showPct, setShowPct, pctDp } = useCalendarUnit()
+  const [period, setPeriod] = useCalendarView()
 
   const daysMap = days ?? {}
 
@@ -121,6 +126,8 @@ export default function AdminPnlCalendar({
     cells.map((c) => (c.data ? { total: total(c.data), pct: pctOf(c.data) } : null)),
     showPct,
   )
+  const monthTotal = useMemo(() => summarisePeriod(cells, afterFees), [cells, afterFees])
+  const weeks = useMemo(() => calendarWeeks(cells, afterFees), [cells, afterFees])
   const winDays = cells.filter((c) => total(c.data) > 0).length
   const lossDays = cells.filter((c) => total(c.data) < 0).length
 
@@ -157,12 +164,15 @@ export default function AdminPnlCalendar({
               Daily P&L Calendar
             </div>
             <div className="text-[12px] text-muted mt-px">
-              {subtitle ??
-                `${winDays} green / ${lossDays} red days · click a day for its trades`}
+              {subtitle ?? `${winDays} green / ${lossDays} red days`}
+              {period === 'daily' && ' · click a day for its trades'}
             </div>
           </div>
         </div>
-        <CalendarUnitSwitch showPct={showPct} onChange={setShowPct} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <CalendarViewSwitch view={period} onChange={setPeriod} />
+          <CalendarUnitSwitch showPct={showPct} onChange={setShowPct} />
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2.5 mb-3">
@@ -189,88 +199,106 @@ export default function AdminPnlCalendar({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-2 mb-2 max-[480px]:gap-1">
-        {WEEKDAYS.map((d) => (
-          <span
-            key={d}
-            className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.5px] text-faint"
-          >
-            {d}
-          </span>
-        ))}
-      </div>
+      {period !== 'daily' && (
+        <div key={`${period}-${monthLabel}`} className="animate-[fadeup_0.35s_ease-out]">
+          <CalendarPeriods
+            view={period}
+            monthLabel={monthLabel}
+            weeks={weeks}
+            month={monthTotal}
+            showPct={showPct}
+            ready={days !== null}
+          />
+        </div>
+      )}
 
-      <div
-        key={monthLabel}
-        className="grid grid-cols-7 gap-[9px] animate-[fadeup_0.35s_ease-out] max-[480px]:gap-1"
-      >
-        {cells.map((c, i) => {
-          if (c.day === null)
-            return (
-              <div key={`blank-${i}`} className={`${cellBase} bg-transparent`} />
-            )
-
-          const pnl = total(c.data)
-          const strong = tints[i] >= STRONG_TINT
-          const { lead, second } = cellFigures(pnl, pctOf(c.data), showPct, pctDp)
-          const active =
-            c.iso === selected ? ' outline outline-2 outline-accent outline-offset-1' : ''
-          const clickable = c.data
-            ? ' cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(0,0,0,0.22)]'
-            : ''
-
-          return (
-            <button
-              type="button"
-              key={`day-${c.iso}`}
-              className={`${cellBase} bg-surface2${active}${clickable}`}
-              style={{ background: tintBackground(pnl, tints[i]) }}
-              onClick={() => c.data && setSelected(c.iso === selected ? null : c.iso)}
-              disabled={!c.data}
-            >
+      {period === 'daily' && (
+        <>
+          <CalendarMonthTotal label={monthLabel} month={monthTotal} />
+          <div className="grid grid-cols-7 gap-2 mb-2 max-[480px]:gap-1">
+            {WEEKDAYS.map((d) => (
               <span
-                className={`text-[11px] font-bold max-[480px]:text-[10px] ${strong ? 'text-text opacity-70' : 'text-faint'}`}
+                key={d}
+                className="text-center font-mono text-[10px] font-semibold uppercase tracking-[0.5px] text-faint"
               >
-                {c.day}
+                {d}
               </span>
-              {/* The basis the switch picks; hovering shows both. hoverOnly:
-                  the tap opens the day, whose header repeats this. */}
-              <PnlBreakdown
-                hoverOnly
-                gross={c.data?.total_gross ?? 0}
-                net={c.data?.total ?? 0}
-                heading={c.iso ? fmtMediumDate(c.iso) : undefined}
-                note={c.data && c.data.fees === 0 ? 'No exchange fee on record for this day.' : undefined}
-              >
-                <span className="flex flex-col items-start max-w-full">
+            ))}
+          </div>
+
+          <div
+            key={monthLabel}
+            className="grid grid-cols-7 gap-[9px] animate-[fadeup_0.35s_ease-out] max-[480px]:gap-1"
+          >
+            {cells.map((c, i) => {
+              if (c.day === null)
+                return (
+                  <div key={`blank-${i}`} className={`${cellBase} bg-transparent`} />
+                )
+
+              const pnl = total(c.data)
+              const strong = tints[i] >= STRONG_TINT
+              const { lead, second } = cellFigures(pnl, pctOf(c.data), showPct, pctDp)
+              const active =
+                c.iso === selected ? ' outline outline-2 outline-accent outline-offset-1' : ''
+              const clickable = c.data
+                ? ' cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(0,0,0,0.22)]'
+                : ''
+
+              return (
+                <button
+                  type="button"
+                  key={`day-${c.iso}`}
+                  className={`${cellBase} bg-surface2${active}${clickable}`}
+                  style={{ background: tintBackground(pnl, tints[i]) }}
+                  onClick={() => c.data && setSelected(c.iso === selected ? null : c.iso)}
+                  disabled={!c.data}
+                >
                   <span
-                    className={`font-mono text-[12px] leading-tight max-w-full overflow-hidden text-ellipsis max-[480px]:text-[9.5px] max-[480px]:overflow-visible ${
-                      pnl !== 0 ? 'font-extrabold' : 'font-semibold'
-                    } ${toneText(pnl, strong)}`}
+                    className={`text-[11px] font-bold max-[480px]:text-[10px] ${strong ? 'text-text opacity-70' : 'text-faint'}`}
                   >
-                    {lead}
+                    {c.day}
                   </span>
-                  {/* The day's % (the API's: each trade on the balance it was sized on). */}
-                  {second !== null && (
-                    <span
-                      className={`font-mono text-[10.5px] font-semibold leading-tight opacity-80 max-[700px]:text-[9px] max-[480px]:text-[8.5px] ${toneText(pnl, strong)}`}
-                    >
-                      {second}
+                  {/* The basis the switch picks; hovering shows both. hoverOnly:
+                      the tap opens the day, whose header repeats this. */}
+                  <PnlBreakdown
+                    hoverOnly
+                    gross={c.data?.total_gross ?? 0}
+                    net={c.data?.total ?? 0}
+                    heading={c.iso ? fmtMediumDate(c.iso) : undefined}
+                    note={c.data && c.data.fees === 0 ? 'No exchange fee on record for this day.' : undefined}
+                  >
+                    <span className="flex flex-col items-start max-w-full">
+                      <span
+                        className={`font-mono text-[12px] leading-tight max-w-full overflow-hidden text-ellipsis max-[480px]:text-[9.5px] max-[480px]:overflow-visible ${
+                          pnl !== 0 ? 'font-extrabold' : 'font-semibold'
+                        } ${toneText(pnl, strong)}`}
+                      >
+                        {lead}
+                      </span>
+                      {/* The day's % (the API's: each trade on the balance it was sized on). */}
+                      {second !== null && (
+                        <span
+                          className={`font-mono text-[10.5px] font-semibold leading-tight opacity-80 max-[700px]:text-[9px] max-[480px]:text-[8.5px] ${toneText(pnl, strong)}`}
+                        >
+                          {second}
+                        </span>
+                      )}
+                    </span>
+                  </PnlBreakdown>
+                  {/* Smaller and tucked into the corner on a phone, where the full
+                      badge sat on top of a two-digit day number. */}
+                  {c.data && c.data.trades.length > 0 && (
+                    <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 inline-flex items-center justify-center rounded-pill bg-surface border border-border font-mono text-[9.5px] font-bold text-muted max-[480px]:top-[3px] max-[480px]:right-[3px] max-[480px]:min-w-3 max-[480px]:h-3 max-[480px]:px-[3px] max-[480px]:text-[7.5px]">
+                      {c.data.trades.length}
                     </span>
                   )}
-                </span>
-              </PnlBreakdown>
-              {/* Smaller and tucked into the corner on a phone, where the full
-                  badge sat on top of a two-digit day number. */}
-              {c.data && c.data.trades.length > 0 && (
-                <span className="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 inline-flex items-center justify-center rounded-pill bg-surface border border-border font-mono text-[9.5px] font-bold text-muted max-[480px]:top-[3px] max-[480px]:right-[3px] max-[480px]:min-w-3 max-[480px]:h-3 max-[480px]:px-[3px] max-[480px]:text-[7.5px]">
-                  {c.data.trades.length}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
 
       {selected &&
         selectedDay &&

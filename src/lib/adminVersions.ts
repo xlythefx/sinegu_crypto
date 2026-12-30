@@ -14,6 +14,27 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'calendar-daily-weekly-monthly',
+    date: '2026-12-30',
+    kind: 'new',
+    area: 'P&L calendar',
+    title: 'See any month by day, by week or as a whole',
+    summary:
+      'The P&L calendar has a Daily / Weekly / Monthly button. Pick a month with the arrows, then read its result in dollars and percent for each week, or for the whole month.',
+    howItWorks: [
+      'Daily is the calendar as before, now with the month’s total above it.',
+      'Weekly shows one line per calendar row, Sunday to Saturday, counting only that month’s days. The last line is the month.',
+      'Monthly shows the month’s result, best and worst day, average day, green and red days, and trades closed.',
+      'Percentages are the days’ percentages added up. Example: weeks of +1.12%, +1.04%, −0.33%, +0.33% and −0.56% make a month of +1.60%.',
+      'It follows the exchange, the coin filter and the After fees / Before fees switch, and your choice is remembered on the device.',
+      'The P&L Breakdown card now says Today, Last 7 days and This month, because its week can start in the month before.',
+    ],
+    technical: [
+      'lib/calendarPeriods sums the cells the calendar already draws (no new request); components/ui/CalendarPeriods and hooks/useCalendarView are shared by DailyPnlCalendar and AdminPnlCalendar.',
+    ],
+    links: [{ label: 'Dashboard', href: '/dashboard' }],
+  },
+  {
     id: 'type-dates-forecast-wording-zero-trades',
     date: '2026-12-29',
     kind: 'fixed',

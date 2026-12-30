@@ -121,7 +121,7 @@ export default function UserOverviewTab({
         <div className="mb-stack">
           <AdminPnlCalendar
             fetchDays={fetchDays}
-            subtitle={`Daily results for ${user.name || 'this user'} · click a day for its trades`}
+            subtitle={`Daily results for ${user.name || 'this user'}`}
             aosDelay={0}
           />
         </div>

@@ -6,6 +6,8 @@ import type { ExchangeFilter } from '../../context/ExchangeFilterContext'
 import { deleteAdminPastTrade, updateAdminPastTrade } from '../../services/admin'
 import { getApiErrorMessage } from '../../services/api'
 import { useCalendarUnit } from '../../hooks/useCalendarUnit'
+import { useCalendarView } from '../../hooks/useCalendarView'
+import { calendarWeeks, summarisePeriod } from '../../lib/calendarPeriods'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 import { canSeeAdmin } from '../../lib/roles'
 import { getUser } from '../../lib/session'
@@ -28,6 +30,7 @@ import PositionEditModal, {
 import ConfirmModal from '../ui/ConfirmModal'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import CalendarUnitSwitch from '../ui/CalendarUnitSwitch'
+import CalendarPeriods, { CalendarMonthTotal, CalendarViewSwitch } from '../ui/CalendarPeriods'
 import type { DayPnl, DayTrade } from '../../types/dashboard'
 
 /** Stable default, so the fetch is not re-run on every render. */
@@ -159,6 +162,7 @@ export default function DailyPnlCalendar({
   }
   const [selected, setSelected] = useState<string | null>(null)
   const { showPct, setShowPct, pctDp } = useCalendarUnit()
+  const [period, setPeriod] = useCalendarView()
   // The "Profit shown" switch: a cell is what LANDED that day (after fees)
   // by default, or the strategy's result before them.
   const { afterFees } = useFeeBasis()
@@ -175,6 +179,8 @@ export default function DailyPnlCalendar({
   })
   const total = (c: Cell) => (afterFees ? c.data?.total : c.data?.total_gross) ?? 0
   const pctOf = (c: Cell) => (afterFees ? c.data?.pct : c.data?.pct_gross) ?? null
+  const monthTotal = useMemo(() => summarisePeriod(cells, afterFees), [cells, afterFees])
+  const weeks = useMemo(() => calendarWeeks(cells, afterFees), [cells, afterFees])
   const winDays = cells.filter((c) => c.day && total(c) > 0).length
   const lossDays = cells.filter((c) => c.day && total(c) < 0).length
   const tints = cellTints(
@@ -242,11 +248,12 @@ export default function DailyPnlCalendar({
                 ? loading
                   ? 'Loading the days…'
                   : 'Could not load the days'
-                : `${winDays} green / ${lossDays} red days · click a day for its trades`}
+                : `${winDays} green / ${lossDays} red days${period === 'daily' ? ' · click a day for its trades' : ''}`}
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
+          <CalendarViewSwitch view={period} onChange={setPeriod} />
           <CalendarUnitSwitch showPct={showPct} onChange={setShowPct} />
           <div className="flex items-center gap-2">
             <button
@@ -312,89 +319,111 @@ export default function DailyPnlCalendar({
         </div>
       )}
 
-      <div className="grid grid-cols-7 gap-[7px] mb-[7px] max-[480px]:gap-1">
-        {WEEKDAYS.map((d) => (
-          <span
-            key={d}
-            className="font-mono text-[10px] font-semibold text-faint text-center tracking-[0.5px]"
-          >
-            {d}
-          </span>
-        ))}
-      </div>
-      <div
-        className={`grid grid-cols-7 gap-[7px] max-[480px]:gap-1 transition-opacity ${
-          loading ? (days === null ? 'animate-pulse opacity-50' : 'opacity-60') : ''
-        }`}
-        aria-busy={loading}
-      >
-        {cells.map((c, i) => {
-          if (c.day === null)
-            return (
-              <div
-                key={`blank-${i}`}
-                className={`${cellBase} border-dashed`}
-              />
-            )
-          const pnl = total(c)
-          const strong = tints[i] >= STRONG_TINT
-          const { lead, second } = cellFigures(pnl, pctOf(c), showPct, pctDp)
-          const toneClass =
-            pnl > 0
-              ? ' border-[rgba(47,214,122,0.55)]'
-              : pnl < 0
-                ? ' border-[rgba(255,90,90,0.55)]'
-                : ''
-          const clickable = c.data
-            ? ' cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(0,0,0,0.22)]'
-            : ''
-          const count = c.data?.trades.length ?? 0
-          return (
-            <button
-              type="button"
-              key={`day-${c.iso}`}
-              className={`${cellBase}${toneClass}${clickable}`}
-              style={{ background: tintBackground(pnl, tints[i]) }}
-              onClick={() => c.data && setSelected(c.iso)}
-              disabled={!c.data}
-            >
+      {period !== 'daily' && (
+        <div
+          key={`${period}-${monthLabel}`}
+          className={`animate-[fadeup_0.35s_ease-out] transition-opacity ${loading ? 'opacity-60' : ''}`}
+          aria-busy={loading}
+        >
+          <CalendarPeriods
+            view={period}
+            monthLabel={monthLabel}
+            weeks={weeks}
+            month={monthTotal}
+            showPct={showPct}
+            ready={days !== null}
+          />
+        </div>
+      )}
+
+      {period === 'daily' && (
+        <div key="daily" className="animate-[fadeup_0.35s_ease-out]">
+          <CalendarMonthTotal label={monthLabel} month={monthTotal} />
+          <div className="grid grid-cols-7 gap-[7px] mb-[7px] max-[480px]:gap-1">
+            {WEEKDAYS.map((d) => (
               <span
-                className={`text-[11px] font-bold max-[480px]:text-[10px] ${strong ? 'text-text opacity-70' : 'text-faint'}`}
+                key={d}
+                className="font-mono text-[10px] font-semibold text-faint text-center tracking-[0.5px]"
               >
-                {c.day}
+                {d}
               </span>
-              {/* A cell follows the "Profit shown" switch (after fees by
-                  default); hovering it shows both. hoverOnly: the tap is
-                  already the popup's, and the popup's header repeats this. */}
-              {c.data ? (
-                <PnlBreakdown
-                  hoverOnly
-                  gross={c.data.total_gross}
-                  net={c.data.total}
-                  heading={fmtMediumDate(c.iso)}
-                  note={c.data.fees === 0 ? 'No exchange fee on record for this day.' : undefined}
+            ))}
+          </div>
+          <div
+            className={`grid grid-cols-7 gap-[7px] max-[480px]:gap-1 transition-opacity ${
+              loading ? (days === null ? 'animate-pulse opacity-50' : 'opacity-60') : ''
+            }`}
+            aria-busy={loading}
+          >
+            {cells.map((c, i) => {
+              if (c.day === null)
+                return (
+                  <div
+                    key={`blank-${i}`}
+                    className={`${cellBase} border-dashed`}
+                  />
+                )
+              const pnl = total(c)
+              const strong = tints[i] >= STRONG_TINT
+              const { lead, second } = cellFigures(pnl, pctOf(c), showPct, pctDp)
+              const toneClass =
+                pnl > 0
+                  ? ' border-[rgba(47,214,122,0.55)]'
+                  : pnl < 0
+                    ? ' border-[rgba(255,90,90,0.55)]'
+                    : ''
+              const clickable = c.data
+                ? ' cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(0,0,0,0.22)]'
+                : ''
+              const count = c.data?.trades.length ?? 0
+              return (
+                <button
+                  type="button"
+                  key={`day-${c.iso}`}
+                  className={`${cellBase}${toneClass}${clickable}`}
+                  style={{ background: tintBackground(pnl, tints[i]) }}
+                  onClick={() => c.data && setSelected(c.iso)}
+                  disabled={!c.data}
                 >
-                  <span className="flex flex-col items-start">
-                    <span className={`${cellValue} ${toneText(pnl, strong)}`}>{lead}</span>
-                    {second !== null && (
-                      <span className={`${cellPct} ${toneText(pnl, strong)}`}>{second}</span>
-                    )}
+                  <span
+                    className={`text-[11px] font-bold max-[480px]:text-[10px] ${strong ? 'text-text opacity-70' : 'text-faint'}`}
+                  >
+                    {c.day}
                   </span>
-                </PnlBreakdown>
-              ) : (
-                <span className={`${cellValue} text-faint`}>{cellAmount(pnl)}</span>
-              )}
-              {/* Smaller and tucked into the corner on a phone, where the full
-                  badge sat on top of a two-digit day number. */}
-              {count > 0 && (
-                <span className="absolute top-[5px] right-[5px] min-w-[15px] h-[15px] px-1 inline-flex items-center justify-center rounded-pill bg-surface border border-border font-mono text-[9px] font-bold text-muted max-[480px]:top-[3px] max-[480px]:right-[3px] max-[480px]:min-w-3 max-[480px]:h-3 max-[480px]:px-[3px] max-[480px]:text-[7.5px]">
-                  {count}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
+                  {/* A cell follows the "Profit shown" switch (after fees by
+                      default); hovering it shows both. hoverOnly: the tap is
+                      already the popup's, and the popup's header repeats this. */}
+                  {c.data ? (
+                    <PnlBreakdown
+                      hoverOnly
+                      gross={c.data.total_gross}
+                      net={c.data.total}
+                      heading={fmtMediumDate(c.iso)}
+                      note={c.data.fees === 0 ? 'No exchange fee on record for this day.' : undefined}
+                    >
+                      <span className="flex flex-col items-start">
+                        <span className={`${cellValue} ${toneText(pnl, strong)}`}>{lead}</span>
+                        {second !== null && (
+                          <span className={`${cellPct} ${toneText(pnl, strong)}`}>{second}</span>
+                        )}
+                      </span>
+                    </PnlBreakdown>
+                  ) : (
+                    <span className={`${cellValue} text-faint`}>{cellAmount(pnl)}</span>
+                  )}
+                  {/* Smaller and tucked into the corner on a phone, where the full
+                      badge sat on top of a two-digit day number. */}
+                  {count > 0 && (
+                    <span className="absolute top-[5px] right-[5px] min-w-[15px] h-[15px] px-1 inline-flex items-center justify-center rounded-pill bg-surface border border-border font-mono text-[9px] font-bold text-muted max-[480px]:top-[3px] max-[480px]:right-[3px] max-[480px]:min-w-3 max-[480px]:h-3 max-[480px]:px-[3px] max-[480px]:text-[7.5px]">
+                      {count}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <DayTradesModal
         date={selected}

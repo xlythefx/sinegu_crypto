@@ -14,7 +14,7 @@ interface PnlBreakdownCardProps {
   returns?: PeriodReturns
 }
 
-/** Sits beside the calendar: Daily / Weekly / Monthly realized P&L on the
+/** Sits beside the calendar: realized P&L today, over the last 7 days and this month so far, on the
  *  basis the "Profit shown" switch picks (after fees by default), each as
  *  amount + percentage; hover a figure for the other basis. These are recent
  *  windows, all inside the fee ledger's era, so no "fees recorded from…"
@@ -25,18 +25,13 @@ export default function PnlBreakdownCard({
   returns,
 }: PnlBreakdownCardProps) {
   const { afterFees, label } = useFeeBasis()
-  // The UTC month: "Monthly" is the UTC month to date, and named from the
-  // browser's own clock the card said "January" over December's total for
-  // the first hours of the month east of UTC.
-  const monthLabel = new Date().toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  // Each row names its own window (2026-12-30): the card used to say
+  // "December 2026" over all three, but the week can start in November. The
+  // calendar beside it is where another month is read.
   const rows = [
-    { label: 'Daily', gross: breakdown.daily, net: net.daily, pct: returns?.daily },
-    { label: 'Weekly', gross: breakdown.weekly, net: net.weekly, pct: returns?.weekly },
-    { label: 'Monthly', gross: breakdown.monthly, net: net.monthly, pct: returns?.monthly },
+    { label: 'Today', gross: breakdown.daily, net: net.daily, pct: returns?.daily },
+    { label: 'Last 7 days', gross: breakdown.weekly, net: net.weekly, pct: returns?.weekly },
+    { label: 'This month', gross: breakdown.monthly, net: net.monthly, pct: returns?.monthly },
   ].map((r) => ({ ...r, value: afterFees ? r.net : r.gross, pctShown: returnOnBasis(r.pct, afterFees) }))
   return (
     <section
@@ -53,7 +48,7 @@ export default function PnlBreakdownCard({
             P&L Breakdown
           </div>
           <div className="text-[12px] text-muted mt-px">
-            Realized · {label} · {monthLabel}
+            Realized · {label} · UTC days
           </div>
         </div>
       </div>
@@ -64,7 +59,7 @@ export default function PnlBreakdownCard({
             key={r.label}
           >
             <span className="text-[12.5px] font-bold text-muted">
-              {r.label} P&L
+              {r.label}
             </span>
             <div className="flex flex-col items-end gap-0.5">
               <PnlBreakdown gross={r.gross} net={r.net} heading={`${r.label} · realized`}>
