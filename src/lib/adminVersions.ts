@@ -15,7 +15,7 @@ import type { AdminChange } from '../types/adminVersions'
 export const ADMIN_CHANGES: AdminChange[] = [
   {
     id: 'calendar-daily-weekly-monthly',
-    date: '2026-12-30',
+    date: '2026-12-31',
     kind: 'new',
     area: 'P&L calendar',
     title: 'See any month by day, by week or as a whole',
@@ -24,10 +24,12 @@ export const ADMIN_CHANGES: AdminChange[] = [
     howItWorks: [
       'Daily is the calendar as before, now with the month’s total above it.',
       'Weekly shows one line per calendar row, Sunday to Saturday, counting only that month’s days. The last line is the month.',
+      'Click a week to see its trades, day by day.',
       'Monthly shows the month’s result, best and worst day, average day, green and red days, and trades closed.',
       'Percentages are the days’ percentages added up. Example: weeks of +1.12%, +1.04%, −0.33%, +0.33% and −0.56% make a month of +1.60%.',
       'It follows the exchange, the coin filter and the After fees / Before fees switch, and your choice is remembered on the device.',
       'The P&L Breakdown card now says Today, Last 7 days and This month, because its week can start in the month before.',
+      'The admin calendars now open on the same month as the P&L days (UTC). In Thailand they used to open on an empty new month for the first 7 hours of the 1st.',
     ],
     technical: [
       'lib/calendarPeriods sums the cells the calendar already draws (no new request); components/ui/CalendarPeriods and hooks/useCalendarView are shared by DailyPnlCalendar and AdminPnlCalendar.',

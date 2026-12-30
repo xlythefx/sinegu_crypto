@@ -30,7 +30,7 @@ import PositionEditModal, {
 import ConfirmModal from '../ui/ConfirmModal'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import CalendarUnitSwitch from '../ui/CalendarUnitSwitch'
-import CalendarPeriods, { CalendarMonthTotal, CalendarViewSwitch } from '../ui/CalendarPeriods'
+import CalendarPeriods, { CALENDAR_HINT, CalendarMonthTotal, CalendarViewSwitch } from '../ui/CalendarPeriods'
 import type { DayPnl, DayTrade } from '../../types/dashboard'
 
 /** Stable default, so the fetch is not re-run on every render. */
@@ -248,7 +248,7 @@ export default function DailyPnlCalendar({
                 ? loading
                   ? 'Loading the days…'
                   : 'Could not load the days'
-                : `${winDays} green / ${lossDays} red days${period === 'daily' ? ' · click a day for its trades' : ''}`}
+                : `${winDays} green / ${lossDays} red days${CALENDAR_HINT[period]}`}
             </div>
           </div>
         </div>
@@ -328,6 +328,8 @@ export default function DailyPnlCalendar({
           <CalendarPeriods
             view={period}
             monthLabel={monthLabel}
+            cells={cells}
+            afterFees={afterFees}
             weeks={weeks}
             month={monthTotal}
             showPct={showPct}

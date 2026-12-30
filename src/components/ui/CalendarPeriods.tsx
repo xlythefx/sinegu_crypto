@@ -1,15 +1,24 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
 import type { CalendarView } from '../../hooks/useCalendarView'
 import { periodLabel, type CalendarPeriod, type PeriodDayFigure } from '../../lib/calendarPeriods'
 import { fmtShortDate, fmtSignedMoney, fmtSignedPct } from '../../lib/format'
 import { Segmented } from './filters'
 import PnlBreakdown from './PnlBreakdown'
+import WeekTradesModal, { type WeekCell } from './WeekTradesModal'
 
 const VIEW_OPTIONS = [
   { value: 'daily' as const, label: 'Daily' },
   { value: 'weekly' as const, label: 'Weekly' },
   { value: 'monthly' as const, label: 'Monthly' },
 ]
+
+/** What a click does in each view, for the calendar's subtitle. */
+export const CALENDAR_HINT: Record<CalendarView, string> = {
+  daily: ' · click a day for its trades',
+  weekly: ' · click a week for its trades',
+  monthly: '',
+}
 
 const tone = (n: number) => (n === 0 ? 'text-muted' : n > 0 ? 'text-green' : 'text-red')
 
@@ -64,14 +73,18 @@ export function CalendarMonthTotal({
 function PeriodAmount({
   period,
   heading,
+  hoverOnly = false,
   children,
 }: {
   period: CalendarPeriod
   heading: string
+  /** Inside a button, whose tap has its own job. */
+  hoverOnly?: boolean
   children: ReactNode
 }) {
   return (
     <PnlBreakdown
+      hoverOnly={hoverOnly}
       gross={period.gross}
       net={period.net}
       heading={heading}
@@ -90,6 +103,10 @@ interface CalendarPeriodsProps {
   view: 'weekly' | 'monthly'
   /** "November 2026" */
   monthLabel: string
+  /** The month's days, for the trades behind a week. */
+  cells: WeekCell[]
+  /** The "Profit shown" switch. */
+  afterFees: boolean
   weeks: CalendarPeriod[]
   month: CalendarPeriod | null
   /** The $ / % switch: which figure leads. */
@@ -102,19 +119,30 @@ interface CalendarPeriodsProps {
 export default function CalendarPeriods({
   view,
   monthLabel,
+  cells,
+  afterFees,
   weeks,
   month,
   showPct,
   ready,
 }: CalendarPeriodsProps) {
+  /** First day of the week whose trades are open. */
+  const [openWeek, setOpenWeek] = useState<string | null>(null)
   if (!ready || !month) return <div className="min-h-[180px]" aria-hidden="true" />
+  const open = weeks.find((w) => w.from === openWeek)
 
   return (
     <div>
       {view === 'weekly' ? (
         <div className="flex flex-col gap-2">
           {weeks.map((w) => (
-            <PeriodRow key={w.from} label={periodLabel(w.from, w.to)} period={w} showPct={showPct} />
+            <PeriodRow
+              key={w.from}
+              label={periodLabel(w.from, w.to)}
+              period={w}
+              showPct={showPct}
+              onOpen={w.tradingDays > 0 ? () => setOpenWeek(w.from) : undefined}
+            />
           ))}
           <PeriodRow label={monthLabel} period={month} showPct={showPct} isTotal />
         </div>
@@ -127,6 +155,14 @@ export default function CalendarPeriods({
         {month.unmeasuredDays > 0 &&
           ` ${plural(month.unmeasuredDays, 'day')} left out of the %: no balance on record.`}
       </p>
+      {open && (
+        <WeekTradesModal
+          week={open}
+          cells={cells}
+          afterFees={afterFees}
+          onClose={() => setOpenWeek(null)}
+        />
+      )}
     </div>
   )
 }
@@ -154,20 +190,22 @@ function PeriodRow({
   period,
   showPct,
   isTotal = false,
+  onOpen,
 }: {
   label: string
   period: CalendarPeriod
   showPct: boolean
   isTotal?: boolean
+  /** Opens the period's trades; absent = the row is not clickable. */
+  onOpen?: () => void
 }) {
   const { lead, second } = leadAndSecond(period.pnl, period.pct, showPct)
-  return (
-    <div
-      className={`flex items-center justify-between gap-3 rounded-row border py-3 px-3.5 ${
-        isTotal ? 'border-accent-line bg-accent-soft' : 'border-hair bg-surface2'
-      }`}
-    >
-      <div className="min-w-0">
+  const box = `flex w-full items-center justify-between gap-3 rounded-row border py-3 px-3.5 text-left ${
+    isTotal ? 'border-accent-line bg-accent-soft' : 'border-hair bg-surface2'
+  }`
+  const body = (
+    <>
+      <div className="min-w-0 flex-1">
         <div className="text-[13.5px] font-bold">{label}</div>
         <div className="mt-0.5 text-[11.5px] text-muted">
           {period.tradingDays === 0
@@ -179,7 +217,7 @@ function PeriodRow({
         <span className="font-mono text-[15px] font-bold text-faint">—</span>
       ) : (
         <div className="flex flex-none flex-col items-end gap-0.5">
-          <PeriodAmount period={period} heading={label}>
+          <PeriodAmount period={period} heading={label} hoverOnly={onOpen !== undefined}>
             <span className={`font-mono text-[15px] font-extrabold tabular-nums ${lead.color}`}>
               {lead.text}
             </span>
@@ -191,7 +229,18 @@ function PeriodRow({
           )}
         </div>
       )}
-    </div>
+    </>
+  )
+  if (!onOpen) return <div className={box}>{body}</div>
+  return (
+    <button
+      type="button"
+      className={`${box} cursor-pointer text-text transition-colors hover:border-accent`}
+      onClick={onOpen}
+    >
+      {body}
+      <ChevronRight size={16} className="-ml-1 flex-none text-faint" aria-hidden="true" />
+    </button>
   )
 }
 

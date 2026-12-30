@@ -13,11 +13,11 @@ import { useCalendarUnit } from '../../hooks/useCalendarUnit'
 import { getAdminDailyPnl } from '../../services/admin'
 import { displaySymbol } from '../../lib/chart'
 import { fmtMediumDate, fmtMoney, fmtSignedMoney, fmtSignedPct } from '../../lib/format'
-import { STRONG_TINT, cellFigures, cellTints, tintBackground } from '../../lib/pnlCalendar'
+import { STRONG_TINT, cellFigures, cellTints, currentUtcMonth, tintBackground } from '../../lib/pnlCalendar'
 import type { DailyPnlDay, DailyPnlMap } from '../../types/admin'
 import FeeLine from '../positions/FeeLine'
 import CalendarUnitSwitch from '../ui/CalendarUnitSwitch'
-import CalendarPeriods, { CalendarMonthTotal, CalendarViewSwitch } from '../ui/CalendarPeriods'
+import CalendarPeriods, { CALENDAR_HINT, CalendarMonthTotal, CalendarViewSwitch } from '../ui/CalendarPeriods'
 import PnlBreakdown from '../ui/PnlBreakdown'
 import { useFeeBasis } from '../../context/FeeBasisContext'
 
@@ -90,10 +90,8 @@ export default function AdminPnlCalendar({
   aosDelay = 250,
 }: AdminPnlCalendarProps = {}) {
   const { data: days } = useApiData(fetchDays, [fetchDays])
-  const now = useMemo(() => new Date(), [])
-  const [view, setView] = useState(
-    () => new Date(now.getFullYear(), now.getMonth(), 1)
-  )
+  const now = useMemo(() => currentUtcMonth(), [])
+  const [view, setView] = useState(now)
   const [selected, setSelected] = useState<string | null>(null)
   const { showPct, setShowPct, pctDp } = useCalendarUnit()
   const [period, setPeriod] = useCalendarView()
@@ -165,7 +163,7 @@ export default function AdminPnlCalendar({
             </div>
             <div className="text-[12px] text-muted mt-px">
               {subtitle ?? `${winDays} green / ${lossDays} red days`}
-              {period === 'daily' && ' · click a day for its trades'}
+              {CALENDAR_HINT[period]}
             </div>
           </div>
         </div>
@@ -204,6 +202,8 @@ export default function AdminPnlCalendar({
           <CalendarPeriods
             view={period}
             monthLabel={monthLabel}
+            cells={cells}
+            afterFees={afterFees}
             weeks={weeks}
             month={monthTotal}
             showPct={showPct}
