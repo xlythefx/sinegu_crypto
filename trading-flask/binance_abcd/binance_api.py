@@ -49,6 +49,17 @@ _DEFAULT_BACKOFF_418 = 300.0
 # -2019 margin, -4164 notional) will be rejected identically next time.
 _TRANSIENT_HTTP = frozenset({408, 500, 502, 503, 504})
 
+# Binance codes that arrive as an ordinary 4xx answer yet say nothing about the
+# ORDER, so the same order re-signed a moment later goes through.
+#   -1021 "Timestamp for this request is outside of the recvWindow" — the
+#         request reached Binance's matcher too late (a slow hop or a busy
+#         gateway) or our clock slipped. Binance refuses it BEFORE executing,
+#         so a re-attempt cannot double an order; each one carries a fresh
+#         timestamp. Bybit's twin (10002) was transient from day one; until
+#         2027-01-01 this one was read as a final rejection, so one slow
+#         request left a closed-by-the-strategy position open with no retry.
+_TRANSIENT_CODES = frozenset({-1021})
+
 # GET /fapi/v1/order's answer for an id Binance has no order under. After an
 # entry timed out, this is "the order was NOT placed" — as opposed to a failed
 # read, which says nothing (BinanceAPI.last_read_code tells the two apart).
@@ -321,9 +332,12 @@ class BinanceAPI:
             self._report_key(response, key_status.TRADE)
             err_text = ""
             http_status = None
+            code = None
             if response is not None:
                 http_status = response.status_code
                 err_text = (response.text or "")[:500]
+                code = (_parse_binance_error_body(response.text or "") or {}).get("code")
+                code = code if isinstance(code, int) else None
                 log.error("[Binance] POST %s: %s — %s", path, exc, err_text)
             else:
                 # Timeout / connection error: execution status is UNKNOWN.
@@ -334,7 +348,7 @@ class BinanceAPI:
                 "response": err_text,
                 "http_status": http_status,
                 "rate_limited": http_status in (418, 429),
-                "transient": http_status is None or http_status in _TRANSIENT_HTTP,
+                "transient": http_status is None or http_status in _TRANSIENT_HTTP or code in _TRANSIENT_CODES,
             }
 
     # --- credentials ----------------------------------------------------------

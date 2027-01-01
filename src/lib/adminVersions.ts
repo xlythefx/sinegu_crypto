@@ -14,6 +14,25 @@ import type { AdminChange } from '../types/adminVersions'
  */
 export const ADMIN_CHANGES: AdminChange[] = [
   {
+    id: 'binance-timestamp-refusal-retried',
+    date: '2027-01-01',
+    kind: 'fixed',
+    area: 'Bot engine',
+    title: 'A close Binance refuses for its timing is tried again',
+    summary:
+      'Binance sometimes refuses an order because it reached them a few seconds late ("outside of the recvWindow"). Nothing was traded, and the same order sent again goes through. The bot treated that refusal as final, so a close could be left open until someone closed it by hand.',
+    howItWorks: [
+      'On 1 Jan 2027 at 05:00 UTC the sub-master’s BNB close was refused this way, and the long stayed open.',
+      'Now the bot tries the close again at once, checking first that the position is still open, then hands it to the retry queue if that fails too.',
+      'The admin chat gets the amber “retrying” note instead of the red “manual action” one.',
+      'Entries are still never sent twice: a refused entry is looked up and reported as not placed.',
+    ],
+    technical: [
+      'binance_api._request_post marks Binance code -1021 transient (_TRANSIENT_CODES), like Bybit 10002. Pinned in tests/test_exit_recovery.py.',
+    ],
+    links: [{ label: 'Signal Log', href: '/admin/trade-logs' }],
+  },
+  {
     id: 'calendar-daily-weekly-monthly',
     date: '2026-12-31',
     kind: 'new',
