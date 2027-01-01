@@ -1659,6 +1659,11 @@ exchange accounts (demo OR real money) follow the **test feed** and nothing else
   - **ETH back ON on 2026-12-28 07:52 UTC (owner, Dima asked)**: `ANN Strategy V3 ETHUSDT.P 15m - Pixel Alpha
     Sub-master` re-armed, same settings, flat, nothing sent on arming. V3 runs on BTC, BNB and ETH; RUNE stays
     PAUSED. QuantLab backup `live_alerts.json.20261228-before-v3-eth-submaster-resume`.
+- **VWMA Reversion on the sub-master is SHUT DOWN (2026-12-29 16:26 UTC, Dima + owner: only losing).** Three
+  switches: the strategy card is Paused (since 14:02 UTC), its 7 QuantLab rules are PAUSED (backup
+  `live_alerts.json.20261229-before-vwma-submaster-pause`), and assets LTC #5, QNT #10, SANTOS #11, DEXE #18,
+  ATOM #19, ASR #20 are off (`asset_changes` #69–74, backup `/root/assets-20261229-before-vwma-submaster-pause.json`).
+  RENDER #7 stays ON: the master + customers trade it. The account was flat on all 7. ANN V3, ICT and ATR V1 still run.
 - **The Grok connector knows it** (2026-12-08): `who=submaster` (closed
   trades, accounts, users — `Props::WHO`; `who=staff` excludes it,
   `Props::NOT_STAFF`), `feed=submaster` on the signal tools, a `submaster`
@@ -1772,10 +1777,18 @@ the admin group). API: `App\Services\DevBot\*`, table `dev_bot_actions`.
   jobs (cancel queued / run again finished, a deploy re-run confirmed as
   danger) and the buttons' history. A new kind of first-spoken message = a
   KINDS entry + an `allows()` check.
-- **Auto-investigate + memory (2026-11-23, owner):** a problem message (signal,
+- **It asks before it starts and before it fixes (2027-01-01, owner):**
+  `auto_investigate` is OFF by default (a migration switched it off), so a new
+  error shows the Investigate button. An investigation has no edit / commit
+  tools (`INVESTIGATE_TOOLS`); its verdict may carry a `plan`, sent as
+  `proposal {plan, warning, folders}` → "🔧 Fix it / Not now" (`fx:{job}:go|no`,
+  `DevBotJobs::fixTap`) → one `fix` job (`context.kind = fix`), the only kind
+  that may write code. `warning` = uncommitted / unpushed work on the PC;
+  changed since the tap → it asks again. Typed requests work the same way.
+- **Auto-investigate + memory (2026-11-23, owner; only when switched on):** a problem message (signal,
   server error, engine error, watchdog down) starts a job BY ITSELF through
   `DevBotJobs::autoInvestigate($kind, $buttonKey, $make)`: switch
-  `dev_bot_settings.auto_investigate` (default on, off while paused), the same
+  `dev_bot_settings.auto_investigate` (default off, off while paused), the same
   KIND once per 7 days (`signalKind` = venue:feed:coin:reason, `exc:{sig}`,
   `watch:{key}`), ≤ 10 per UTC day, and it takes the Investigate button's key so
   a tap cannot start a second job; the message says so instead of showing the

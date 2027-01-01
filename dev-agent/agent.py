@@ -4,16 +4,19 @@ Polls the error bot's job queue on pixel-alpha.com (it dials OUT; nothing
 reaches into the PC, so no tunnel), and for each job:
 
   1. makes a fresh git worktree of each repo on branch devbot/job-<id>, from main;
-  2. runs Claude Code headless on the PC's Claude SUBSCRIPTION (no API key),
+  2. INVESTIGATES first, with no edit or commit tools; if code must change it
+     sends a plan plus any unsaved / unpushed work on this PC, and stops. Only
+     a tap on "Fix it" sends a `fix` job, and only that job may change code;
+  3. runs Claude Code headless on the PC's Claude SUBSCRIPTION (no API key),
      with the read-only `pixel` MCP connector for live data and a tool
      allow-list: it can read, edit, run tests and commit — never push, deploy,
      SSH or curl;
-  3. refuses to publish a change that mentions any private string the server
+  4. refuses to publish a change that mentions any private string the server
      lists (people's names, emails, customers' account names), because both
      GitHub repos are PUBLIC;
-  4. pushes the branch and opens a pull request (gh), or hands back a
+  5. pushes the branch and opens a pull request (gh), or hands back a
      pre-filled "open a pull request" link when gh is not installed;
-  5. reports the private summary + links back; the bot relays them to the DM.
+  6. reports the private summary + links back; the bot relays them to the DM.
 
 Nothing is merged or deployed here. Christian merges on GitHub.
 
@@ -24,6 +27,7 @@ Config: dev-agent/.env (gitignored) — see .env.example.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -83,6 +87,14 @@ DISALLOWED_TOOLS = [
     "Read(**/.env)", "Read(**/*.creds.json)", "WebFetch",
 ]
 
+# Until the owner taps "Fix it" the agent may only look. Denied by name too: a
+# deny wins over anything the PC's own Claude settings allow.
+WRITE_TOOLS = [
+    "Edit", "Write", "NotebookEdit", "Bash(git add:*)", "Bash(git commit:*)",
+]
+INVESTIGATE_TOOLS = ["Read", "Glob", "Grep", "TodoWrite", "mcp__pixel",
+                     "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]
+
 
 def gh_path() -> str | None:
     """The GitHub CLI, also when it was installed after this process started (PATH is read at start)."""
@@ -120,10 +132,13 @@ def progress(job_id: int, text: str) -> None:
     api("POST", f"/devbot/agent/jobs/{job_id}/progress", {"text": text})
 
 
-def finish(job_id: int, ok: bool, summary: str, links: list[dict] | None = None, memory: dict | None = None) -> None:
+def finish(job_id: int, ok: bool, summary: str, links: list[dict] | None = None, memory: dict | None = None,
+           proposal: dict | None = None) -> None:
     body: dict = {"ok": ok, "summary": summary[:19000], "links": links or []}
     if memory:
         body["memory"] = memory
+    if proposal:
+        body["proposal"] = proposal
     api("POST", f"/devbot/agent/jobs/{job_id}/finish", body)
 
 
@@ -140,6 +155,32 @@ def ahead_of_github(repo: Path) -> int:
     git(repo, "fetch", "-q", "origin", "main", check=False)
     out = git(repo, "rev-list", "--count", "origin/main..main", check=False).strip()
     return int(out) if out.isdigit() else 0
+
+
+def work_in_progress() -> tuple[str, str]:
+    """(what to tell the owner, its fingerprint): work on this PC a fix would not build on.
+
+    A fix starts from local `main`, so uncommitted files and other branches are
+    not in it, and unpushed commits keep its pull request from opening.
+    ("", "") when everything is committed, pushed and on main.
+    """
+    lines: list[str] = []
+    seen: list[str] = []
+    for name, (repo, _slug) in REPOS.items():
+        files = git(repo, "status", "--porcelain").splitlines()
+        branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        ahead = ahead_of_github(repo)
+        if files:
+            names = ", ".join(f[3:] for f in files[:5]) + ("…" if len(files) > 5 else "")
+            lines.append(f"• {name}: {len(files)} uncommitted ({names}) - not in my copy")
+        if branch != "main":
+            lines.append(f"• {name}: you are on branch {branch}; I work from main")
+        if ahead:
+            lines.append(f"• {name}: {ahead} commit(s) not pushed - push first, or I cannot open the pull request")
+        seen += [name, branch, str(ahead), *files]
+    if not lines:
+        return "", ""
+    return "\n".join(lines), hashlib.sha256("\n".join(seen).encode()).hexdigest()[:32]
 
 
 def outgoing_text(path: Path, branch: str) -> str:
@@ -198,15 +239,62 @@ def memory_block(memories: list[dict]) -> str:
                      + f"\n  {str(m.get('body') or '').strip()}" for m in memories)
 
 
+def is_fix(job: dict) -> bool:
+    """Only a job the owner approved with "Fix it" may change code (the server sets this on his tap)."""
+    return (job.get("context") or {}).get("kind") == "fix"
+
+
+FIX_RULES = """RULES
+1. Find the root cause first. If the code is right and the problem is configuration, the exchange or the
+   customer (a key permission, a coin setting, a deposit), change NO code: say exactly what Christian should do.
+2. If the code is wrong: make the smallest correct fix, add or update a test, run the relevant tests
+   (API: php vendor/bin/phpunit tests/Feature/<File>.php; engine: cd trading-flask && python -m pytest tests -q;
+   frontend: npm run build), and commit in the worktree you changed with a clear message. Do not push.
+3. Both GitHub repos are PUBLIC. Code, tests, commit messages and the PR title/body must NEVER contain a
+   customer's name, email, account name, balance, a dollar figure from production, an API key or a secret.
+   Use made-up fixtures in tests.
+4. Never edit .env files, deploy scripts or credentials.
+
+FINISH with exactly one fenced json block, nothing after it:
+```json
+{"summary": "...", "changed": true, "pr_title": "...", "pr_body": "...",
+ "memory": {"title": "...", "body": "...", "replaces_id": null}}
+```
+summary: plain words for Christian (private Telegram, names allowed): what was wrong, what you changed or what he
+should do, and how sure you are. pr_title / pr_body: public and technical, no private data; empty when changed is false.
+"""
+
+INVESTIGATE_RULES = """RULES
+1. INVESTIGATE ONLY. Do not change, create or commit any file: you have no tools for it. Christian decides
+   whether a fix is written; this overrides any "fix it" in the task above.
+2. Find the root cause. If the code is right and the problem is configuration, the exchange or the customer
+   (a key permission, a coin setting, a deposit), say exactly what Christian should do and leave plan empty.
+3. If the code is wrong, describe the smallest correct fix in plan: which files, what changes, which test, any risk.
+
+FINISH with exactly one fenced json block, nothing after it:
+```json
+{"summary": "...", "plan": "...", "memory": {"title": "...", "body": "...", "replaces_id": null}}
+```
+summary: plain words for Christian (private Telegram, names allowed), under 1500 characters: what is wrong, why, and
+how sure you are. plan: the code change you propose, plain words, under 900 characters; "" when no code should change.
+"""
+
+
 def build_prompt(job: dict, trees: dict[str, Path]) -> str:
     auto = job.get("source") == "auto"
+    ctx = dict(job.get("context") or {})
+    approved = ""
+    if is_fix(job):
+        approved = (f"\nCHRISTIAN APPROVED THIS FIX. Make this change and nothing beyond it:\n{ctx.pop('plan', '')}\n\n"
+                    f"WHAT YOU FOUND EARLIER (job #{ctx.get('from_job')})\n{ctx.pop('findings', '')}\n")
+    rules = FIX_RULES if is_fix(job) else INVESTIGATE_RULES
     return f"""You are the developer agent for Pixel Alpha, working headless on Christian's PC.
 Job #{job['id']} came from the private error bot{' and was started AUTOMATICALLY on a new kind of error: nobody asked yet, so be brief and lead with the verdict' if auto else ''}.
 
 TASK
 {job['prompt']}
-
-CONTEXT (from the bot): {json.dumps(job.get('context') or {})}
+{approved}
+CONTEXT (from the bot): {json.dumps(ctx)}
 
 WHERE
 - {trees['web']}: the React frontend, the trading engine (trading-flask/binance_abcd) and pixel-telegram.
@@ -222,42 +310,28 @@ DATA
 The `pixel` MCP tools read LIVE production data (signal log, accounts, assets, invoices), read-only.
 Use them to investigate (start with the guide tool). You cannot change production: no deploy, no SSH, no server writes.
 
-RULES
-1. Find the root cause first. If the code is right and the problem is configuration, the exchange or the
-   customer (a key permission, a coin setting, a deposit), change NO code: say exactly what Christian should do.
-2. If the code is wrong: make the smallest correct fix, add or update a test, run the relevant tests
-   (API: php vendor/bin/phpunit tests/Feature/<File>.php; engine: cd trading-flask && python -m pytest tests -q;
-   frontend: npm run build), and commit in the worktree you changed with a clear message. Do not push.
-3. Both GitHub repos are PUBLIC. Code, tests, commit messages and the PR title/body must NEVER contain a
-   customer's name, email, account name, balance, a dollar figure from production, an API key or a secret.
-   Use made-up fixtures in tests.
-4. Never edit .env files, deploy scripts or credentials.
-
-FINISH with exactly one fenced json block, nothing after it:
-```json
-{{"summary": "...", "changed": true, "pr_title": "...", "pr_body": "...",
- "memory": {{"title": "...", "body": "...", "replaces_id": null}}}}
-```
-summary: plain words for Christian (private Telegram, names allowed): what was wrong, what you changed or what he
-should do, and how sure you are. pr_title / pr_body: public and technical, no private data; empty when changed is false.
-memory: what is worth knowing NEXT time a problem like this appears: the cause, how to recognise it, and what fixes
+{rules}memory: what is worth knowing NEXT time a problem like this appears: the cause, how to recognise it, and what fixes
 it, in a few plain sentences (no secrets, no API keys). Set replaces_id to a note's # to update that note instead of
 adding a near-copy. Use null for memory when you learned nothing new.
 """
 
 
-def run_claude(prompt: str, trees: dict[str, Path]) -> str:
+def run_claude(prompt: str, trees: dict[str, Path], may_edit: bool = False) -> str:
     exe = shutil.which("claude")
     if not exe:
         raise RuntimeError("Claude Code (claude) is not installed on this PC.")
-    cmd = [exe, "-p", "--output-format", "json", "--permission-mode", "acceptEdits", "--model", MODEL,
+    cmd = [exe, "-p", "--output-format", "json", "--permission-mode", "acceptEdits" if may_edit else "default", "--model", MODEL,
            "--add-dir", str(trees["api"])]
     if MCP_KEY:
         mcp = WORK / "mcp.json"  # outside every repo: it holds the connector key
         mcp.write_text(json.dumps({"mcpServers": {"pixel": {
             "type": "http", "url": f"{API}/mcp", "headers": {"X-Api-Key": MCP_KEY}}}}), encoding="utf-8")
         cmd += ["--mcp-config", str(mcp)]
-    cmd += ["--allowedTools", *ALLOWED_TOOLS, "--disallowedTools", *DISALLOWED_TOOLS]
+    cmd += ["--allowedTools", *(ALLOWED_TOOLS if may_edit else INVESTIGATE_TOOLS),
+            "--disallowedTools", *DISALLOWED_TOOLS, *([] if may_edit else WRITE_TOOLS)]
+    if not may_edit:
+        # Ignore the PC's own Claude settings: they may allow any shell command. CLAUDE.md still loads.
+        cmd += ["--setting-sources", "local"]
     # Subscription, not an API key: a key in the environment would bill per token.
     env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
     r = subprocess.run(cmd, input=prompt, cwd=str(trees["web"]), env=env, capture_output=True, text=True,
@@ -280,11 +354,12 @@ def parse_verdict(text: str) -> dict:
             if isinstance(v, dict) and "summary" in v:
                 return {"summary": str(v.get("summary") or ""), "changed": bool(v.get("changed")),
                         "pr_title": str(v.get("pr_title") or "").strip(), "pr_body": str(v.get("pr_body") or "").strip(),
+                        "plan": str(v.get("plan") or "").strip(),
                         "memory": _memory(v.get("memory"))}
         except json.JSONDecodeError:
             continue
     return {"summary": text.strip()[:3000] or "The agent gave no summary.", "changed": False, "pr_title": "",
-            "pr_body": "", "memory": None}
+            "pr_body": "", "plan": "", "memory": None}
 
 
 def _memory(m: object) -> dict | None:
@@ -501,10 +576,30 @@ def handle(job: dict) -> None:
     branch = f"devbot/job-{job_id}"
     log(f"job #{job_id}: {job['prompt'][:120]}")
     trees: dict[str, Path] = {}
+    fix = is_fix(job)
     try:
+        if fix:
+            # He approved the fix knowing about the work listed then; different work = ask again.
+            warning, folders = work_in_progress()
+            if warning and folders != (job["context"].get("folders") or ""):
+                finish(job_id, True, "Not started: your unsaved or unpushed work on the PC is not what I showed you before. "
+                       "Commit and push first if the fix should build on it.",
+                       proposal={"plan": str(job["context"].get("plan") or "")[:4000], "warning": warning[:2000], "folders": folders})
+                log(f"job #{job_id}: asked again (work in progress changed)")
+                return
         trees = make_worktrees(job_id)
-        progress(job_id, "Investigating (fresh copies of both repos, live data read-only)…")
-        verdict = parse_verdict(run_claude(build_prompt(job, trees), trees))
+        progress(job_id, "Writing the fix you approved…" if fix
+                 else "Investigating (read-only: I will ask before changing any code)…")
+        verdict = parse_verdict(run_claude(build_prompt(job, trees), trees, may_edit=fix))
+        if not fix:
+            proposal = None
+            if verdict["plan"]:
+                warning, folders = work_in_progress()
+                proposal = {"plan": verdict["plan"][:4000], "warning": warning[:2000], "folders": folders}
+            finish(job_id, True, verdict["summary"] + ("" if proposal else "\n\nNo code change is needed."),
+                   memory=verdict.get("memory"), proposal=proposal)
+            log(f"job #{job_id} investigated ({'fix proposed, waiting for the tap' if proposal else 'no code change'})")
+            return
 
         private = (api("GET", "/devbot/agent/private-strings") or {}).get("strings")
         links: list[dict] = []
@@ -546,6 +641,9 @@ def handle(job: dict) -> None:
     finally:
         if trees:
             remove_worktrees(trees)
+            if not fix:  # an investigation leaves nothing behind, not even its empty branch
+                for repo, _slug in REPOS.values():
+                    git(repo, "branch", "-D", branch, check=False)
 
 
 def main() -> int:

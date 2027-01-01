@@ -2,10 +2,16 @@
 
 Works the error bot's jobs (@errorpixel_bot): a tap on **Investigate on my PC**
 under a problem, or anything typed to the bot. For each job it makes fresh git
-worktrees of both repos, runs Claude Code headless on this PC's Claude
-subscription with the read-only `pixel` data connector, and, when code must
-change, pushes a `devbot/job-<id>` branch and opens a pull request. The bot
-sends the summary and the link. **Nothing is merged or deployed here.**
+worktrees of both repos and runs Claude Code headless on this PC's Claude
+subscription with the read-only `pixel` data connector.
+
+**It asks before it fixes (2027-01-01).** That first job only looks: it has no
+edit or commit tools. When code must change, the bot sends the cause, the plan
+and any uncommitted / unpushed work on this PC, with **Fix it / Not now**. Only
+“Fix it” queues a `fix` job, which writes the change, pushes a `devbot/job-<id>`
+branch and opens a pull request. If the work in progress changed since the
+message, it asks again. New errors start nothing by themselves (the switch is on
+Admin → Error Bot, off by default). The bot sends the summary and the link. **Nothing is merged or deployed here.**
 
 - It **dials out** (polls `https://pixel-alpha.com/api/devbot/agent/claim`
   every 10 s), so no tunnel and no open port.
