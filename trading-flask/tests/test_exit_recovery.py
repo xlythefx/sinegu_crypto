@@ -109,6 +109,40 @@ def test_a_rejected_order_is_not_transient():
         assert api._request_post("/fapi/v1/order", {})["transient"] is False
 
 
+_RECV_WINDOW_BODY = '{"code":-1021,"msg":"Timestamp for this request is outside of the recvWindow."}'
+_RECV_WINDOW_ERROR = {
+    "_error": True,
+    "message": "400 Client Error: Bad Request for url: https://fapi.binance.com/fapi/v1/order",
+    "response": _RECV_WINDOW_BODY,
+    "http_status": 400,
+    "rate_limited": False,
+    "transient": True,
+}
+
+
+def test_a_timestamp_refusal_is_transient():
+    """-1021 comes back as a plain 400, but it is refused before anything runs:
+    the same order re-signed a moment later goes through. Read as a rejection,
+    one slow request left a strategy's closed position open with no retry."""
+    api = BinanceAPI("k", "s", base_url="https://fapi.test")
+    response = MagicMock(status_code=400, text=_RECV_WINDOW_BODY, headers={})
+    response.raise_for_status.side_effect = requests.HTTPError("bad", response=response)
+    with patch("binance_abcd.binance_api.get_session") as session:
+        session.return_value.post.return_value = response
+        failure = api._request_post("/fapi/v1/order", {})
+    assert failure["transient"] is True
+    assert failure["rate_limited"] is False
+    assert error_summary(failure).startswith("-1021 Timestamp")
+
+
+def test_an_exit_refused_for_its_timestamp_is_reattempted():
+    api = _api([_OPEN_LONG, _OPEN_LONG], [_RECV_WINDOW_ERROR, {"orderId": 11}])
+    result = _exit(api)
+    assert result["result"] == {"orderId": 11}
+    assert result["closed_quantity"] == 0.5
+    assert api.place_market_order.call_count == 2
+
+
 def test_error_summary_prefers_binances_own_words():
     """'408 Client Error' does not say 'execution status unknown' — the body
     does, and that is the difference the alert has to carry."""
